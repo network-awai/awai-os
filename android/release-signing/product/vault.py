@@ -15,6 +15,7 @@ import sys
 
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 PRIVATE_BLOCK = re.compile(rb"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----.+?-----END (?:RSA |EC )?PRIVATE KEY-----\n?", re.S)
+CERTIFICATE_BLOCK = re.compile(rb"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----\n?", re.S)
 MARK = "REHEARSAL"
 
 
@@ -131,13 +132,37 @@ class Vault:
 
     def holds(self, item):
         """What an item is made of, for a message: names only. The answer of op also has the values; they stay in this function."""
+        files, fields = self.parts(item)
+        return "1Password did not say what it has." if files is None else f"It has the attachments {files} and the fields {fields}."
+
+    def parts(self, item):
         got = run([self.op, "item", "get", item[0], "--vault", item[1], "--format", "json"], timeout=1800)
         try:
             whole = json.loads(got.stdout)
-            files, fields = ([str(e.get(k)) for e in whole.get(part) or []] for part, k in (("files", "name"), ("fields", "label")))
+            return tuple([str(e.get(k)) for e in whole.get(part) or []] for part, k in (("files", "name"), ("fields", "label")))
         except (ValueError, AttributeError):
-            return "1Password did not say what it has."
-        return f"It has the attachments {files} and the fields {fields}."
+            return None, None
+
+    def keystore(self, item, file):
+        """(private key PEM, certificate DER) of an item that holds its password and its keystore, for a key whose certificate is pinned
+        by its SHA-256 only. The one attachment of the item is taken also when it has another name: the pin decides, not the name."""
+        files, _ = self.parts(item)
+        stored = self.field(item, files[0] if files and len(files) == 1 else file)
+        password = self.field(item, "password")
+        out = []
+        for part, block in ((["-nocerts", "-nodes"], PRIVATE_BLOCK), (["-nokeys", "-clcerts"], CERTIFICATE_BLOCK)):
+            for extra in ([], ["-legacy"]):
+                fd = piped(password + b"\n")
+                try:
+                    opened = run(["openssl", "pkcs12", *part, "-passin", f"fd:{fd}", *extra], stored, pass_fds=(fd,))
+                finally:
+                    os.close(fd)
+                if opened.returncode == 0 and len(found := block.findall(opened.stdout)) == 1:
+                    out.append(found[0])
+                    break
+        if len(out) != 2:
+            raise Refused("its keystore does not open with its password, or does not hold one key and one certificate.")
+        return out[0], openssl("x509", "-outform", "DER", data=out[1])
 
     def key(self, vault, title, password_item=None, file=None):
         """The private key (PEM) of a document, or of a PKCS#12 keystore with its (listed) password item.

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 import time
 import unittest
 
@@ -207,10 +208,8 @@ class Session(Rehearsal):
         self.assertNotRegex(log.encode(), SECRET)
         self.assertFalse(self.socket.exists())
 
-    def test_an_app_gets_the_signature_of_its_publisher_on_this_mac_only(self):
-        tools, apk = self.base / "sdk", self.base / "app.apk"
+    def apksigner(self, tools):
         tools.mkdir()
-        badging = "package: name='{}' versionCode='1000' versionName='1'\n{}"
         # Stand-ins: apksigner copies the APK and names the certificate, if the key on the pipe belongs to it.
         (tools / "apksigner").write_text("""#!/usr/bin/env python3
 import hashlib, pathlib, subprocess, sys
@@ -224,9 +223,14 @@ else:
     data = open(a[-1], "rb").read()
     print("Signer #1 certificate SHA-256 digest:", data[-64:].decode()) if b"SIGNED" in data else sys.exit(1)
 """)
+        (tools / "apksigner").chmod(0o700)
+
+    def test_an_app_gets_the_signature_of_its_publisher_on_this_mac_only(self):
+        tools, apk = self.base / "sdk", self.base / "app.apk"
+        self.apksigner(tools)
+        badging = "package: name='{}' versionCode='1000' versionName='1'\n{}"
         (tools / "aapt2").write_text(f"#!{sys.executable}\nprint(open({str(self.base / 'badging')!r}).read())\n")
-        for name in ("apksigner", "aapt2"):
-            (tools / name).chmod(0o700)
+        (tools / "aapt2").chmod(0o700)
         apk.write_bytes(b"an unsigned app")
         self.serve(self.base / "full", "--scopes", "ota,apps")
         self.connect()
@@ -254,6 +258,57 @@ else:
         self.end()
         self.assertNotRegex(self.log.read_bytes(), SECRET)
         self.quiet(done)
+
+    def test_a_repository_gets_an_entry_jar_for_its_one_index_and_nothing_else(self):
+        tools, repo = self.base / "sdk-index", self.base / "repo"
+        self.apksigner(tools)
+        repo.mkdir()
+        role = json.loads((self.base / "full/roles.json").read_text())["index"]["fdroid-repository"]
+        def write(address=role["repository"], **changes):
+            data = json.dumps({"repo": {"address": address, "timestamp": 5}, "packages": {}}).encode()
+            (repo / "index-v2.json").write_bytes(data)
+            index = {"name": "/index-v2.json", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+            (repo / "entry.json").write_text(json.dumps({"timestamp": 5, "version": 30000, "index": {**index, **changes.pop("index", {})}, "diffs": {}, **changes}))
+        self.serve(self.base / "full", "--target", "7735hs", "--scopes", "index")
+        self.connect()
+        # `fdroid update --nosign` needs the certificate, which is public.
+        certificate = bytes.fromhex(json.loads(self.log.read_text().splitlines()[0])["certificates"]["fdroid-repository"])
+        self.assertEqual(hashlib.sha256(certificate).hexdigest(), role["sha256"])
+        (repo / "hash").write_bytes(b"x" * 32)
+        self.assertIn(b"unknown role", self.ask("payload", "fdroid-repository", "-in", repo / "hash", "-out", repo / "none").stderr)
+        def sign(out="entry.jar", digest=None, source="index-v2.json"):
+            return tool("signing_agent.py", "index", "--session", self.session, tools / "apksigner", repo / source, digest or hashlib.sha256((repo / source).read_bytes()).hexdigest(), repo / out)
+        write()
+        self.assertIn(b"stated SHA-256", sign(digest="0" * 64).stderr)
+        self.assertIn(b"not index-v2.json", sign(source="entry.json").stderr)
+        self.assertIn(b"not a new entry.jar", sign("app.apk").stderr)
+        for wrong in ({"index": {"name": "/other.json"}}, {"index": {"sha256": "0" * 64}}, {"index": {"size": 1}}, {"diffs": {"4": {}}}):
+            write(**wrong)
+            self.assertIn(b"points to another index", sign().stderr)
+        for wrong in ({"address": "https://example.org/repo"}, {"timestamp": 6}):
+            write(**wrong)
+            self.assertIn(b"another repository or of another time", sign().stderr)
+        self.assertFalse((repo / "entry.jar").exists())
+        write()
+        done = sign()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout)["signerSha256"], role["sha256"])
+        with zipfile.ZipFile(repo / "entry.jar") as jar:
+            self.assertEqual({n: jar.read(n) for n in jar.namelist()}, {"entry.json": (repo / "entry.json").read_bytes()})
+        self.assertIn(b"not a new entry.jar", sign().stderr)
+        self.end()
+        self.assertNotRegex(self.log.read_bytes(), SECRET)
+
+    def test_a_repository_key_with_another_certificate_is_refused(self):
+        directory = self.base / "other-index"
+        shutil.copytree(self.base / "full", directory)
+        table = json.loads((directory / "roles.json").read_text())
+        table["index"]["fdroid-repository"]["sha256"] = "0" * 64
+        (directory / "roles.json").write_text(json.dumps(table))
+        self.serve(directory, "--target", "7735hs", "--scopes", "index")
+        out, error = self.agent.communicate(timeout=60)
+        self.assertIn(b"fdroid-repository: the certificate in 1Password is not the pinned one", error)
+        self.assertNotRegex(out + error, SECRET)
 
     def test_the_build_host_is_connected_only_on_request(self):
         self.serve(self.base / "full")
@@ -366,6 +421,10 @@ else:
         box = vault.Vault(base / "vault")
         for name, item in signing_agent.match_titles(roles, box)[0].items():
             role = roles[name]
+            if role["kind"] == "keystore":
+                key, certificate = box.keystore(*item[1:])
+                self.assertEqual((vault.sha(certificate), vault.public_of(key, name)), (role["sha256"], vault.public_of_certificate(certificate)))
+                continue
             pinned = role["public"] if role["kind"] == "public-key" else vault.public_of_certificate(role["public"])
             self.assertEqual(vault.public_of(box.key("Private", *item), name), pinned, name)
 
@@ -521,6 +580,17 @@ class SignerCheck(unittest.TestCase):
         self.assertEqual((result["ok"], result["common"], result["onlyB"]), (True, 5, {"SYSTEM/app/New/New.apk": "releasekey"}))
         b["apk"]["SYSTEM/app/X/X.apk"] = b["apk"]["SYSTEM/framework/framework-res.apk"]
         self.assertEqual(signer_check.compare(a, roles, b, roles, False)["different"], {"SYSTEM/app/X/X.apk": ["releasekey 614bd915", "platform f4387023"]})
+
+    def test_relay_command_uses_non_root_gad_without_runuser(self):
+        import signing_agent
+        self.assertEqual(signing_agent.HOST, "gad@gad")
+        agent = object.__new__(signing_agent.Agent)
+        agent.args = type("Args", (), {"local_relay": None, "session": "sess-1"})()
+        cmd = agent.relay_command()
+        self.assertIn("gad@gad", cmd)
+        self.assertNotIn("root@", " ".join(cmd))
+        self.assertNotIn("runuser", " ".join(cmd))
+        self.assertIn("~/.awai-signing/sess-1.sock", cmd[-1])
 
 
 if __name__ == "__main__":

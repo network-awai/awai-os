@@ -73,6 +73,14 @@ test("everything that can ask 1Password needs the owner, and a rehearsal cannot 
   for (const id of ["titles", "serve"]) assert.ok(![...(specById(`product-signing.${id}`)?.flags ?? [])].join().includes("rehearsal"));
 });
 
+test("the key of the F-Droid repository is in a session of its own, and its Action names the index with a hash", () => {
+  const scopes = specById("product-signing.serve")?.values?.["--scopes"];
+  assert.ok(scopes?.test("index") && scopes.test("os,ota,avb") && scopes.test("apps"));
+  for (const mixed of ["index,os", "apps,index", "os,ota,avb,index"]) assert.ok(!scopes?.test(mixed), mixed);
+  const index = specById("product-signing.index");
+  assert.deepEqual([index?.effect, index?.require, index?.hashes, index?.outputs], ["action", ["--session"], [["#1", "#2"]], ["#3"]]);
+});
+
 for (const d of [AWAI_4885_SIGNING_DECISION, AWAI_4953_SITTING_DECISION, AWAI_4953_HOME_DECISION]) test(`the decision ${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
   const totals = computeTotals(d.input);
   assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);

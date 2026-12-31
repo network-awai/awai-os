@@ -4,8 +4,8 @@ The part of Awai OS that offers an agent API to the programs of its own machine 
 others once the owner has agreed
 ([AWAI-4961](https://linear.app/kotobalabs/issue/AWAI-4961)). Test units on chain 31337 only; they have no value.
 
-This folder holds the rules (`core`, plain Java), the Android app around them, the model engine's build and the checks. The
-screen on which the owner agrees is not here yet. Until it is, only a `--debug` build can be made to lend.
+This folder holds the rules (`core`, plain Java), the Android app with its screen, the model engine's build and the checks. For
+buyers, in Japanese: [GUIDE.ja.md](GUIDE.ja.md).
 
 | Part | New or reused |
 | --- | --- |
@@ -14,6 +14,7 @@ screen on which the owner agrees is not here yet. Until it is, only a `--debug` 
 | Model engine | reused: llama.cpp at the pin of `apps/murakumo/pins.json`, built for x86_64 by `engine/build-engine.mts` |
 | Machine's side of the loop (`Node`), own door (`Face`), sealed letters (`Mail`, `Hpke`) | new |
 | Android app: keys (`Keys`), model processes (`Engine`), what runs when (`Machine`), start with the computer (`BootReceiver`) | new |
+| Screen (`MainActivity`); which state says what (`core/Show`); its drawing from the same texts and colours (`design/draw.mts`) | new |
 
 Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.mts`.
 
@@ -21,16 +22,31 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 
 - The machine only calls out. A job comes sealed through the mailbox, from an asker on the list, with the desk's signed note that the price lies on the test ledger.
 - Every step is on the disk before anything follows from it. A receipt is made once; the same job again gets the same answer.
-- The text of a job stays in memory. The disk gets digests, and the answer sealed to the asker.
+- The text of a job stays in memory. The disk gets digests, and the answer sealed to the asker for about a day. After a stop, once nothing is open any more, these answers go at once.
+- After each job the engine is told to forget it (`Chat.forget`). It then cannot build on that text any more; the memory itself is not overwritten.
+- Jobs come only from askers that were on the list when the owner agreed and still are. A newer version with a longer list needs a new agreement for the new ones.
 - The key of the machine's own mailbox lies in the state file and does not change. Whoever has the disk and has also kept old letters from the mailbox can read them.
-- A stop holds from the press on, also while the disk is full and does not take it. If the power goes before there is room again, the computer comes back as it was before the press.
-- Android shows the notification with "Stop everything" only after `POST_NOTIFICATIONS` was granted. An image that brings the app along has to grant it; until then, and without the screen, the owner has no button.
-- The own door listens on 127.0.0.1:18900 and refuses web pages. It is not open to the local network.
+- A stop holds from the press on (`core/Press`), also while the disk is slow or full, while the key store signs, and while the owner types the PIN for something they pressed before. What was pressed before a stop does not count after it. The page says so while a stop is not on the disk. If the power goes before there is room again, the computer comes back as it was before the press.
+- Android shows the notification with "Stop everything" only after `POST_NOTIFICATIONS` was granted. The screen asks for it. An image that brings the app along has to grant it, because the app runs before anybody opened the screen.
+- The own door listens on 127.0.0.1:18900 and refuses web pages.
+- **Other computers of the same network** come in only after the owner opened the door for them, with the screen lock (`core/Lan`, `Place`). Then the app also listens on the one address it has on the cable or on Wi-Fi, never on all addresses, a VPN or mobile data. A network counts when it gives the computer a private IPv4 address (RFC 1918). It takes callers of the same subnet only, and each request needs the key: 160 random bits. The app's open storage has only the key's SHA-256; the key itself lies in the storage that opens with the lock. Another key, one press on "Close" or "Stop everything" cuts off whoever is inside, also while the app is reading a model.
+- **That way in is plain HTTP.** Whoever can listen in the network reads the questions and the key; the page says so before the switch. In an ordinary office that is everybody. The caller cannot check whom it talks to either: whoever takes the computer's address gets the key and the question with the next call. A fixed address helps against accidents, not against somebody who wants it. An encrypted way has to exist before a customer gets the machine (AWAI-5011). The keys are not bound to the transport, so TLS can go in front without new ones; it helps only when the caller checks the certificate. Decision with scores: `AWAI_4961_NETWORK_DECISION`.
+- A router that forwards a port from the internet and writes its own address on the packets looks like a computer of the network. Then only the key keeps people out.
+- Other computers have four places of their own, and one of their questions is at the engine at a time, for 2048 tokens and three minutes at most. A program of the computer itself waits for one such answer at most. When the caller gives up, the engine works on until then.
+- The engine says how much of a question it still knew from the last one. A question of another computer therefore reuses nothing, and is forgotten after its answer; until then own questions reuse nothing either. Only when both arrive in the same moment can an own program see that number. Programs of the computer itself can see from that number how far their question begins like the last one of another program there.
+- `tools` and `response_format` are refused for other computers, because the engine makes a grammar of them and nobody has checked how long a bad one keeps it.
+- Questions of other computers count as the owner's. Somebody with the key who asks at least every 30 seconds keeps the jobs from outside standing.
+- Somebody in the network without the key gets only refusals, which say nothing about the model or the owner, and has five seconds to show one. Until then they hold none of the places: 16 may stand in the door, four of one address. With four addresses somebody can still keep others out, and one computer can take several addresses; own programs go on.
+- The door also opens in the next network the computer is connected to. Whoever moves it closes the door first.
 - **Every app on the computer that may use the network can use the own door, without a key.** Android 17 asks both sides for `USE_LOOPBACK_INTERFACE`: an app made for Android 17 has to name it in its manifest, and gets it without a question to the owner.
 - Own use starts with the first power-on and without a question, but only on a computer without a battery. On a phone, a tablet or a laptop nothing starts and nobody is asked to lend.
 - Two model processes, one for the owner and one for jobs, each behind a socket file only this app can open. While the owner asks something, the one for jobs stands still.
 - The machine's key signs by itself. The owner's key signs only within 30 seconds after the screen lock was opened; the key store enforces it. The test wallet is a third key and lies in the storage that opens with the lock. Nothing of value may go to its address.
+- Every press that agrees, goes on after a stop or changes the wallet asks for the screen lock again.
+- "Only at night" is signed with the time zone of that moment. Where the clocks change, it is an hour off until the owner agrees again.
 - The GPU is used when it gives a right answer, the CPU otherwise.
+- A model file is read in full once, and again when the engine gives no right answer. A file that spoiled is then named as the wrong one.
+- A person cannot set these limits yet: the share of the processor and the memory, the amount of data per month, and a temperature. The agreement therefore names none of them. The machine rests when Android gives a heat warning.
 - A machine whose processor is not in `machines.json` takes no jobs, because its power is not known.
 
 ## Build
@@ -49,4 +65,4 @@ node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's
 
 `test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the
-key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk and a wrong model file.
+key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk, a key store that hangs and a wrong model file.

@@ -8,6 +8,8 @@ public final class Records {
     private Records() {}
     public static final String POLICY = "ai-server-loop.1", UNIT = "EN", LEDGER = "anvil:31337";
     public static final long CHAIN = 31337, OFFER_SEC = 86_400, SIGNED_WITHIN_SEC = 600;
+    /** What the ledger keeps of each job in percent, and how long the asker has to confirm. test/vectors.json holds them to the ledger. */
+    public static final long FEE_PERCENT = 10, ANSWER_SEC = 86_400;
 
     /** Signs with the key of the machine. */
     public interface Signer { String did(); String sign(byte[] payload); }
@@ -75,7 +77,8 @@ public final class Records {
         if (Boolean.TRUE.equals(reading.get("personIsUsingIt"))) no.add("user-is-active");
         if (w == null) no.add("power-not-measured"); else if (Json.num(w, "watt", Long.MAX_VALUE) > Json.num(terms, "maxPowerW", 0)) no.add("over-the-power-limit");
         String heat = Json.str(reading, "osHeat");
-        boolean degrees = reading.get("tempC") != null;
+        // Without an agreed temperature only the warning of the system counts.
+        boolean degrees = terms.get("maxTempC") != null && reading.get("tempC") != null;
         if (!degrees && heat == null) no.add("heat-not-measured");
         else if (degrees && Json.num(reading, "tempC", Long.MAX_VALUE) >= Json.num(terms, "maxTempC", 0) || heat != null && !List.of("none", "light").contains(heat)) no.add("over-the-heat-limit");
         return no;

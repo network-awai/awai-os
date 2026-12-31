@@ -200,7 +200,7 @@ export function probeGadFreeGiB(skipRemote = false, overrideGiB?: number): numbe
   }
   if (skipRemote) return 47.2;
   try {
-    const out = execFileSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "gad", "df -k / | tail -n 1"], {
+    const out = execFileSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "gad@gad", "df -k / | tail -n 1"], {
       encoding: "utf8",
       timeout: 7000,
     }).trim();

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { ACTIVATE, STOP_TIMER, UPLOADED, envFile } from "./gad-cutover.mts";
+import { ACTIVATE, HOST, STOP_TIMER, UPLOADED, envFile } from "./gad-cutover.mts";
 
 test("the token only appears in the env file sent on stdin", () => {
   const token = "x".repeat(40);
@@ -32,4 +32,13 @@ test("activation publishes the site that was uploaded for the published pointer"
   assert.ok(ACTIVATE.includes(`AWAI_STORE_NOW=${UPLOADED.now} `));
   assert.ok(ACTIVATE.indexOf("checkout --quiet --detach FETCH_HEAD") < ACTIVATE.indexOf("AWAI_STORE_NOW="));
   assert.ok(read("../../docs/otehon/store-site-dns-cutover-runbook.md").includes(UPLOADED.rootCid));
+});
+
+test("cutover runs directly as non-root gad@gad on the user systemd plane without sudo or chown", () => {
+  assert.equal(HOST, "gad@gad");
+  assert.ok(!ACTIVATE.includes("sudo"));
+  assert.ok(!ACTIVATE.includes("chown"));
+  assert.ok(!STOP_TIMER.includes("sudo"));
+  assert.ok(ACTIVATE.includes("systemctl --user enable --now"));
+  assert.ok(STOP_TIMER.includes("systemctl --user disable --now"));
 });
