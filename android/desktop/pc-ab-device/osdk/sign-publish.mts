@@ -1150,6 +1150,10 @@ export const SPECS: Record<ActionName, Spec> = {
 
 type ScriptPlan = { spec: ScriptSpec; args: string[]; env: Record<string, string>; parsed: ParsedArgs; cmd: string; argv: string[]; cwd: string };
 
+/** The signed Stores that an update may start from: the pilot's, and the one each product image ships. */
+const storeBases = (repo: string): { sha256: string; versionCode: number }[] => [pilot143.packages.store, ...["7735hs", "vm-arm64"].flatMap((n) =>
+  JSON.parse(readFileSync(join(repo, `android/desktop/mainline-standard-apps/lock-${n}.json`), "utf8")).apps.filter((a: { package: string }) => a.package === "network.awai.store"))];
+
 function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; reasons: string[] } {
   let spec = specById(p.spec);
   if (!spec) return { reasons: [`unknown-script-spec:${p.spec}`] };
@@ -1158,10 +1162,9 @@ function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; r
   try { args = JSON.parse(p.args || "[]"); env = JSON.parse(p.env || "{}"); } catch { return { reasons: ["args-or-env-not-json"] }; }
   // The guard on build.py covers --help too. For the documented pilot update
   // fix the entire flag set here, keeping the existing receipt and hash checks.
-  const base = pilot143.packages.store;
-  const pilotUpdate = spec.id === "store.build" && Array.isArray(args) &&
-    args.some(a => a === "--unsigned-store-update" || String(a).startsWith("--unsigned-store-update=")) &&
-    (args.includes(base.sha256) || args.includes("--store-base-sha256=" + base.sha256));
+  const base = storeBases(ctx.repo).find(b => Array.isArray(args) && (args.includes(b.sha256) || args.includes("--store-base-sha256=" + b.sha256)));
+  const pilotUpdate = base && spec.id === "store.build" &&
+    args.some(a => a === "--unsigned-store-update" || String(a).startsWith("--unsigned-store-update="));
   if (pilotUpdate) {
     const required = ["--version", "--out", "--unsigned-store-update", "--store-base-sha256", "--store-base-signer-sha256"];
     spec = { ...spec, flags: [...required.map(f => f + "="), "--skip-cljs", "--refresh-catalog-keychain"], require: required,
