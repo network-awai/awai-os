@@ -59,34 +59,59 @@ def load_roles(target, rehearsal):
 
 
 PC_ITEM = re.compile(r"Awai OS Production Signing (Keystore|Password) — (.+) \(\d{4}-\d\d-\d\d\)")
+PUBLISHER_FILE = "android-publisher.p12"  # the attachment of a publisher's note, which also has a password field
 
 
 def label(text):
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def match_titles(roles, vault, where="Private"):
-    """Give every role its items: by the title on record, or by the name in the title pattern the PC's items on record have.
+def item_names(roles, present):
+    """{role: the name that its 1Password item carries}, for the OS roles without a title on record.
 
-    A wrong match does no harm: `serve` compares each key with the pinned public key of its role."""
+    The PC's keys were made with one name for the item and for the common name of the certificate, so the pinned certificate
+    tells which item is meant. A name of more than 64 characters is cut in the certificate and ends in the first 16 digits of
+    its SHA-256. A payload key has no certificate; it is named like the container's key of the same module."""
+    long = {sha(found[2].encode())[:16]: found[2] for t in present if t and (found := PC_ITEM.fullmatch(t))}
+    names = {}
+    for name, role in roles.items():
+        if role["scope"] == "os" and role["kind"] == "certificate" and not role.get("title"):
+            subject = openssl("x509", "-inform", "DER", "-noout", "-subject", "-nameopt", "multiline,utf8,-esc_msb", data=role["public"]).decode()
+            common = re.search(r"commonName\s*=\s*(.+)", subject)[1].removesuffix(f" {MARK}")
+            cut = re.fullmatch(r".+-([0-9a-f]{16})", common)
+            names[name] = long.get(cut[1], common) if cut else common
+    for name, role in roles.items():
+        if role["scope"] == "os" and role["kind"] == "public-key" and not role.get("title"):
+            container = names.get(name.removesuffix(".payload"), "apex-container-" + name.removesuffix(".payload"))
+            names[name] = container.replace("apex-container-", "apex-payload-", 1)
+    return names
+
+
+def match_titles(roles, vault, where="Private"):
+    """Give every role its item: by the title on record, or by the name that belongs to its pinned public key.
+
+    An item is (title, password item or None, attachment or None). A wrong match does no harm: `serve` compares each key with
+    the pinned public key of its role before it signs anything."""
     present, missing, items, by_name = vault.titles(where), [], {}, {}
     for title in present:
         if title and (found := PC_ITEM.fullmatch(title)):
             by_name.setdefault((found[1], label(found[2])), []).append(title)
+    names = item_names(roles, present)
     for name, role in sorted(roles.items()):
-        title, password = role.get("title"), role.get("passwordTitle")
-        if not title and role["scope"] == "os":
-            keystores, passwords = by_name.get(("Keystore", label(name)), []), by_name.get(("Password", label(name)), [])
+        title, password, file = role.get("title"), role.get("passwordTitle"), None
+        if not title and role["scope"] in ("os", "apps"):
+            wanted = label(names[name] if role["scope"] == "os" else f"{role['publisher']} APK Release")
+            keystores, passwords = by_name.get(("Keystore", wanted), []), by_name.get(("Password", wanted), [])
             title, password = (keystores[0], passwords[0]) if len(keystores) == len(passwords) == 1 else (None, None)
-        if not title and role["scope"] == "apps":  # no record names these items: one keystore and one password that hold the publisher's name
-            named = [t for t in present if t and "publisher" in label(t) and label(t.split("—")[-1]).startswith(label(role["publisher"]))]
-            passwords = [t for t in named if "password" in label(t)]
-            title, password = (*(t for t in named if t not in passwords), passwords[0]) if len(named) == 2 and len(passwords) == 1 else (None, None)
+        if not title and role["scope"] == "apps" and present.get(note := f"Awai Android Publisher — {role['publisher']}"):
+            title, password, file = note, note, PUBLISHER_FILE
         if not present.get(title) or (password and not present.get(password)):
             missing.append(name)
         else:
-            items[name] = (title, present[password] if password else None)
-    used = {title for title, _ in items.values()}
+            items[name] = (title, present[password] if password else None, file)
+    used = {title for title, _, _ in items.values()}
+    if len(used) != len(items):
+        raise Refused("Two roles would get the same 1Password item. No key was read.")
     return items, missing, sorted(t for t in present if t and t not in used and re.search(r"sign|apex|avb|key|publisher", t, re.I))
 
 
@@ -120,7 +145,7 @@ class Agent:
                 expected = public_of_certificate(role["public"])
             else:
                 expected = role["public"]
-            key = vault.key("Private", items[name][0], items[name][1])
+            key = vault.key("Private", *items[name])
             if public_of(key, name) != expected:
                 raise Refused(f"The key in 1Password for '{name}' does not match its pinned public key.")
             return name, key

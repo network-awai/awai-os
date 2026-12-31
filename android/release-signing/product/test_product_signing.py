@@ -311,24 +311,63 @@ else:
         done = tool("signing_agent.py", "titles", "--target", "vm-arm64", "--rehearsal", self.base / "full")
         self.assertEqual(json.loads(done.stdout)["missing"], [])
 
-    def test_a_role_without_a_recorded_title_is_found_by_the_pattern_of_the_pc_items(self):
+    def match(self, roles, titles):
         import signing_agent
-        item = lambda kind, name: f"Awai OS Production Signing {kind} — {name} (2026-11-28)"
-        titles = [item(k, n) for n in ("com.android.adbd", "com.android.adbd payload", "media") for k in ("Keystore", "Password")] + [item("Keystore", "nfc")]
-        vault = type("V", (), {"titles": lambda self, where: {t: ("item", "vault") for t in titles}})()
-        os_role = {"scope": "os", "title": None, "passwordTitle": None}
-        items, missing, _ = signing_agent.match_titles({n: os_role for n in ("com.android.adbd", "com.android.adbd.payload", "nfc", "shared")} | {"ota": {"scope": "ota", "title": None}}, vault)
-        self.assertEqual({n: i[0] for n, i in items.items()}, {"com.android.adbd": titles[0], "com.android.adbd.payload": titles[2]})
-        self.assertEqual(missing, ["nfc", "ota", "shared"])  # no password, never by pattern, no item
+        return signing_agent.match_titles(roles, type("V", (), {"titles": lambda self, where: {t: (t, where) for t in titles}})())
 
-    def test_the_items_of_a_publisher_are_found_by_its_name(self):
+    def os_role(self, name, kind="certificate"):
+        import base64
+        role = json.loads((HERE / "roles.json").read_text())["os"][name]
+        return {**role, "public": base64.b64decode(role["public"])}
+
+    def test_an_os_role_is_found_by_the_name_in_its_pinned_certificate(self):
+        item = lambda kind, name: f"Awai OS Production Signing {kind} — {name} (2020-01-01)"
+        both = lambda name: [item(k, name) for k in ("Keystore", "Password")]
+        long = "com-android-hardware-biometrics-fingerprint-virtual"
+        names = {"com.android.adbd": "apex-container-com-android-adbd", "com.android.adbd.payload": "apex-payload-com-android-adbd",
+                 "com.android.wifi.resources": "apk-servicewifiresources", "testkey-apex": "apex-container-com-android-ondevicepersonalization",
+                 "com.android.hardware": f"apex-container-{long}", "com.android.hardware.payload": f"apex-payload-{long}"}
+        titles = [t for n in names.values() for t in both(n)] + [item("Keystore", "nfc")]
+        roles = {n: self.os_role(n) for n in (*names, "nfc", "shared")} | {"ota": {"scope": "ota", "kind": "certificate", "title": None}}
+        roles["nfc"]["title"] = None
+        items, missing, _ = self.match(roles, titles)
+        self.assertEqual({n: i[0] for n, i in items.items()}, {n: item("Keystore", v) for n, v in names.items()})
+        self.assertEqual(missing, ["nfc", "ota", "shared"])  # no password, never by name, no item
+
+    def test_the_item_of_a_publisher_is_found_by_its_name(self):
+        role = lambda name: {"scope": "apps", "kind": "certificate", "title": None, "passwordTitle": None, "publisher": name}
+        note = "Awai Android Publisher — Murakumo IPC"
+        store = [f"Awai OS Production Signing {k} — Store APK Release (2020-01-01)" for k in ("Keystore", "Password")]
+        other = ["Awai OS Production Signing Keystore — Store Catalog (2020-01-01)", "Awai Android Publisher — network.awai.drive.old"]
+        items, missing, _ = self.match({"ipc": role("Murakumo IPC"), "store": role("Store"), "drive": role("network.awai.drive")}, [note, *store, *other])
+        self.assertEqual(items, {"ipc": (note, (note, "Private"), "android-publisher.p12"), "store": (store[0], (store[1], "Private"), None)})
+        self.assertEqual(missing, ["drive"])
+
+    def test_two_items_that_could_be_meant_are_no_item(self):
+        titles = [f"Awai OS Production Signing {k} — apex-container-com-android-adbd (2020-01-{d})" for k in ("Keystore", "Password") for d in (27, 28)]
+        self.assertEqual(self.match({"com.android.adbd": self.os_role("com.android.adbd")}, titles)[1], ["com.android.adbd"])
+
+    def test_the_forms_and_names_of_the_real_items(self):
+        """A vault in which the items have the names of a real run: every role finds its item, and every key opens and is the pinned one."""
+        base = self.base / "names"
+        base.mkdir()
+        table, titles = json.loads((HERE / "roles.json").read_text()), []
+        for name in ("apex-container-com-android-adbd", "apex-payload-com-android-adbd", "Store APK Release", "Store Catalog"):
+            titles += [f"Awai OS Production Signing {k} — {name} (2020-01-01)" for k in ("Keystore", "Password")]
+        titles += [f"Awai Android Publisher — {r['publisher']}" for r in table["publishers"].values() if r["publisher"] != "Store"]
+        (base / "titles.json").write_text(json.dumps({"matched": {}, "missing": [], "otherSigningTitles": titles}))
+        made = tool("rehearsal.py", base / "vault", "--os-roles", "com.android.adbd,com.android.adbd.payload,platform", "--names", base / "titles.json")
+        self.assertEqual(made.returncode, 0, made.stderr)
+        done = tool("signing_agent.py", "titles", "--target", "7735hs", "--rehearsal", base / "vault")
+        self.assertEqual(json.loads(done.stdout)["missing"], [])
         import signing_agent
-        titles = [f"Awai Android Publisher — {n}" for n in ("Murakumo IPC", "Murakumo IPC password", "network.awai.drive")]
-        vault = type("V", (), {"titles": lambda self, where: {t: ("item", "vault") for t in titles}})()
-        role = lambda name: {"scope": "apps", "title": None, "passwordTitle": None, "publisher": name}
-        items, missing, _ = signing_agent.match_titles({"ipc": role("Murakumo IPC"), "drive": role("network.awai.drive")}, vault)
-        self.assertEqual({n: i[0] for n, i in items.items()}, {"ipc": titles[0]})
-        self.assertEqual(missing, ["drive"])  # one item only: the title goes into roles.json by hand
+        import vault
+        _, roles = signing_agent.load_roles("7735hs", base / "vault")
+        box = vault.Vault(base / "vault")
+        for name, item in signing_agent.match_titles(roles, box)[0].items():
+            role = roles[name]
+            pinned = role["public"] if role["kind"] == "public-key" else vault.public_of_certificate(role["public"])
+            self.assertEqual(vault.public_of(box.key("Private", *item), name), pinned, name)
 
 
 class SignArchive(unittest.TestCase):
