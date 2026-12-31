@@ -1,11 +1,12 @@
 /**
- * What a hosted step does so that its Cuttlefish device stays its own (AWAI-5076). gad cannot give a user service a private /tmp, so
- * the runs of all sessions share it: /tmp/cf_avd_<uid>/cvd-N has the sockets of device N. Python for build-ops.mts, after PRELUDE_PY.
+ * What a hosted step does so that its Cuttlefish device stays its own (AWAI-5076). gad cannot give a user service a private /tmp.
+ * Python for build-ops.mts, after PRELUDE_PY.
  *
  * - cvd_take: one run has a number at a time. The lock is taken before anything is looked at, and kept until cvd_end.
- * - cvd_env: HOME, TMPDIR and the runtime folder (netsim's address) are the run's; nothing names another session's device.
+ * - cvd_env: HOME, TMPDIR and the runtime folder are the run's, and Cuttlefish puts its sockets (cf_avd_<uid>, cf_env_<uid>, vsock_*) and
+ *   netsim under TMPDIR. So nothing lies in the shared /tmp, and nothing names another session's device.
  * - cvd_end: stop_cvd knows the device by the config in HOME. Without one (the start failed early) it stops nothing, so every process
- *   that is still in the unit of this step is ended after it. Then the run's folder and the socket folder of its number are removed.
+ *   that is still in the unit of this step is ended after it. Then the run's folder is removed.
  */
 export const CVD_OWN_PY = String.raw`
 import fcntl, signal
@@ -77,8 +78,6 @@ def cvd_end(host, run):
             time.sleep(0.25); tries -= 1
     done["processesLeft"] = len(cvd_processes())
     shutil.rmtree(run, ignore_errors=True)
-    if not allow_any and not done["processesLeft"]:
-        shutil.rmtree("/tmp/cf_avd_%d/cvd-%d" % (os.getuid(), CVD["inst"]), ignore_errors=True)
     CVD.pop("lock").close()
     return done
 `;
