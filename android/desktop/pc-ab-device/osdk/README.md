@@ -675,6 +675,12 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   each open PR head and default-branch head gets its `awai-vm/<job>` status
   without anyone starting a run. `verify`, `rollback` (previous release) and
   `uninstall` complete it. A new repository joins with one line in the list.
+- **Merges without checks (AWAI-5054).** `awai-unchecked-merges.mts` asks GitHub for the newest merges of the watched
+  repositories, awai-os and app-itonami-yataverse, and lists each one whose commit had no green result for every check it names
+  at the time of the merge: missing, running, red or late. It then runs all checks on the newest commit of the default branch,
+  one repository at a time. A message goes out only when a default branch ends red, with the merges since the last green commit, or gets no
+  result; `daily` writes the numbers of a day. `look` only shows, `pass` works, `status` lists what was found, `off` and `on` stop and
+  start it. It blocks no merge. A commit pushed straight to the default branch is not found.
 - **Boot promises in a VM.** `host-ops.mts plan|run boot-promises-vm` starts a factory image on gad with Secure Boot and a TPM,
   and shows that a changed loader, a wrong key, changed bytes and an older image are refused, and that userdata is encrypted.
   Two VMs at most, no product key. First results: `docs/evidence/awai-3612-20261225/`. A pass there is not a pass on a PC.
