@@ -4,8 +4,8 @@ The part of Awai OS that offers an agent API to the programs of its own machine 
 others once the owner has agreed
 ([AWAI-4961](https://linear.app/kotobalabs/issue/AWAI-4961)). Test units on chain 31337 only; they have no value.
 
-This folder holds the rules (`core`, plain Java), the Android app around them, the model engine's build and the checks. The
-screen on which the owner agrees is not here yet. Until it is, only a `--debug` build can be made to lend.
+This folder holds the rules (`core`, plain Java), the Android app with its screen, the model engine's build and the checks. For
+buyers, in Japanese: [GUIDE.ja.md](GUIDE.ja.md).
 
 | Part | New or reused |
 | --- | --- |
@@ -14,6 +14,7 @@ screen on which the owner agrees is not here yet. Until it is, only a `--debug` 
 | Model engine | reused: llama.cpp at the pin of `apps/murakumo/pins.json`, built for x86_64 by `engine/build-engine.mts` |
 | Machine's side of the loop (`Node`), own door (`Face`), sealed letters (`Mail`, `Hpke`) | new |
 | Android app: keys (`Keys`), model processes (`Engine`), what runs when (`Machine`), start with the computer (`BootReceiver`) | new |
+| Screen (`MainActivity`); which state says what (`core/Show`); its drawing from the same texts and colours (`design/draw.mts`) | new |
 
 Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.mts`.
 
@@ -24,12 +25,14 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 - The text of a job stays in memory. The disk gets digests, and the answer sealed to the asker.
 - The key of the machine's own mailbox lies in the state file and does not change. Whoever has the disk and has also kept old letters from the mailbox can read them.
 - A stop holds from the press on, also while the disk is full and does not take it. If the power goes before there is room again, the computer comes back as it was before the press.
-- Android shows the notification with "Stop everything" only after `POST_NOTIFICATIONS` was granted. An image that brings the app along has to grant it; until then, and without the screen, the owner has no button.
+- Android shows the notification with "Stop everything" only after `POST_NOTIFICATIONS` was granted. The screen asks for it. An image that brings the app along has to grant it, because the app runs before anybody opened the screen.
 - The own door listens on 127.0.0.1:18900 and refuses web pages. It is not open to the local network.
 - **Every app on the computer that may use the network can use the own door, without a key.** Android 17 asks both sides for `USE_LOOPBACK_INTERFACE`: an app made for Android 17 has to name it in its manifest, and gets it without a question to the owner.
 - Own use starts with the first power-on and without a question, but only on a computer without a battery. On a phone, a tablet or a laptop nothing starts and nobody is asked to lend.
 - Two model processes, one for the owner and one for jobs, each behind a socket file only this app can open. While the owner asks something, the one for jobs stands still.
 - The machine's key signs by itself. The owner's key signs only within 30 seconds after the screen lock was opened; the key store enforces it. The test wallet is a third key and lies in the storage that opens with the lock. Nothing of value may go to its address.
+- Every press that agrees, goes on after a stop or changes the wallet asks for the screen lock again.
+- "Only at night" is signed with the time zone of that moment. Where the clocks change, it is an hour off until the owner agrees again.
 - The GPU is used when it gives a right answer, the CPU otherwise.
 - A machine whose processor is not in `machines.json` takes no jobs, because its power is not known.
 
