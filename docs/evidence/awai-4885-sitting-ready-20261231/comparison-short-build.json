@@ -1,0 +1,195 @@
+{
+ "schema": "awai.target-files-comparison.v1",
+ "reference": {
+  "file": "/home/gad/github/workspaces/claude/awai-4885-sitting/disk/base/upper/out_awai_release/target/product/Generic_arm64/obj/PACKAGING/target_files_intermediates/lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "eb41bc2b8b8e131fa7a9cbb0adc583d02b7f0cc858f26c90ed0e6a3fb2511540"
+ },
+ "candidate": {
+  "file": "/home/gad/github/workspaces/claude/awai-4885-sitting/disk/rehearsal/candidate/upper/out_awai_release/target/product/Generic_arm64/obj/PACKAGING/target_files_intermediates/lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "0d0563e1a6179229942a986dd97e4df7152d0b306658700a4c86c53d420ae030"
+ },
+ "third": null,
+ "equal": 13524,
+ "onlyInReference": [],
+ "onlyInCandidate": [],
+ "different": [
+  {
+   "path": "META/care_map.pb",
+   "kind": "content",
+   "detail": [
+    "binary, 613 and 613 bytes"
+   ],
+   "sha256": [
+    "2a74fac75a17b4b0b625672f86a4088e9ada66de737edac415297a1749dc03a6",
+    "6fc2fcc4ba7af5fc2cb18fa76a1ef19c9319277f721451a827a0a442aaa6b77e"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "block ranges of the partition images, fingerprints"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "META/vbmeta_digest.txt",
+   "kind": "content",
+   "detail": [
+    "- 4850f36b9c9a1c900b312ee7e441b00db796de7552a61ee85192a9c431db816c",
+    "+ 8e2a8970e5c9dbceec27475cfa73ca7be5648ca462ef83c5ccc5f4e272e18814"
+   ],
+   "sha256": [
+    "426873aff5b351a7fb4d8471b9695fc12eddef2337abfe73ff71edceb6767703",
+    "520b50dca42fb1f4a88b0d1b7678f697a4ad13db328423a517b5c8684c2c630e"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "a digest"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardDougaka/AwaiStandardDougaka.apk",
+   "kind": "signature",
+   "detail": [
+    "40da97786a894c54",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "e796a30280a76d87efbd9b782389752451a3eabf59a53894dcf0b965161df67f",
+    "f7a8e3d737001111779483fde4664b2ce8dbca42e31bc565d57a09792bace4e4"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardDrive/AwaiStandardDrive.apk",
+   "kind": "signature",
+   "detail": [
+    "0eab9cd1a2ecbcd9",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "b790fd1ac3d5689310e726588437c6c02837f746ed017e8a767c2a7d1ab4e806",
+    "601d36a13b65a1ac05a94764def02f3cb3c2043afebedaac39d9e0a005acd811"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardNyuryoku/AwaiStandardNyuryoku.apk",
+   "kind": "signature",
+   "detail": [
+    "405fa7d3ec0480fe",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "d6ab0e664e42d4cd9ddac74b169c2af340832e0ea180c4068c510893ec8c2bac",
+    "d609f8ca7f42143133dde4f8b58ce8aece8d54675d1e207cc42a9c9ee5245506"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardTalkback/AwaiStandardTalkback.apk",
+   "kind": "signature",
+   "detail": [
+    "38a13ec96c3fed3b",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "e0c629613dc2048c5ec4191d2067b3fc3ed6b252a96678234d832b9613977561",
+    "74c6bd5f9b28087132b90194eeb7020342653800379c4399443b90019c613de9"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardYomiage/AwaiStandardYomiage.apk",
+   "kind": "signature",
+   "detail": [
+    "7a22aecaadc128bc",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "4f0c92f537d80cdcd4f0be555ffdae27919256e7bb29285deefc5ed511c9bbb3",
+    "aad1210fd39aad8aa3c228042050f05235c3ef377072b177f5bac591bf5e4184"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/system.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vbmeta.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  }
+ ]
+}
