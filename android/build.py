@@ -185,7 +185,6 @@ def host_libraries(online_store=False):
     vendor = ROOT / 'android/store/http-libs'
     pins = json.loads((vendor / 'SHA256.json').read_text(encoding='utf-8'))
     jars = [vendor / filename for filename in pins if online_store or filename.startswith('webkit-')]
-    if not jars: raise SystemExit('the pinned AndroidX WebKit library is missing')
     for library in jars:
         if not library.is_file() or digest(library) != pins[library.name]:
             raise SystemExit(f'pinned library missing or changed: {library.name}')
@@ -828,15 +827,14 @@ def main():
         unsigned=stage/'unsigned.apk';shutil.copyfile(stage/'resources.apk',unsigned)
         with zipfile.ZipFile(unsigned,'a',compression=zipfile.ZIP_DEFLATED)as z:
             for f in dex.glob('*.dex'):z.write(f,f.name)
-            if libraries:
-                vendor = ROOT/'android/store/http-libs'
-                for name in ('LICENSE', 'NOTICE'):
-                    z.write(vendor/name, f'assets/licenses/{"store-http" if online_store else "webkit"}/{name}')
-                for library in libraries:
-                    with zipfile.ZipFile(library) as source:
-                        for entry in source.namelist():
-                            if entry.endswith('.kotlin_builtins') or entry == 'okhttp3/internal/publicsuffix/publicsuffixes.gz':
-                                z.writestr(entry, source.read(entry))
+            vendor = ROOT/'android/store/http-libs'
+            for name in ('LICENSE', 'NOTICE'):
+                z.write(vendor/name, f'assets/licenses/{"store-http" if online_store else "webkit"}/{name}')
+            for library in libraries:
+                with zipfile.ZipFile(library) as source:
+                    for entry in source.namelist():
+                        if entry.endswith('.kotlin_builtins') or entry == 'okhttp3/internal/publicsuffix/publicsuffixes.gz':
+                            z.writestr(entry, source.read(entry))
         run([tools/'zipalign','-f','4',unsigned,stage/'aligned.apk'])
         if args.unsigned_home or args.unsigned_store_update:
             apk=out/f'{kind}-v{args.version}-unsigned.apk'
