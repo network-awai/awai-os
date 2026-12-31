@@ -26,8 +26,8 @@ import { validateWatchList } from "./awai-repo-ci-watch.mts";
 import { MAX_STARTS, MIN_FREE_GIB, NEVER, commandOf, locked, thisMac, type World } from "./awai-pr-check-agent.mts";
 
 const NAME = "awai-unchecked-merges";
-/** Repositories with official checks that are not in awai-repo-ci-watch.json. */
-export const ALSO: readonly string[] = ["network-awai/awai-os", "network-awai/app-itonami-yataverse"];
+/** These come first, in this order; the others of awai-repo-ci-watch.json follow. */
+export const FIRST: readonly string[] = ["cloud-itonami/itonami", "network-awai/network-awai-apex", "network-awai/awai-os", "network-awai/app-itonami-yataverse"];
 /** The first pass looks this far back. */
 export const FIRST_LOOK_MS = 24 * 3600_000;
 /** Merges older than this are forgotten, together with what was found about them. */
@@ -90,7 +90,7 @@ export interface MainCheck { repo: string; sha: string; at: string; starts: numb
 export interface State { since: string; found: Found[]; fine: string[]; checks: MainCheck[] }
 
 export function say(f: Found): string {
-  const parts = [f.missing.length ? `no result: ${f.missing.join(", ")}` : "", f.running.length ? `still running: ${f.running.join(", ")}` : "", f.red.length ? `red: ${f.red.join(", ")}` : ""].filter(Boolean);
+  const parts = [f.missing.length ? `no result yet: ${f.missing.join(", ")}` : "", f.running.length ? `still running: ${f.running.join(", ")}` : "", f.red.length ? `red: ${f.red.join(", ")}` : ""].filter(Boolean);
   return `${f.repo}#${f.pr} went in at ${f.mergedAt} without all checks (${parts.join("; ")})`;
 }
 const sayMain = (c: MainCheck): string => `${c.repo} default branch at ${c.sha.slice(0, 10)}: ${c.end}`;
@@ -253,7 +253,7 @@ async function main(): Promise<number> {
   }
   const list = validateWatchList(JSON.parse(readFileSync(new URL("./awai-repo-ci-watch.json", import.meta.url), "utf8")));
   if (!list.ok) throw new Error(list.errors.join("; "));
-  const only = flag("--only"), repos = [...new Set([...ALSO, ...list.list.repos])].filter((r) => only === undefined || r === only);
+  const only = flag("--only"), repos = [...new Set([...FIRST, ...list.list.repos])].filter((r) => only === undefined || r === only);
   if (!repos.length) throw new Error("--only names no repository with official checks");
   const print = (r: Report) => console.log([...r.found.map(say), ...r.ended.map(sayMain), ...r.started.map((s) => `started: ${s}`), ...r.notes].join("\n") || "nothing new");
   if (cmd === "look") return print(await pass(w, read(), repos, false)), 0;
