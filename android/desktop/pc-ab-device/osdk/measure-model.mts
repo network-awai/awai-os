@@ -170,8 +170,10 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
   const told = (): void => stop.abort(how.signal!.reason); if (how.signal?.aborted) told(); else how.signal?.addEventListener("abort", told, { once: true });
   const PS = "ps -A -o PID,TIME+,ARGS", look = async (): Promise<Look> => { const t = await sh(`dumpsys thermalservice; cat /proc/meminfo; echo "load $(cut -d' ' -f1 /proc/loadavg)"; ${OURS("pid")}; [ -n "$p" ] && cat /proc/$p/status; echo "--- processes"; ${PS}`), i = t.indexOf("--- processes"); return { at: Date.now(), state: stateOf(i < 0 ? t : t.slice(0, i)), others: i < 0 ? null : othersOf(t.slice(i)) }; };
   /** Everything that was seen, one look after the other. */
-  const seen: Look[] = []; let noHeat = 0, hot = 0;
-  const guard = async (): Promise<void> => { const s = await look(); seen.push(s); noHeat = s.state.heat === "unmeasured" ? noHeat + 1 : 0; if (s.state.hottestC !== "unmeasured") hot = s.state.hottestC >= STOPS.hotC ? hot + 1 : 0;
+  const seen: Look[] = []; let noHeat = 0, hot = 0, hotAt = 0;
+  const guard = async (): Promise<void> => { const s = await look(); seen.push(s); noHeat = s.state.heat === "unmeasured" ? noHeat + 1 : 0;
+    // Two looks lie close together where one phase ends and the next begins. A hot moment there counts once.
+    if (s.state.hottestC !== "unmeasured" && s.state.hottestC < STOPS.hotC) hot = 0; else if (s.state.hottestC !== "unmeasured" && (!hot || s.at - hotAt >= lookMs * 0.8)) { hot++; hotAt = s.at; }
     const why = stopFor(s.state) ?? (hot >= STOPS.missed ? `a sensor said ${STOPS.hotC} degrees or more in ${hot} looks in a row, now ${s.state.hottestC}` : null) ?? (!virtual && w.heatSensor && noHeat >= STOPS.missed ? "the machine does not say any more how hot it is" : null) ?? (stop.signal.aborted ? (stop.signal.reason as Error).message : null); if (why) { stop.abort(new Error(why)); throw new Error(why); } };
   /** Looks all the time, so that heat in the middle of a phase ends it at once, and a machine that is gone too. */
   const over = new AbortController(), watching = async (): Promise<void> => { for (let missed = 0; !over.signal.aborted && !stop.signal.aborted; ) { try { await wait(lookMs, undefined, { signal: over.signal }); } catch { return; } try { await guard(); missed = 0; } catch (e) { if (!stop.signal.aborted && ++missed >= STOPS.missed) stop.abort(new Error(`the machine does not answer: ${(e as Error).message}`)); } } };

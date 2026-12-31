@@ -267,7 +267,9 @@ test("every way that was opened to the machine is closed, also when a program fa
 
 test("95 degrees in three looks in a row end the visit, one hot moment does not, and from 90 on the seconds are counted", async () => {
   const at = (c: number): string => COOL.replace("61.5", String(c)); let n = 0;
-  const hot = pretend({ state: () => (++n > 2 ? at(95) : COOL) }); await assert.rejects(hot.run({ idleMinutes: 5 }, { lookMs: 10 }), /a sensor said 95 degrees or more in 3 looks in a row, now 95/); assert.equal(hot.words.filter((c) => c.includes("dumpsys")).length, 6, "two cool looks, three hot ones, and the one after it"); hot.clean();
+  const hot = pretend({ state: () => (++n > 2 ? at(95) : COOL) }); await assert.rejects(hot.run({ idleMinutes: 5 }, { lookMs: 10 }), /a sensor said 95 degrees or more in 3 looks in a row, now 95/); assert.ok(hot.words.filter((c) => c.includes("dumpsys")).length >= 6, "two cool looks, three hot ones, and the one after it"); hot.clean();
   let k = 0; const moment = pretend({ state: () => (++k % 3 ? at(97) : at(94.9)) }), t = await moment.run({ idleMinutes: 0.005 }, { lookMs: 20 }); assert.equal(t.ended, null); assert.equal(t.programs[0].hottestC, 97); assert.ok(t.phases[0].secondsFrom90 >= 0.3, String(t.phases[0].secondsFrom90)); assert.ok(t.programs[0].secondsFrom90 > 0);
+  // All looks are hot here, and all lie within less than the time of one regular look.
+  const between = await pretend({ state: () => at(96) }).run(); assert.equal(between.ended, null); assert.equal(between.programs[0].hottestC, 96);
   const cool = await pretend().run(); assert.equal(cool.phases[0].secondsFrom90, 0); assert.equal(cool.programs[0].secondsFrom90, 0); assert.equal((await pretend({ state: () => NO_SENSOR }).run()).phases[0].secondsFrom90, "unmeasured");
 });
