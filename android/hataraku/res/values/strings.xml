@@ -36,12 +36,12 @@
     <string name="t_wallet">Where it goes</string>
     <string name="t_wallet_v">If you agree, a test wallet is made on this computer. Changing it later needs your screen lock.</string>
     <string name="t_sent">What is sent</string>
-    <string name="t_sent_v">Running times, the number of the machine, its model, the address where it goes, the agreement, job records, answers and reasons for refusing go to the relay server of Awai (%1$s). The records of the ledger stay after you take back the agreement. No way in from outside is opened.</string>
-    <string name="t_sent_test_v">Running times, the number of the machine, its model, the address where it goes, the agreement, job records, answers and reasons for refusing go to a relay server for tests (inside this computer). The records of the ledger stay after you take back the agreement. No way in from outside is opened.</string>
+    <string name="t_sent_v">Running times, the number of the machine, its model, the address where it goes, the agreement, job records, answers and reasons for refusing go to the relay server of Awai (%1$s). The records of the ledger stay after you take back the agreement. No way in from the internet is opened.</string>
+    <string name="t_sent_test_v">Running times, the number of the machine, its model, the address where it goes, the agreement, job records, answers and reasons for refusing go to a relay server for tests (inside this computer). The records of the ledger stay after you take back the agreement. No way in from the internet is opened.</string>
     <string name="t_when_always">Any time</string>
     <string name="t_when_night">Only at night (22:00 to 7:00)</string>
     <string name="t_turn">Order</string>
-    <string name="t_turn_v">While this computer asks the AI something, jobs from outside stop. They go on while you use other apps.</string>
+    <string name="t_turn_v">While this computer, or another one that you let in, asks the AI something, jobs from outside stop. They go on while you use other apps.</string>
 
     <string name="lock_title">Set a screen lock first</string>
     <string name="lock_body">A PIN or a password is needed to confirm that the agreement is yours. Come back to this screen when it is set.</string>
@@ -63,7 +63,7 @@
     <string name="b_starting">The model is loading. After that it runs by itself.</string>
     <string name="b_paused">No jobs are taken from outside. It stays stopped until you start it again.</string>
     <string name="b_heat">There was a heat warning, so it takes no new jobs. It goes on by itself when it has cooled down.</string>
-    <string name="b_in_use">This computer is using the AI, so jobs from outside have stopped for now.</string>
+    <string name="b_in_use">Somebody is asking the AI something, so jobs from outside have stopped for now.</string>
     <string name="b_own">Every app on this computer can use it without a key. Other computers cannot. Questions and answers are not sent out.</string>
     <string name="b_not_lending">It can take jobs from outside while you are not using the AI, and you get test units. Read what it means and agree before it starts.</string>
     <string name="b_sending">No jobs are taken from outside. The remaining records are sent as soon as there is a connection.</string>
@@ -155,4 +155,36 @@
     <string name="p_failed">That did not work</string>
     <string name="p_failed_body">Nothing was changed. Please try again.</string>
     <string name="note_ends">When the agreement ends</string>
+
+    <!-- the door to the other computers of the network -->
+    <string name="c_open">Open</string>
+    <string name="b_own_net">Every app on this computer can use it without a key. Other computers in the same network can use it with the key.</string>
+    <string name="b_net">Computers in the same network can use it with this address and the key.</string>
+    <string name="b_net_none">There is no network that can be used. It opens when there is one.</string>
+    <string name="b_net_not_allowed">Allow “Local network” for this app in the Android settings.</string>
+    <string name="b_net_taken">Another app is using this address.</string>
+    <string name="net_title">Use from other computers</string>
+    <string name="net_look">Use from other computers too</string>
+    <string name="net_lead">Lets the computers in the same network at your home or office use this AI.</string>
+    <string name="net_key">Key</string>
+    <string name="net_key_v">They need a key. You see it on the next page. Give it only to people who may use this AI.</string>
+    <string name="net_far">Internet</string>
+    <string name="net_far_v">Nobody can use it from the internet, unless you open this number (18900) to the outside in your router.</string>
+    <string name="net_stop_v">Press “Close” once and it ends at once. When you open it again, there is a new key. Until you close it, it stays open, also after a restart and in another network.</string>
+    <string name="net_limit">Limits</string>
+    <string name="net_limit_v">One answer has at most 2048 tokens and three minutes. The apps on this computer may have to wait for it, and jobs from outside stop.</string>
+    <string name="net_fixed">Address</string>
+    <string name="net_fixed_v">Give this computer a fixed address in your router. If the address changes, the key and the questions can reach another machine that got the old one.</string>
+    <string name="net_no_key">The key cannot be shown. Press “Make a new key”.</string>
+    <string name="b_net_wait">They can use it once the AI on this computer runs.</string>
+    <string name="net_plain">This connection is not encrypted.</string>
+    <string name="net_plain_body">Anyone who can listen in on the same network can read the questions and the key. Use it only in a network you trust.</string>
+    <string name="net_pin">The screen lock confirms that it is you.</string>
+    <string name="net_no">Do not use</string>
+    <string name="net_yes">Let them use it</string>
+    <string name="net_pin_title">Let other computers use this AI</string>
+    <string name="net_show">Show the key</string>
+    <string name="net_show_title">Show the key</string>
+    <string name="net_renew">Make a new key</string>
+    <string name="net_close">Close</string>
 </resources>

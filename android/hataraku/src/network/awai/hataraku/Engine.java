@@ -84,7 +84,7 @@ final class Engine implements Chat.Engine, AutoCloseable {
         lastWords = null;
         List<String> c = new ArrayList<>(List.of(program.getPath(), "-m", model.file().getPath(), "--alias", model.id(), "--host", socket.getPath(), "--parallel", "1", "--cache-ram", "0", "--no-slots", "--no-ui", "--offline", "--jinja", "-c", "" + context, "-t", "" + threads));
         // The engine forgets a text only when it may also write one to a folder. Nothing in this app asks it to write.
-        if (name.equals("jobs")) c.addAll(List.of("--slot-save-path", socket.getParent()));
+        c.addAll(List.of("--slot-save-path", socket.getParent()));
         if (!withGpu) c.addAll(List.of("--device", "none"));
         ProcessBuilder b = new ProcessBuilder(c).directory(program.getParentFile()).redirectErrorStream(true);
         b.environment().put("LD_LIBRARY_PATH", program.getParent());

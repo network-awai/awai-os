@@ -88,6 +88,7 @@ public final class ServerService extends Service {
             case "wallet" -> machine.newWallet();
             case "resume" -> machine.resume(machine.lendPressed());
             case "pause", "withdraw" -> machine.stopLending(a[0]);
+            case "close" -> machine.closeNetwork();
             case "stop" -> machine.stopAll();
             default -> { }
         }

@@ -33,10 +33,21 @@ public final class Show {
         Part a = !ownOn ? new Part("off", "c_paused", "b_own_off", "start")
             : own.get("problem") != null ? new Part("bad", "c_attention", "b_door", "stop")
             : model != null || fails(own) ? new Part("bad", "c_attention", null, "stop")
-            : ready(own) ? new Part("good", "c_on", "b_own", "stop") : new Part("info", "c_starting", "b_starting", "stop");
+            : ready(own) ? new Part("good", "c_on", Json.str(Json.map(r.get("network")), "at") == null ? "b_own" : "b_own_net", "stop") : new Part("info", "c_starting", "b_starting", "stop");
         Part b = lend.get("problem") != null ? new Part("off", "c_not_lending", "no-desk".equals(lend.get("problem")) ? "b_no_desk" : "b_wait", null) : lending(lend, run, model, now, top);
         if (lend.get("signAgain") != null) top.add(new Banner("warn", Boolean.TRUE.equals(lend.get("signLate")) ? "p_sign_again" : "p_not_taken", "p_sign_again_body", null));
         return new Page(a, b, List.copyOf(top));
+    }
+    /** The door to the other computers of the network, or null while it is closed. */
+    public static Part network(Map<String, Object> r) {
+        Map<String, Object> n = Json.map(r.get("network"));
+        if (n == null || !Boolean.TRUE.equals(n.get("on"))) return null;
+        String no = Json.str(n, "problem");
+        if (no != null) return new Part("bad", "c_attention", no.equals("no-network") ? "b_net_none" : no.equals("not-allowed") ? "b_net_not_allowed" : "b_net_taken", null);
+        // They get an answer only when this computer's own programs get one.
+        String model = Json.str(Json.map(r.get("model")), "problem");
+        if (model != null && !model.equals("model-not-checked") || fails(Json.map(r.get("own")))) return new Part("bad", "c_attention", "b_net_wait", null);
+        return Json.str(n, "at") == null || !ready(Json.map(r.get("own"))) ? new Part("info", "c_starting", "b_net_wait", null) : new Part("good", "c_open", "b_net", null);
     }
     private static boolean ready(Map<String, Object> part) { Map<String, Object> e = Json.map(part.get("engine")); return e != null && Boolean.TRUE.equals(e.get("ready")); }
     private static boolean fails(Map<String, Object> part) { return !ready(part) && Json.num(Json.map(part.get("engine")), "failed", 0) > 0; }

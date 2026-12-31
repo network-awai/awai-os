@@ -15,6 +15,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
 const { values: a } = parseArgs({ options: { apex: { type: "string" }, classes: { type: "string" }, only: { type: "string" }, java: { type: "string", default: "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java" } } });
+if (process.getuid?.() === 0) throw new Error("run this as an ordinary user: root also writes into a closed folder, and one scenario needs a disk that takes nothing");
 const apex = resolve(a.apex!), { Desk, buy } = await import(join(apex, "ontology/lib/agent-server-desk.mts")), { anvilChain, makeKeys, readKeys } = await import(join(apex, "ontology/scripts/agent-server-desk.mts"));
 const { newParty, newSeal, boxOf, seal, signBy } = await import(join(apex, "ontology/lib/agent-server-mail.mts")), { LOOP_POLICY } = await import(join(apex, "ontology/otehon/ai-server-loop.mts"));
 const { canonicalJson } = await import(join(apex, "ontology/otehon/app-maturity.mts"));

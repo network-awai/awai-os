@@ -36,12 +36,12 @@
     <string name="t_wallet">受け取り先</string>
     <string name="t_wallet_v">同意すると、テスト用ウォレットをこのコンピューターに作ります。あとで変えるには、画面ロックで確かめます。</string>
     <string name="t_sent">送るもの</string>
-    <string name="t_sent_v">動いている時刻、機械の番号、使うモデル、受け取り先のアドレス、同意の記録、仕事の記録と答え、断った理由を、Awai の中継サーバー（%1$s）へ送ります。台帳の記録は、同意を取り消したあとも残ります。外から入る入口は開きません。</string>
-    <string name="t_sent_test_v">動いている時刻、機械の番号、使うモデル、受け取り先のアドレス、同意の記録、仕事の記録と答え、断った理由を、試験用の中継サーバー（このコンピューターの中）へ送ります。台帳の記録は、同意を取り消したあとも残ります。外から入る入口は開きません。</string>
+    <string name="t_sent_v">動いている時刻、機械の番号、使うモデル、受け取り先のアドレス、同意の記録、仕事の記録と答え、断った理由を、Awai の中継サーバー（%1$s）へ送ります。台帳の記録は、同意を取り消したあとも残ります。インターネットから入る入口は開きません。</string>
+    <string name="t_sent_test_v">動いている時刻、機械の番号、使うモデル、受け取り先のアドレス、同意の記録、仕事の記録と答え、断った理由を、試験用の中継サーバー（このコンピューターの中）へ送ります。台帳の記録は、同意を取り消したあとも残ります。インターネットから入る入口は開きません。</string>
     <string name="t_when_always">いつでも</string>
     <string name="t_when_night">夜だけ（22 時から 7 時）</string>
     <string name="t_turn">順番</string>
-    <string name="t_turn_v">このコンピューターから AI に質問している間は、外の仕事を止めます。ほかのアプリを使っている間も、外の仕事は動きます。</string>
+    <string name="t_turn_v">このコンピューターや、使えるようにしたほかのコンピューターから AI に質問している間は、外の仕事を止めます。ほかのアプリを使っている間も、外の仕事は動きます。</string>
 
     <string name="lock_title">先に画面ロックを決めてください</string>
     <string name="lock_body">同意が本人のものだと確かめるために、PIN かパスワードが必要です。決めたら、この画面に戻ってください。</string>
@@ -63,8 +63,8 @@
     <string name="b_starting">モデルを読み込んでいます。終わると、自動で動きます。</string>
     <string name="b_paused">外の仕事は受けていません。もう一度受けるまで、止まったままです。</string>
     <string name="b_heat">熱の警告が出たので、新しい仕事を休んでいます。冷めたら自動で続けます。</string>
-    <string name="b_in_use">このコンピューターから AI を使っているので、外の仕事を止めています。</string>
-    <string name="b_own">このコンピューターのどのアプリも、鍵なしで使えます。ほかのコンピューターからは使えません。質問と答えは外へ送りません。</string>
+    <string name="b_in_use">AI に質問が届いているので、外の仕事を止めています。</string>
+    <string name="b_own">このコンピューターのどのアプリも、鍵なしで使えます。いまは、ほかのコンピューターからは使えません。質問と答えは外へ送りません。</string>
     <string name="b_not_lending">AI を使っていない時間に外の仕事を受けて、テスト単位を受け取れます。内容を確かめて、同意してから始めます。</string>
     <string name="b_sending">外の仕事は受けていません。残りの記録を、つながりしだい送ります。</string>
     <string name="b_all_sent">同意は取り消し済みで、記録はすべて送りました。もう一度受けるには、内容を確かめて同意します。</string>
@@ -155,4 +155,36 @@
     <string name="p_failed">うまくいきませんでした</string>
     <string name="p_failed_body">何も変わっていません。もう一度お試しください。</string>
     <string name="note_ends">同意の期限のお知らせ</string>
+
+    <!-- the door to the other computers of the network -->
+    <string name="c_open">使えます</string>
+    <string name="b_own_net">このコンピューターのどのアプリも、鍵なしで使えます。同じネットワークのほかのコンピューターからは、鍵があれば使えます。</string>
+    <string name="b_net">同じネットワークのコンピューターから、このアドレスと鍵で使えます。</string>
+    <string name="b_net_none">使えるネットワークにつながっていません。つながると、使えるようになります。</string>
+    <string name="b_net_not_allowed">Android の設定で、このアプリに「ローカル ネットワーク」を許可してください。</string>
+    <string name="b_net_taken">このアドレスは、ほかのアプリが使っています。</string>
+    <string name="net_title">ほかのコンピューターから使う</string>
+    <string name="net_look">ほかのコンピューターからも使う</string>
+    <string name="net_lead">家や会社の、同じネットワークにあるコンピューターから、この AI を使えるようにします。</string>
+    <string name="net_key">鍵</string>
+    <string name="net_key_v">使うには鍵が必要です。鍵は、この次の画面に出ます。使わせたい人にだけ伝えてください。</string>
+    <string name="net_far">インターネット</string>
+    <string name="net_far_v">ルーターでこの番号（18900）を外へ開かないかぎり、インターネットからは使えません。</string>
+    <string name="net_stop_v">「閉じる」を 1 回押すと、すぐに使えなくなります。もう一度開くと、鍵は新しくなります。閉じるまでは、電源を入れ直しても、別のネットワークにつないでも、開いたままです。</string>
+    <string name="net_limit">使える量</string>
+    <string name="net_limit_v">1 回の答えは 2048 トークン、3 分までです。その間は、このコンピューターのアプリが待つことがあります。外の仕事も止まります。</string>
+    <string name="net_fixed">アドレス</string>
+    <string name="net_fixed_v">ルーターで、このコンピューターのアドレスを固定してください。変わると、同じアドレスになった別の機械に、鍵と質問が届くことがあります。</string>
+    <string name="net_no_key">鍵を表示できません。「鍵を作り直す」を押してください。</string>
+    <string name="b_net_wait">このコンピューターの AI が動きだすと、使えます。</string>
+    <string name="net_plain">この接続は暗号化されません。</string>
+    <string name="net_plain_body">同じネットワークの中で通信を盗み見できる人には、質問と鍵を読まれます。信頼できるネットワークだけで使ってください。</string>
+    <string name="net_pin">画面ロックで本人だと確かめます。</string>
+    <string name="net_no">使わない</string>
+    <string name="net_yes">使えるようにする</string>
+    <string name="net_pin_title">ほかのコンピューターから使えるようにします</string>
+    <string name="net_show">鍵を見る</string>
+    <string name="net_show_title">鍵を表示します</string>
+    <string name="net_renew">鍵を作り直す</string>
+    <string name="net_close">閉じる</string>
 </resources>

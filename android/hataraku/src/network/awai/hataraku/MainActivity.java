@@ -56,7 +56,7 @@ import network.awai.hataraku.core.Show;
  * What it says for which state is decided in {@link Show}; here is only how that looks and what a press does.
  */
 public final class MainActivity extends Activity {
-    private static final int PICK = 1;
+    private static final int PICK = 1, NETWORK = 2;
     private static final Typeface BOLD = Typeface.create(Typeface.SANS_SERIF, 600, false);
     private interface Work { void run() throws Exception; }
 
@@ -66,6 +66,11 @@ public final class MainActivity extends Activity {
     private Map<String, Object> state;
     private String drawn;
     private boolean look, night, busy;
+    /** The page about the other computers of the network is open, and their key once the lock was opened for it. */
+    private boolean net;
+    private String key;
+    /** Taken when the person pressed, before Android asks about the local network. */
+    private int netPressed;
     /** Texts for the last press that did not work; 0 for none. */
     private int trouble, troubleBody;
     private LinearLayout main, foot;
@@ -73,7 +78,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (b != null) { look = b.getBoolean("look"); night = b.getBoolean("night"); }
+        // The key would stand in the picture that Android keeps for the list of recent apps.
+        setRecentsScreenshotEnabled(false);
+        if (b != null) { look = b.getBoolean("look"); net = b.getBoolean("net"); netPressed = b.getInt("netPressed"); night = b.getBoolean("night"); }
         LinearLayout root = column(0), head = row(16);
         root.setBackgroundColor(getColor(R.color.background));
         TextView name = text(getString(R.string.app_name), 20, R.color.text, true);
@@ -103,7 +110,7 @@ public final class MainActivity extends Activity {
         shut();
         setContentView(root);
     }
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("look", look); b.putBoolean("night", night); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("look", look); b.putBoolean("net", net); b.putInt("netPressed", netPressed); b.putBoolean("night", night); }
     @Override protected void onStart() {
         super.onStart();
         back = Executors.newSingleThreadScheduledExecutor();
@@ -111,7 +118,7 @@ public final class MainActivity extends Activity {
         // The computer was not started since the app came, or the system ended it.
         back.execute(() -> { Machine m = machine; if (m != null && m.wanted()) runOnUiThread(() -> { if (back != null) ServerService.start(this); }); });
     }
-    @Override protected void onStop() { back.shutdown(); back = null; super.onStop(); }
+    @Override protected void onStop() { back.shutdown(); back = null; key = null; super.onStop(); }
 
     private void read() {
         try {
@@ -136,7 +143,8 @@ public final class MainActivity extends Activity {
             Log.w("hataraku", "a press did not work", e);
             boolean gone = e instanceof KeyPermanentlyInvalidatedException || e instanceof GeneralSecurityException && "no-owner-key".equals(e.getMessage());
             // When a stop came in between, the person sees what they pressed last.
-            if (!Machine.stopped(e)) { title = gone ? R.string.p_owner_gone : R.string.p_failed; body = gone ? R.string.p_owner_gone_body : R.string.p_failed_body; }
+            if ("no-network-key".equals(e.getMessage())) title = R.string.net_no_key;
+            else if (!Machine.stopped(e)) { title = gone ? R.string.p_owner_gone : R.string.p_failed; body = gone ? R.string.p_owner_gone_body : R.string.p_failed_body; }
         }
         int t = title, u = body;
         runOnUiThread(() -> { done.run(); trouble = t; troubleBody = u; });
@@ -160,17 +168,57 @@ public final class MainActivity extends Activity {
         boolean canLend = lend.get("problem") == null && Boolean.TRUE.equals(state.get("server"));
         boolean agreement = canLend && (look || !Boolean.TRUE.equals(state.get("asked")) && "new".equals(Json.str(lend, "run")));
         // Drawing again takes the place of the reader away, so it happens only when something else is to be read.
-        String now = Json.text(Json.of("s", agreement ? Json.of("no", state.get("no"), "m", state.get("model"), "o", ownRuns(), "u", state.get("unsaved"), "d", date(ends())) : state, "a", agreement, "n", night, "t", (long) trouble));
+        String now = Json.text(Json.of("s", agreement ? Json.of("no", state.get("no"), "m", state.get("model"), "o", ownRuns(), "u", state.get("unsaved"), "d", date(ends())) : state, "a", agreement, "net", net, "key", key, "n", night, "t", (long) trouble));
         if (now.equals(drawn)) return;
         drawn = now;
         View had = getCurrentFocus();
         int focus = had == null ? View.NO_ID : had.getId();
         main.removeAllViews(); foot.removeAllViews();
         if (trouble != 0) banner("warn", getString(trouble), troubleBody == 0 ? null : getString(troubleBody), 0, null);
-        if (agreement) agreement(); else running(Show.of(state, System.currentTimeMillis() / 1000), lend);
+        if (agreement) agreement(); else if (net && Show.network(state) == null) others(); else running(Show.of(state, System.currentTimeMillis() / 1000), lend);
         shut();
         View again = focus == View.NO_ID ? null : getWindow().getDecorView().findViewById(focus);
         if (again != null) again.requestFocus();
+    }
+
+    /** What it means to let other computers in. The way in is not encrypted, so that stands right above the buttons. */
+    private void others() {
+        heading(main, getString(R.string.net_title), 24, 0);
+        add(main, text(getString(R.string.net_lead), 16, R.color.text, false), 8);
+        LinearLayout table = column(0);
+        fact(table, R.string.net_key, getString(R.string.net_key_v), null);
+        fact(table, R.string.net_far, getString(R.string.net_far_v), null);
+        fact(table, R.string.net_limit, getString(R.string.net_limit_v), null);
+        fact(table, R.string.net_fixed, getString(R.string.net_fixed_v), null);
+        fact(table, R.string.t_stop, getString(R.string.net_stop_v), null);
+        add(main, table, 16);
+        View gap = new View(this);
+        main.addView(gap, new LinearLayout.LayoutParams(0, dp(16)));
+        banner("warn", getString(R.string.net_plain), getString(R.string.net_plain_body), 0, null);
+        foot.addView(text(getString(R.string.net_pin), 14, R.color.muted, false));
+        add(foot, button(R.string.net_no, "tonal", () -> { net = false; draw(); }), 16);
+        add(foot, button(R.string.net_yes, "primary", () -> {
+            netPressed = machine.networkPressed();
+            if (checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) letIn(netPressed); else requestPermissions(new String[] {Manifest.permission.ACCESS_LOCAL_NETWORK}, NETWORK);
+        }), 16);
+    }
+    private void letIn(int pressed) { present(R.string.net_pin_title, R.string.p_not_confirmed, () -> { machine.openNetwork(pressed); showKey(); }); }
+    private void showKey() throws IOException { String k = machine.networkKey(); runOnUiThread(() -> { net = false; key = k; }); if (k == null) throw new IllegalStateException("no-network-key"); }
+    @Override public void onRequestPermissionsResult(int request, String[] asked, int[] given) {
+        super.onRequestPermissionsResult(request, asked, given);
+        if (request == NETWORK && given.length > 0 && given[0] == PackageManager.PERMISSION_GRANTED) letIn(netPressed);
+    }
+    /** The open door: address, key and the two ways to end what was given out. */
+    private View open(Show.Part p) {
+        LinearLayout c = card();
+        part(c, R.string.net_title, p);
+        String at = Json.str(Json.map(state.get("network")), "at");
+        if (at != null) { TextView t = text("http://" + at + "/v1", 16, R.color.text, false); t.setTextIsSelectable(true); add(c, t, 8); }
+        if (key != null) { TextView t = text(key, 20, R.color.text, true); t.setTypeface(Typeface.MONOSPACE); t.setTextIsSelectable(true); add(c, text(getString(R.string.net_key), 14, R.color.muted, false), 8); add(c, t, 4); }
+        add(c, text(getString(R.string.net_plain) + "\n" + getString(R.string.net_plain_body), 14, R.color.warning, false), 8);
+        Button renew = button(R.string.net_renew, "text", () -> letIn(machine.networkPressed())), close = button(R.string.net_close, "tonal", () -> { key = null; atOnce(() -> machine.closeNetwork()); });
+        if (key != null) actions(c, close, renew); else actions(c, close, button(R.string.net_show, "text", () -> present(R.string.net_show_title, R.string.p_not_confirmed, this::showKey)), renew);
+        return c;
     }
 
     /** Without a button at the bottom there is no line and no empty band either. */
@@ -255,7 +303,9 @@ public final class MainActivity extends Activity {
         if (own.get("door") != null) { TextView at = text("http://127.0.0.1:" + own.get("door") + "/v1", 16, R.color.text, false); at.setTextIsSelectable(true); add(a, at, 8); }
         Map<String, Object> engine = Json.map(own.get("engine"));
         if (mine && model != null) add(a, text(getString(R.string.d_model, Json.str(model, "label")) + (engine != null && Boolean.TRUE.equals(engine.get("ready")) ? " · " + getString(Json.num(engine, "gpuLayers", 0) > 0 ? R.string.d_gpu : R.string.d_cpu) : ""), 14, R.color.muted, false), 8);
-        actions(a, mine ? button(R.string.a_own_stop, "tonal", () -> atOnce(() -> machine.stopOwn())) : button(R.string.a_own_start, "primary", () -> { int pressed = machine.ownPressed(); act(() -> machine.startOwn(pressed)); }));
+        Show.Part let = Show.network(state);
+        if (mine && let == null) actions(a, button(R.string.a_own_stop, "tonal", () -> atOnce(() -> machine.stopOwn())), button(R.string.net_look, "text", () -> { net = true; draw(); }));
+        else actions(a, mine ? button(R.string.a_own_stop, "tonal", () -> atOnce(() -> machine.stopOwn())) : button(R.string.a_own_start, "primary", () -> { int pressed = machine.ownPressed(); act(() -> machine.startOwn(pressed)); }));
         part(b, R.string.s_lend, p.lend());
         if (agreed) add(b, text(getString(Boolean.TRUE.equals(lend.get("night")) ? R.string.t_when_night : R.string.t_when_always) + " · " + getString(R.string.d_until, date(until)), 14, R.color.muted, false), 8);
         Button end = button(R.string.a_end, "text", () -> atOnce(() -> machine.stopLending("withdraw")));
@@ -264,6 +314,7 @@ public final class MainActivity extends Activity {
         if ("again".equals(p.lend().act())) actions(b, button(R.string.a_again, "primary", () -> { int pressed = machine.lendPressed(); present(R.string.a_again_pin_title, notDone(), () -> machine.resume(pressed)); }), end);
         share(two, a, 1); share(two, b, 1);
         add(main, two, 0);
+        if (mine && let != null) add(main, open(let), 16);
 
         Map<String, Object> tally = Json.map(lend.get("tally"));
         boolean worked = agreed || tally != null;

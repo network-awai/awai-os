@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { AWAI_4961_DECISION, AWAI_4961_NAME_DECISION } from "../../desktop/pc-ab-device/osdk/agent-server-decision.mts";
+import { AWAI_4961_DECISION, AWAI_4961_NAME_DECISION, AWAI_4961_NETWORK_DECISION } from "../../desktop/pc-ab-device/osdk/agent-server-decision.mts";
 import { computeInputsDigest, computeTotals } from "../../desktop/pc-ab-device/osdk/shipping-agent-ops-decisions.mts";
 
 const here = import.meta.dirname, bin = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin/") : "", core = join(here, "../src/network/awai/hataraku/core");
@@ -28,7 +28,7 @@ test("every text of the screen is there in both languages, with the same places 
   assert.ok(used.length > 40); assert.deepEqual(used.filter((k) => !en.has(k)), []);
 });
 
-for (const d of [AWAI_4961_DECISION, AWAI_4961_NAME_DECISION]) test(`${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
+for (const d of [AWAI_4961_DECISION, AWAI_4961_NAME_DECISION, AWAI_4961_NETWORK_DECISION]) test(`${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
   const totals = computeTotals(d.input), [first, second] = Object.entries(totals).sort((x, y) => y[1] - x[1]);
   assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
   assert.deepEqual(totals, d.expectedTotals);

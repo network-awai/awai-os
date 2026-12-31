@@ -4,7 +4,7 @@
  *
  * Root for adb has to be switched on in the developer options once.
  *
- *   node android/hataraku/check/app.mts --apex <checkout of network-awai-apex> --adb "<command that runs adb>" --power "<command that cuts it>" --keys <folder of the desk> [--only text] [--out record.json] [--pictures folder]
+ *   node android/hataraku/check/app.mts --apex <checkout of network-awai-apex> --adb "<command that runs adb>" --power "<command that cuts it>" --keys <folder of the desk> [--only text] [--out record.json] [--pictures folder] [--near "<command that runs curl on a computer in the network of the device>"]
  *
  * The desk is a new one each time, so the app starts without the agreement of the last time.
  * The app is a --debug build with the network.json of that folder, and its model file is in place. The mailbox and the desk run
@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, power: { type: "string" }, only: { type: "string" }, out: { type: "string" }, pictures: { type: "string" } } });
+const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, power: { type: "string" }, only: { type: "string" }, out: { type: "string" }, pictures: { type: "string" }, near: { type: "string", default: "curl" } } });
 const apex = resolve(a.apex!), { Desk, buy } = await import(join(apex, "ontology/lib/agent-server-desk.mts")), { anvilChain, readKeys } = await import(join(apex, "ontology/scripts/agent-server-desk.mts")), { LOOP_POLICY } = await import(join(apex, "ontology/otehon/ai-server-loop.mts"));
 const { createMailbox, MAX_BODY } = await import("../../../deploy/awai-mailbox/mailbox.mts"), { serve } = await import("../../../deploy/topic-node/http.mts");
 const PORT = 18961, APP = "network.awai.hataraku", DATA = `/data/user_de/0/${APP}/files`, PIN = "4961", wait = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
@@ -49,10 +49,15 @@ const cut = async (): Promise<void> => {
   await until("a new start", async () => { const n = await id(); return /^[0-9a-f-]{36}$/.test(n) && n !== was; }, 120);
   adb("root"); await until("root", async () => (await sh("id -u")).trim() === "0", 30);
 };
-/** Types the PIN only into the lock. On an open screen its Enter would press the button that has the focus. */
-const unlock = (): Promise<string> => sh(`input keyevent KEYCODE_WAKEUP; sleep 1; if dumpsys window | grep -q isKeyguardShowing=true; then wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2; fi`);
+const shut = async (): Promise<boolean> => (await sh("dumpsys window")).includes("isKeyguardShowing=true");
+/** Types the PIN only into the lock. On an open screen its Enter would press the button that has the focus. A busy host draws the lock late, and a PIN typed before it is there opens nothing; Android waits only after the fifth wrong one. */
+const unlock = async (): Promise<void> => {
+  await sh("input keyevent KEYCODE_WAKEUP; sleep 1");
+  for (let i = 1; await shut(); i++) { if (i > 4) throw new Error("the lock does not open"); await sh(`wm dismiss-keyguard; sleep ${i}; input text ${PIN}; input keyevent KEYCODE_ENTER`); for (let n = 0; n < 8 && await shut(); n++) await wait(500); }
+  await wait(500);
+};
 /** Locks and opens again, because the owner's key works for 30 seconds after that only. */
-const present = (): Promise<string> => sh(`input keyevent KEYCODE_SLEEP; sleep 1; input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 1`);
+const present = async (): Promise<void> => { await sh("input keyevent KEYCODE_SLEEP"); await until("the lock", shut, 20); await wait(1000); await unlock(); };
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
 const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped"].includes(r.lending.run)) { await present(); r = await report("agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
 const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it." }], { maxTokens: tokens, timeoutSec: 240, ...more });
@@ -73,6 +78,16 @@ const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(
 const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
 /** Nothing agreed and nothing asked, as after the first power-on. For a ledger that knows the machine it would still have its owner, so the ledger is new too. */
 const fresh = async (): Promise<void> => { await sh(`am force-stop ${APP}`); assert.deepEqual(await desk.differences(), [], "the chain and the books"); await room.close(); room = await office(); desk = room.desk; await sh(`rm -f ${DATA}/state.json; pm revoke ${APP} android.permission.POST_NOTIFICATIONS 2>/dev/null; am start-foreground-service -n ${APP}/.ServerService`); await until("own use", async () => (await report())?.own.engine?.ready, 90); };
+/** Asks like another computer of the network: the status, 0 when nobody opens, and the text. */
+const near = async (key: string | null, extra: string[] = [], path = "/v1/chat/completions"): Promise<[number, string]> => {
+  const [p, ...r] = a.near!.split(" "), o = spawnSync(p!, [...r, "-s", "-m", "60", "-w", " %{http_code}", ...(key ? ["-H", `Authorization: Bearer ${key}`] : []), ...extra, ...(path.endsWith("completions") ? ["-d", '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'] : []), `http://${await lan()}:18900${path}`], { encoding: "utf8", timeout: 70_000 });
+  // With a proxy, curl ends with 7 when the proxy itself does not answer, and with 97 when the device does not open.
+  if (o.error || a.near!.includes("--proxy") && o.status === 7) throw new Error("the other computer is away");
+  return [Number(o.stdout.split(" ").at(-1)), o.stdout];
+};
+/** The address the device has on its cable or Wi-Fi. */
+const lan = async (): Promise<string> => /inet ((?:10|172|192)\.[\d.]+)\//.exec(await sh("ip -4 -o addr show | grep -E ' (eth|wlan)[0-9]'"))?.[1] ?? assert.fail("the device is in no network");
+const keyOnScreen = (): Promise<string> => until("the key on the screen", async () => (await look()).map((n) => n.text).find((t) => /^(?:[0-9a-z]{4}-){7}[0-9a-z]{4}$/.test(t)), 20);
 const agreeOnScreen = async (): Promise<void> => { await press(JA.ask_yes!); await pin(); await until("the agreement", async () => (await report()).lending.run === "on", 20); if ((await look()).every((n) => n.text !== JA.s_lend)) { await sh("input keyevent KEYCODE_BACK"); await wait(800); } };
 
 /** The check of the model page moves the model to Download. A run that was cut off there leaves it there. */
@@ -217,6 +232,33 @@ const tests: Record<string, () => Promise<void>> = {
   "screen: stop everything, and own use again": async () => {
     await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await show(); if ((await look()).some((n) => n.text === JA.ask_no)) { await press(JA.ask_no!); await wait(1500); } await press(JA.a_all!); await until("everything to stop", async () => { const r = await report(); return !r || !r.own.on && r.lending.run !== "on"; }, 20); await shows(JA.a_own_start!); assert.ok(!(await look()).some((n) => n.text === JA.a_all), "nothing is left to stop"); await picture("10-all-stopped-ja"); assert.match(await ask(), / 000$/);
     await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.match(await ask(), /Tokyo.* 200$/s);
+  },
+  "network: closed until the owner opens it, then only with the key, and closed again with one press": async () => {
+    await fresh(); await sh(`pm revoke ${APP} android.permission.ACCESS_LOCAL_NETWORK; pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await until("own use", async () => (await report())?.own.engine?.ready, 90);
+    assert.equal((await near(null))[0], 0, "closed from the start");
+    await show(); await press(JA.ask_no!); await press(JA.net_look!); await shows(JA.net_plain_body!); await picture("18-network-ask-ja"); assert.equal((await near(null))[0], 0, "reading about it opens nothing");
+    await press(JA.net_yes!); await press("Allow"); await sh("sleep 2; input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1"); assert.equal((await report()).network.on, false, "nothing opens without the lock"); assert.equal((await near(null))[0], 0);
+    const page = async (): Promise<void> => { await show(); if (!(await look()).some((n) => n.text === JA.net_yes)) await press(JA.net_look!); };
+    await page(); await press(JA.net_yes!); await wait(2000); await report("close"); await pin(); await wait(2000); assert.equal((await report()).network.on, false, "closed while the PIN was typed"); assert.equal((await near(null))[0], 0);
+    await page(); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); await shows(JA.net_plain_body!); await picture("19-network-open-ja");
+    assert.equal((await report()).network.at, `${await lan()}:18900`); assert.ok(!JSON.stringify(await report()).includes(key)); assert.ok(!(await sh(`cat ${DATA}/state.json`)).includes(key), "the key is not in the open storage");
+    assert.equal((await near(null))[0], 401, "somebody else in the network, without the key"); assert.equal((await near("0000-".repeat(7) + "0000"))[0], 401, "a wrong key"); assert.equal((await near(null, [], "/v1/models"))[0], 401); assert.equal((await near(null, [], "/health"))[0], 401);
+    assert.equal((await near(key, ["-H", "Origin: https://example.com"]))[0], 403, "a web page"); assert.equal((await near(key, ["-H", "Host: ai.example:18900"]))[0], 403, "a name that points here");
+    const [status, text] = await near(key); assert.equal(status, 200); assert.match(text, /Tokyo/); assert.match(await ask(), /Tokyo.* 200$/s);
+    // The engine says how much of a question it still knew. Another computer must not learn from that what was asked here, nor a program here what another computer asked.
+    const known = (o: string): number => Number(/"(?:cached_tokens|cache_n)":(\d+)/.exec(o)?.[1] ?? 0); await ask(); const alike = known(await ask()), theirs = known((await near(key))[1]), after = known(await ask());
+    assert.ok(alike > 5, `the engine does remember for own programs: ${alike}`); assert.deepEqual([theirs, after], [0, 0], "nothing is remembered from here to there, or back"); notes.remembered = { own: alike, theirs, after };
+    assert.equal((await near(key, ["-d", '{"messages":[{"role":"user","content":"x"}],"tools":[]}'], "/v1/chat/completions?"))[0], 400, "no tools");
+    // Four from another address that say nothing. They are the device itself here, and the one with the key is the other computer.
+    const silent = sh(`for i in 1 2 3 4 5 6; do (sleep 4 | nc ${await lan()} 18900 >/dev/null 2>&1) & done; wait`); await wait(1500); assert.equal((await near(key, [], "/v1/models"))[0], 200, "who is silent keeps nobody out"); await silent;
+    await press(JA.net_renew!); await pin(); const next = await until("another key", async () => { const k = await keyOnScreen(); return k !== key && k; }, 20); assert.equal((await near(key))[0], 401, "the old key"); assert.equal((await near(next))[0], 200);
+    await sh("input keyevent KEYCODE_HOME; sleep 2"); await show(); await shows(JA.net_show!); assert.ok(!(await look()).some((n) => n.text === next), "the key is not on the screen when somebody comes back");
+    await cut(); await until("the open door after the power came back", async () => (await near(next))[0] === 200, 180); assert.equal((await sh("am get-started-user-state 0")).trim(), "RUNNING_LOCKED"); assert.equal((await near(null))[0], 401); await booted();
+    await show(); await press(JA.net_close!); await until("the closed door", async () => (await near(next))[0] === 0, 5); assert.match(await ask(), /Tokyo.* 200$/s);
+  },
+  "network: stop everything closes it, and own use alone does not open it again": async () => {
+    await show(); await press(JA.net_look!); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); assert.equal((await near(key))[0], 200);
+    await press(JA.a_all!); await until("the closed door", async () => (await near(key))[0] === 0, 5); await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.equal((await near(key))[0], 0); assert.equal((await report()).network.on, false);
   },
   "screen: English, dark, and as narrow as a phone": async () => {
     await fresh(); await show("en"); await shows(EN.ask_title!); await picture("11-agreement-en"); await press(EN.ask_no!); await wait(1500); await sh(`input keyevent KEYCODE_BACK; pm grant ${APP} android.permission.POST_NOTIFICATIONS`); /* the question about notices */ await show("en"); await shows(EN.a_look!); await picture("12-own-only-en");
