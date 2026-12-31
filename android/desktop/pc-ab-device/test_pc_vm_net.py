@@ -39,6 +39,20 @@ class PcVmNet(unittest.TestCase):
         for other in (query("a.b", port=123), b"\0" * 20, query("a.b")[:12] + b"\x08\x06" + b"\0" * 40):
             self.assertIsNone(net.question(other))
 
+    def test_lease_names_gateway_and_dns(self):
+        def ask(kind, port=67):
+            dhcp = b"\x01\x01\x06\x00ABCD" + bytes(20) + b"CLIENT" + bytes(202) + b"\x63\x82\x53\x63" + b"\x00\x35\x01" + bytes([kind]) + b"\x37\x02\x03\x06\xff"
+            return b"\xff" * 6 + b"CLIENT\x08\x00" + net.datagram(bytes(4), 68, b"\xff" * 4, port, dhcp)
+        for kind, said in ((1, 2), (3, 5)):
+            back = net.lease(ask(kind))
+            self.assertEqual(net.checksum(back[14:34]), 0)
+            dhcp = back[42:]
+            self.assertEqual((dhcp[0], dhcp[4:8], dhcp[16:20], dhcp[28:34]), (2, b"ABCD", socket.inet_aton(net.GUEST), b"CLIENT"))
+            self.assertEqual(dhcp[236:243], b"\x63\x82\x53\x63\x35\x01" + bytes([said]))
+            self.assertIn(b"\x03\x04" + socket.inet_aton(net.GATEWAY) + b"\x06\x04" + socket.inet_aton(net.SERVER), dhcp)
+        for other in (ask(7), ask(1, 547), query("a.b"), b""):
+            self.assertIsNone(net.lease(other))
+
     def test_only_dns_is_kept_back(self):
         with tempfile.TemporaryDirectory(dir="/tmp") as directory:
             helper = subprocess.Popen([sys.executable, "-I", str(PROGRAM), "dns", directory])
