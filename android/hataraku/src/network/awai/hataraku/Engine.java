@@ -46,6 +46,9 @@ final class Engine implements Chat.Engine, AutoCloseable {
     volatile int gpuLayers;
     /** How often it ended or gave no answer since the last right one. */
     volatile int failed;
+    /** It gave no right answer, with the GPU or without. Set once until the next right one; the file is then read in full again. */
+    volatile boolean doubt;
+    private boolean doubted;
     private volatile String lastWords;
 
     Engine(String name, Model.Found model, File libraries, File folder, int context, int threads, GpuNote gpu) {
@@ -65,7 +68,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
                 good = begin(withGpu);
                 // Only when the CPU does what the GPU did not, it is the GPU's fault and not the model's.
                 if (!good && withGpu && !closed) { Log.w(TAG, name + ": no right answer with the GPU: " + lastWords); end(); good = begin(false); if (good) gpu.setBad(); }
-                if (good) { ready = true; failed = 0; process.waitFor(); rest = 1000; }
+                if (good) { ready = true; failed = 0; doubted = false; process.waitFor(); rest = 1000; }
+                else if (!doubted && !closed) { doubted = doubt = true; }
             } catch (IOException e) { Log.w(TAG, name + ": the engine did not start"); }
             catch (InterruptedException e) { return; }
             finally { ready = false; end(); }
