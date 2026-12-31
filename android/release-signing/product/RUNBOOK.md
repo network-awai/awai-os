@@ -2,11 +2,14 @@
 
 What the owner approves, in which order, and what to do when a step fails. How the tools work is in the [README](README.md); the tasks are
 [AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885) (arm64) and [AWAI-4953](https://linear.app/kotobalabs/issue/AWAI-4953) (the PC, and both in one sitting).
-All steps were rehearsed for both products on 2026-12-31 with throw-away keys and a program in place of `op`
+All steps were rehearsed for both products on 2026-12-31, the last time in the order below, with throw-away keys and a program in place of `op`
 ([results](../../../docs/evidence/awai-4953-one-sitting-20261231/README.md)).
 
 **The keys exist.** The eight new ones were made on 31 December 2026, 13:20 to 13:24 UTC, and are pinned in `roles.json`. The same tab found an item for every role of both products.
 So the sitting that is left finds the titles again (step 1) and loads the keys (step 3). It makes no key.
+
+**No image is built in the sitting.** The images are ready before it, with every app under a test key. The signed apps take their places (`stage-target-files` and `add-img-to-target-files`), and the comparison has to show that nothing else changed.
+So the sitting needs no mount and no root step: everything on gad runs as `gad`. Both products have the number 1796452027.
 Not tried yet: loading the real keys, and how long `op` takes for all of them.
 
 ## What the owner does
@@ -74,34 +77,54 @@ Step 5 takes a list, `apps-real.json`, and not fixed names. An app stands in it 
 **An app that is not there yet** can have a placeholder in the base image ([what it is](../../desktop/mainline-standard-apps/README.md#placeholder)). It can never be shipped: signing refuses an
 archive that holds it.
 
-## The memory on gad
+## What gad needs
 
-A short build with `reuseAnalysis=true` starts when gad has 44 GiB of memory and 12 GiB of swap free and no other image build runs, and waits for that by itself (`waitMinutes`).
-It uses up to 24 GiB. Signing and packages of one product can run next to a build of the other; they use up to 8 GiB more.
-The signing disk needs 75 GB: 25 GB for the PC and 50 GB for arm64, with its older image and two disks.
+- **Memory:** about 10 GB for the packages of both products side by side, measured. The signing itself was not measured; it ran with 40 to 54 GB available. Start with 25 GB available or more. No build runs, so there is no wait for 44 GiB of memory any more.
+- **Disk:** 61 GB, for both products, the older arm64 image and two VM disks, measured. Start with at least 80 GB free on the signing disk.
+- **Cuttlefish number 6** for the Drive check of step 5b, about 8 GiB of memory for 10 minutes.
+- No other image build and no trial of a device starts during that time. The coordinator tells the other sessions. No service is stopped. If gad is busy, CI on gad gets 3 slots for that hour, not 0.
 
-1. Before the sitting, the agent makes sure that no other image build is planned on gad for that time.
-2. The owner is asked to start when gad has 44 GiB free.
-3. If a build has not started after 60 minutes (it then ends by itself), or was stopped twice, close that product's session. The signed apps stay valid and need no key again.
-   The other product goes on. Build when there is room, and open a second session for the rest: one more prompt.
+Nothing on gad needs root. Nobody unmounts a disk there or restarts gad before both products are published: mounting again would need the owner.
 
-The last resort is fewer CI jobs on gad for that hour: 3 slots, not 0. The coordinator agrees it with the other sessions before the
-sitting. No service is stopped.
+## The line between the Mac and gad
+
+Signatures come from the Mac, so the line matters. On 31 December the Mac reached gad only through a relay, at 84 KB/s and 0.3 s for each question and answer. What crosses it:
+
+| What | Direction | Data | At 84 KB/s |
+| --- | --- | ---: | ---: |
+| The nine signed apps, as patches | to gad | 0.55 MB | 7 s |
+| The comparisons with the full builds | to the Mac | 0.2 MB | 2 s |
+| The signatures: about 960 for the PC and 1,000 for each arm64 archive | both | small | the waiting counts, and it is part of the times below |
+| The arm64 loader, there and back | both | 2.2 MB | 27 s |
+| The signed arm64 disk, as a patch to the one that is on the Mac | to the Mac | 40 MB | 8 min |
+
+Only the last one takes long, and no key is loaded any more by then. Everything else is where it is needed before that day: the unsigned apps and the published Drive on gad, the arm64 image on the Mac.
 
 ## Before the sitting (agent, no key)
 
-- **The full builds**: 1796452002 for the PC, 1796452014 for arm64.
-- **The base builds**: short builds on top of them with every app that the sitting signs, under test keys. The record of each trial, with its number, is in the [results](../../../docs/evidence/awai-4953-one-sitting-20261231/README.md).
-  A new app makes Soong repeat its analysis, so such a build needs 60 GiB of memory to start; that is why it is made before the sitting. Their checks are the comparison with the
-  build before, the start in the VM, every app, the restart, and the update with user data kept. The content check opens every partition of both, with
-  everything inside: `node scripts/android-gate.mts --image --on gad --tools HOST/bin TARGET_FILES` in `cloud-itonami/itonami`, 5 minutes each.
-  From then on nothing changes before the sitting.
-  If anything but an app has changed on `main` since then, the base builds are made again (7 to 9 min each).
+- **The full builds**: 1796452002 for the PC, 1796452014 for arm64. Both images go back to them, and `derived-source.mts` explains every difference.
+- **The images to start from**, one for each product, with every app of the day under a test key. They are made from the last trial images by the same swap. The [results](../../../docs/evidence/awai-4953-one-sitting-20261231/README.md)
+  have the number of each trial. If anything but an app has changed on `main` since the last build, a swap is not enough: it needs a build with a mount, and that is a root step of the owner. Look again just before, and say so at once.
+- **Each starts in a VM first:** every app, a restart, the lock screen, Japanese input with a hardware keyboard, reading aloud, the screen reader, and the update with user data kept.
+- **The content check** opens every partition of both, with everything inside. It is `cloud-itonami/itonami` at commit `4344c76e759a4ce47ca9c3f9d2223f60cd0d132a`, 5 minutes each:
+  `node scripts/android-gate.mts --image --on gad@gad --tools HOST/bin TARGET_FILES`. It has to end with `ok`. One finding in Itonami, Home or Store, and nothing is signed.
+- **The record of Home's contacts is merged**: `docs/evidence/home-contacts-nobody/` has the result of exactly the Home that goes in, from Cuttlefish. Without it the arm64 `app-layer` of step 5c refuses.
+- **Drive 1000, as it is published,** is on the Mac and on gad, and it has passed the check of step 5b over itself. It is the fallback for the PC.
+- **`steps.py real both precheck`** compares every app of the day with `roles.json`: package, publisher and expected certificate, for both images. It needs no key. The driver runs it again before it asks 1Password for anything.
+- **The arm64 image is on the Mac.** `zstd --patch-from` against the image that is there already needs about 50 MB for other apps, a whole image 3.5 GB.
 - On the Mac: the APKs of the list. **Every new version starts in a VM first**, under the test key.
-- On gad: the signing disk is mounted with 75 GB free, no other image build is planned (above), and the clock is right.
-- On the Mac: one terminal tab is open for the sitting; the power adapter is connected and the battery has at least 30%; 1Password is unlocked and its lock time is longer than the
+- On gad: the signing disk is mounted with enough room (above), no other image build is planned, and the clock is right.
+- On the Mac: one terminal tab is open for the sitting; the power adapter is connected and the battery has at least 50% and rises; 1Password is unlocked and its lock time is longer than the
   first part; `osslsigncode` is installed; `ssh gad@gad` works without a prompt.
 - The firmware variables tool (`pip install --target` of `virt-firmware`) and an empty `AAVMF_VARS.fd` for step 12.
+
+### The order of that day
+
+1. **The charger of 67 W** is connected, best on the evening before. The arm64 VM starts at 50% and only while the level rises: from 7% that is 1 to 1½ hours, an estimate.
+2. **The arm64 image starts on the Mac**: every app, Home, the bar of the launcher after an unlock, Itonami, one restart. About 45 minutes, an estimate; the start itself takes half a minute. It has the final apps, but
+   those of this sitting still under test keys, because their signatures are made in step 5.
+3. **Only then the owner is asked, and the keys are loaded.** If the arm64 image failed, the PC is signed alone: `--only apps,pc,index`, and the list has `targets: ["pc"]`. No arm64 key is loaded.
+
 - `product-signing.tests` passes on the commit that is used, and that commit is pushed.
 
 ## The steps
@@ -125,26 +148,45 @@ run out in between. Steps 4 to 12 are a second program, which fills in every pat
 | 3 | Load the keys | `product-signing.serve -- --target T --scopes … --session NAME-DATE --log FILE.jsonl --minutes 180 --limit N`, once for each session: `apps` first, then `pc` and `arm64` side by side, then `index` | reads 212 keys: 6, 102, 103 and 1 |
 | | *The owner can leave when the tab says `KEYS LOADED`.* | | |
 | 4 | *Done on 31 December.* Commit the public files | After the tests of `release-signing/product`, `vm-arm64` and `mainline-standard-apps`: `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
-| 5 | Sign and check the apps | `product-signing.apk -- --session apps-DATE APKSIGNER IN.apk SHA SIGNED.apk` for each app of the list; **then `product-signing.stop` for `apps-DATE`**; `build-ops app-layer` for each product. The new version, SHA-256 and signer of each go into `lock-T.json`, and the SHA-256 of the files that `app-layer` names into `source-record-T.json`; committed and pushed | – |
+| 5 | Sign and check the apps | `product-signing.apk -- --session apps-DATE APKSIGNER IN.apk SHA SIGNED.apk` for each app of the list. Only what the signature changed goes back to gad, as a patch | – |
+| 5a | **Does Drive keep its files?** | The signed Drive over the published one, on Cuttlefish number 6: `build-ops cuttlefish-app-check`. See "Drive" below | – |
+| | Close the publishers' session | `product-signing.stop` for `apps-DATE` | – |
+| 5b | The tables | `build-ops app-layer` for each product. The new version, SHA-256 and signer of each go into `lock-T.json`, and the SHA-256 of the files that `app-layer` names into `source-record-T.json`; committed and pushed | – |
 
-From here on the two products do not wait for each other, except that only one image is built at a time: the PC's first, then the two of arm64.
+From here on the two products do not wait for each other and run side by side.
 
 | # | Step | The PC | arm64 |
 | --- | --- | --- | --- |
-| 6 | The short build: the candidate | `source-build-overlay`, `compare-target-files` with the base build | the same |
-| 6b | The older image | not needed: the PCs in use run 1796450147, and its signed archive is on gad | `source-build-overlay` once more, see "The older image" |
+| 6 | The candidate | the swap, then `compare-target-files` with the image it comes from: only the apps, the number and what is made from them may differ | the same |
+| 6a | **Where it comes from** | `compare-target-files` with the full build, then `derived-source.mts record`. One difference without a reason, and nothing is signed | the same |
+| 6b | The older image | not needed: the PCs in use run 1796450147, and its signed archive is on gad | the swap once more, see "The older image" |
 | 7 | **Connect gad** | `product-signing.open -- --session pc-DATE` | `… --session arm64-DATE` |
 | 8 | Sign | `sign-target-files target=7735hs` | `target=vm-arm64`, two archives |
 | 9 | Loader | – | `vm-arm64-disk-profile`, `fleet-ops gbl-build` with `arch=arm64` and no `testAvbKey`, then `product-signing.efi` |
 | 10 | Packages | `generate-signed-ota`: full, and from 1796450147 | full, and from the older image |
+| 10a | **The chain** | the SHA-256 of the unsigned archive, the signed archive and both packages, read from the files again and joined by the receipts; it goes into the build record as `signing` | the same |
 | 11 | Close | `product-signing.stop -- --session pc-DATE` | `… --session arm64-DATE` |
 | 12 | Check | "The checks after signing" | the same, and the disk |
+
+The chain has to be kept at the sitting. It cannot be made later without signing again, and the release check refuses a target without it.
+
+**The target-files are never published**, neither the unsigned nor the signed ones. No publishing step uploads such an archive, and the release check refuses one.
+
+### Drive
+
+The new Drive has to find the files that the published Drive 1000 has saved. The check saves some with the published one, puts the signed one over it, and reads them again.
+
+- **A file is gone or changed:** that counts at once and is not tried again. The PC gets Drive 1000, as published, and arm64 is not signed that day.
+- **No result**, because of a timeout or a device that did not start: again, at most twice and within 20 minutes in all. Then the same as above.
+
+Both ways were tried on 31 December with a false answer of the check: arm64 stops, the PC image is made with Drive 1000. For that the published Drive has passed the check over itself.
+Unlike the new one it contacts `content-autofill.googleapis.com` when a text field is used; that is so in 1796450147 too.
 
 Step 1 lists `missing`. If it names another item than `uefi-db`, the item has a title of another form: put the right title from
 `otherSigningTitles` into `roles.json` and repeat step 1. No key is read until every role has an item, and a wrong title
 cannot do harm: the session refuses a key that does not belong to the pinned public key.
 
-A step whose keys exist is skipped by itself. The loader (step 9) and the short builds need the pushed commit of step 5.
+A step whose keys exist is skipped by itself. The loader (step 9) and the records of step 6a need the pushed commit of step 5b.
 
 ### The F-Droid repository
 
@@ -180,23 +222,23 @@ Of what `fdroid update` writes, the Store reads `entry.jar`, `index-v2.json` and
 
 ### The older image
 
-The update test needs an image that is already signed with the product keys and older than the candidate. It is the same commit, built once
-more on top of the finished output with a lower build number, signed in the same session and never released. A lower number is not
-enough: an update is refused when its **build date** is before the installed one, and this image is built later. So it also gets
-an earlier date: `buildDateTime` = `ro.build.date.utc` of the candidate minus 3600.
+The update test of arm64 needs an image that is already signed with the product keys and older than the candidate. It is 1796452026: the image 1796452022 with the same signed apps and a lower number, signed in the same session
+and never released. A lower number is not enough: an update is refused when its **build date** is before the installed one. A swap keeps the date of the image it starts from, and 1796452022 was built earlier.
 
 ### The build-ops commands of steps 5 to 12
 
 Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --action NAME --issue AWAI-4953 --param key=value …`, then
 `… execute --run RUN_ID --receipt DIGEST --approval REFERENCE`. Paths are on gad. `T` is `7735hs` or `vm-arm64`. `FULL` is the directory of the product's full build and `HOST` its host output
-(`…/out_awai_release/host/linux-x86`); that of a short build holds only the host tools that it built again. `SRC` is `awai-desktop-e0b6e768/src` in the home directory of `gad`, as an absolute path,
+(`…/out_awai_release/host/linux-x86`). `SRC` is `awai-desktop-e0b6e768/src` in the home directory of `gad`, as an absolute path,
 `D` is the product's directory on the signing disk, `S` is its session.
 
 | Step | Action | Parameters |
 | --- | --- | --- |
 | 5 | `app-layer` | `target=T layer=D/apps base=LAYER apks=[{"module":"AwaiStandardItonami","source":APK,"sha256":SHA,"signerSha256":SIGNER,"versionCode":N},…]`; `LAYER` is the staged source layer of the base build |
-| 6 | `source-build-overlay`, the candidate | the parameters of the base build, and `lowerLayers=D/apps,BASE/upper,…` before the layers it had, `layerRoot=D/candidate mergedAt=FULL/source reuseAnalysis=true waitMinutes=60`, and the number and date of the base build: `buildNumber`, `buildDateTime` = its `ro.build.date.utc`. The day in `ro.lineage.version` still comes from the clock |
-| 6b | `source-build-overlay`, the older image | the same, with `lowerLayers=D/candidate/upper,D/apps,BASE/upper,…`, `layerRoot=D/older mergedAt=FULL/source buildNumber=LOWER buildDateTime=DATE` |
+| 6, 6b | `stage-target-files` | `previousTargetFiles=BASE.zip previousSha256=SHA tree=D/candidate incremental=1796452027 updateChecks=… replacements=[{"entry":"SYSTEM/product/app/MODULE/MODULE.apk","source":APK,"sha256":SHA},…]`; `updateChecks` are the results of the checks of Home and Drive |
+| 6, 6b | `add-img-to-target-files` | `tree=D/candidate otatools=HOST outZip=D/candidate.zip evaluationInputs=FULL/build-inputs` |
+| 6, 6a | `compare-target-files` | `reference=ZIP referenceSha256=SHA candidate=D/candidate.zip candidateSha256=SHA fsckErofs=HOST/bin/fsck.erofs scratch=D/tmp out=D/cmp.json jobs=6` |
+| 6a | `derived-source.mts record` (on the Mac) | `--target T --build 1796452027 --commit COMMIT --from FULL-BUILD --comparison cmp.json --inputs inputs.json` |
 | 8 | `sign-target-files` | `target=T targetFiles=ZIP targetFilesSha256=SHA source=SRC hostTools=HOST session=S work=D/work out=D/signed.zip threads=8` |
 | 9 | `vm-arm64-disk-profile`, started **on gad**, as it reads local files | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img out=D/profile`; the seed is the boot-state image that the earlier disks used |
 | 9 | `gbl-build` | `efiRev=COMMIT profile=D/profile/profile.c profileSha256=SHA arch=arm64 artifact=NAME`; no `testAvbKey` |
@@ -216,21 +258,22 @@ a new disk.
 
 ## Duration
 
-From the rehearsal of 31 December, in which both products ran side by side on a busy gad. Finding the titles took 17.5 s with the real 1Password, the prompt included. Loading is counted with the 1.26 s for each read of December.
+Rehearsed once in this order on 31 December 2026, with throw-away keys, over the slow line and on a busy gad (load 30 to 130). Minutes are counted from `KEYS LOADED`.
 
-| Part | Minutes | Until, after the start |
+| Until | The PC | arm64 |
 | --- | ---: | ---: |
-| **The owner**: the approval, the titles, loading three sessions | 3 to 6 | 10 |
-| Public files, tests, push | 1 | |
-| Signing the apps, closing their session, layers, push | 4 to 6 | 17 |
-| PC: the build | 6 to 11 | 28 |
-| PC: signatures 5 to 10, full package 4 to 7, package from 1796450147 7 | 16 to 24 | **52: the PC's session closes** |
-| arm64: the build and the older image, after the PC's build | 18 to 26 | 54 |
-| arm64: two archives signed 16, loader 3, full package 7, package from the older image 4 | 30 | **84: the arm64 session closes** |
-| Reading the signers of both, firmware variables, disks | 10 | 94 |
+| The apps are signed, Drive has kept its files, the publishers' keys are closed | 12 | 12 |
+| Tables and tests, the commit | 15 | 15 |
+| The candidate is made, compared and recorded | 20 | 20, and 28 with the older image |
+| The archive is signed | 27 | 37, and 44 with the older one |
+| Packages, and for arm64 the loader | 39 | 54 |
+| **The keys of the product are closed** | **39** | **55** |
+| Signers read; the F-Droid index signed and its key closed | 41 | 56 |
+| The disk is made, and on the Mac | – | 72 |
 
-So plan 10 minutes for the owner and 1½ hours for the sessions. Their limit is 3 hours. Waiting for memory comes on top; the sessions stay open meanwhile.
-The checks in the VMs follow without any key.
+- **The owner** is needed for the first part only: one approval, then until `KEYS LOADED`. The rehearsal loaded 212 keys in 41 s, but from a program in place of `op`. 3 to 6 minutes is an estimate; plan 10.
+- Two more tries of the Drive check add at most 20 minutes. The sessions end by themselves after 180.
+- After it come the checks in a VM, without a key: about 45 minutes for each product, an estimate.
 
 ## If it fails halfway
 
@@ -250,12 +293,16 @@ What is finished stays valid. The rest needs a second sitting with one prompt an
 | The connection to gad breaks | Wait. The session connects again and the waiting requests go on. |
 | The Mac sleeps or 1Password locks after `keys-loaded` | The session keeps its keys. After waking it connects again; the time limit counts on. |
 | The session ends early (time limit, crash, restart of the Mac) | The keys are gone from memory. Step 3 again for that session (`--from serve --only NAME`), in a terminal tab: one more prompt. |
-| A build does not start, or is stopped | Memory on gad: see "The memory on gad". A stopped build goes on when its `upper` is named first in `lowerLayers`. |
+| The check before the approval names an app | Nothing was asked and no key is loaded. Correct the list or `roles.json` in a reviewed commit, then start again. |
+| Step 5a finds a file of Drive lost or changed | See "Drive". It is not repeated until it passes. |
+| Step 6 refuses an app or a check | Nothing was swapped. It names the app; the result of its check on Cuttlefish has to belong to exactly this file. |
+| Step 6a stops | A difference to the full build has no reason. Nothing is signed: such an image could never be published. |
 | Step 8 waits | gad is not connected: run step 7. It gives up after 30 minutes. |
 | Step 8 fails | It writes no output. Read `releasetools.log` in the work directory; fix; repeat with a new `work`. The session can stay open. |
 | Step 8 names a module or an app signer it does not know | Nothing was signed. The image holds an app that is not in the table, or one with another signer. For a new module of the OS, add it to `modules` or `presigned` in `roles.json` in a reviewed commit. Never guess a role. |
 | Step 5 refuses an app | Nothing was built. It names the file and the reason: another signer than `roles.json`, another package, a debug build, a missing processor. Correct the list or get the right file. The session stays open for it; the app can also be left out, if the base image holds no placeholder for it. |
 | Step 8 says "belongs to" or "of another product" | The wrong session or archive was named. Nothing was signed. Never work around it. |
+| Step 10a stops | A package was not made from the signed archive, or a receipt is missing. Make the package again while the session is open. |
 | Step 8 says "placeholder" | An app of the image was not in the list. Nothing was signed. Back to step 5. |
 
 No tool here deletes a key or replaces one. Never read a key document by hand to look into a failure: the PC's db v1 was lost that way.

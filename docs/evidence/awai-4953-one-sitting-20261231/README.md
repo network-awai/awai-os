@@ -8,7 +8,8 @@
 | The same for arm64 | works, 8 min |
 | The image in use, in a virtual PC on gad | [below](#in-the-virtual-pc) |
 | Both products signed in one sitting | rehearsed with throw-away keys, [below](#the-rehearsal). One sitting with one session per product scores 133, two sittings 118 |
-| An update from 1796450147 that keeps the data | [below](#the-update-from-1796450147) |
+| An update from 1796450147 that keeps the data | [below](#the-update-from-1796450147), and once more [with the last apps](#the-last-rehearsal) |
+| The whole sitting in its final order | [below](#the-last-rehearsal) |
 
 ## The builds
 
@@ -146,3 +147,66 @@ answer to go on may ask for more after it.
 The built-in catalogue ends on 2027-01-24. The VM was started with the date of 1 February (`clock=2027-02-01T03:00:00`), once with the recorded network and once without one.
 Both times the Store shows one page: adding is stopped, update the signed Store, and the catalogue button. The three pages are gone. The button asks, then says
 that the catalogue could not be checked, and nothing changes. On 1 January the server answers 404 for that file. Not tried: a valid new catalogue on the server.
+
+### Linking an account
+
+1 January 2027, 1796452023 with the live account service. A browser on gad played the phone, with a software passkey made for this test only, without a name or an address.
+
+- The link works on this image: Home shows the code, the browser approves it, Home asks for the age group. With "18 and over" the Store and the other Awai apps open.
+- Three faults showed on the way, and are repaired in Home ([#1594](https://github.com/network-awai/awai-os/pull/1594)): the age group was not asked right after linking, saving gave up too early on a busy PC,
+  and after a restart Home could say "not set" although a group was set.
+
+## 1796452025: the repaired Home
+
+1 January 2027. 1796452025 is 1796452023 with Home 52 and Store 22, made by swapping the apps in the finished image, without a build and without root. 12,753 files are equal and 17 differ, each with a reason.
+
+- With an account and "18 and over": nine apps and the Store open, also after five restarts, and with a clock 31 days ahead after linking again.
+- The PIN prompt that Home opens takes the mouse only; keys do nothing. It is Android's own window. Left as it is for 150.
+- **A black bar over Home after every unlock** ([AWAI-5088](https://linear.app/kotobalabs/issue/AWAI-5088)): the launcher of 1796450147 has none. With the repaired Home it goes away within a second over Home, and stays about
+  one second over Burauza ([#1610](https://github.com/network-awai/awai-os/pull/1610)). The launcher itself is unchanged.
+
+## The last rehearsal
+
+31 December 2026, in the final order of the [runbook](../../../android/release-signing/product/RUNBOOK.md): no build, the apps swapped, both products with the number 1796452027, everything on gad as `gad`. Throw-away keys, a program in place of `op`.
+The line between the Mac and gad ran over a relay at 84 KB/s.
+
+| Step | Both, s | PC, s | arm64, s |
+| --- | ---: | ---: | ---: |
+| 212 keys loaded into four sessions | 41 | – | – |
+| The tests of the public files | 151 | – | – |
+| Nine apps signed and back on gad | 141 | – | – |
+| Drive over the published Drive, on Cuttlefish | 421 | – | – |
+| Layers, tables | 24 | – | – |
+| The swap and its comparison | – | 235 | 235 |
+| Comparison with the full build, the record | – | about 80 | about 80 |
+| The older image | – | – | 442 |
+| Signing the archive | – | 427 | 562, and 432 for the older one |
+| Loader | – | – | about 80, and 17 to sign it |
+| Full package | – | 277, 1.43 GB | 385, 1.33 GB |
+| Incremental package | – | 432, 188 MB | 131, 0.2 MB |
+| The chain | – | 12 | 14 |
+| Reading the signers | – | about 60 | 81 |
+| F-Droid folder, index, signature | – | 26 | – |
+| The two VM disks | – | – | 453 |
+
+- **The chain is there for both:** the unsigned archive, the signed archive and both packages, each SHA-256 read from the file again and found in the receipt of its step. It stands in the build record as `signing`.
+- **Every signer is the one of the table.** Home was under the public test key, because its real signature comes from a delegated key before the sitting. The check found exactly this file and nothing else.
+- **The signed arm64 disk** differs from the unsigned one in most blocks, and is still a patch of 40 MB.
+- **Drive, both failures,** with a false answer of the check: a lost file counts at once, no answer is tried three times. Then arm64 stops and the PC image is made with Drive 1000. The published Drive passed the check over itself;
+  it contacts `content-autofill.googleapis.com` when a text field is used, and the new Drive does not.
+
+### 1796450147 to 1796452027
+
+147, signed again with the throw-away keys, with a PIN, a file, a setting, and Yotei added from its Store. The Store of 147 needs a clock before 27 December for that: its catalogue has ended since.
+
+| Looked at | Seen |
+| --- | --- |
+| Installing, restart | installed within 50 s, the lock screen is there within 45 s; slot `_b`, `green`, SELinux enforcing |
+| Data | the PIN, the file, the setting; Store 18 to 22 with the same data folder and its permission to add apps; Yotei is still installed and opens |
+| The Store | opens, and its library is empty: without an account and an age group it shows no app. That is the rule of AWAI-181, new for a PC that updates |
+| Crashes | only Bluetooth, six times after each start, in 147 as well: the VM has no controller |
+
+### Not tried yet
+
+- The arm64 image has not been started since 1796452022, and the arm64 update from 1796452026 to 1796452027 is made but not installed. Both need the Mac at 50% battery.
+- The real keys, and how long `op` takes for them.
