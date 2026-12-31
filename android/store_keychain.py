@@ -4,7 +4,7 @@ The private keys never leave the keychain: android/store-keychain/AwaiStoreKeych
 non-extractable, signs inside the keychain and writes only public keys and signatures. This module only
 runs that program. Labels are non-secret key references; key IDs are SHA-256 of the SubjectPublicKeyInfo.
 """
-import os, pathlib, re, subprocess
+import os, pathlib, re, shutil, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'android/store-keychain/AwaiStoreKeychain.swift'
@@ -14,6 +14,21 @@ LABEL = re.compile(r'awai-store-(root|catalog|pointer)-[0-9]{8}')
 # The keys published in store/latest/keys-envelope.json since key list sequence 3 (2026-12-17).
 DEFAULT_LABELS = {'root': 'awai-store-root-20261217', 'catalog': 'awai-store-catalog-20261217',
                   'pointer': 'awai-store-pointer-20261217'}
+
+
+def default_java():
+    """The JDK of the Mac (Homebrew), else the one on the path of the Linux build host."""
+    mac = pathlib.Path('/opt/homebrew/opt/openjdk/bin')
+    javac = None if mac.is_dir() else shutil.which('javac')
+    return pathlib.Path(javac).parent if javac else mac
+
+
+def catalog_end(now, chosen, key_list_end):
+    """30 days unless an end was given. The Store refuses every catalog after its key list ended, so no end is later."""
+    end = now + 30 * 86400 if chosen is None else chosen
+    if not now < end <= key_list_end:
+        raise SystemExit(f'the catalog must end in the future and not after the key list ({key_list_end})')
+    return end
 
 
 def label(value):

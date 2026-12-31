@@ -15,7 +15,7 @@
 //
 // Publishing to customers is an owner approval in this repository (android/release-signing/delegated/README.md,
 // deploy/ota-feed/README.md), so execute needs --approval. It takes any number of targets; none is named here.
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +29,7 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OSDK = "android/desktop/pc-ab-device/osdk";
 /** The programs that decide and publish; each must be the merged one. */
-export const EXECUTOR_FILES = ["publish-common-release.mts", "release-record.mts", "build-source.mts", "sign-publish.mts", "ship-os.mts", "products.mts"] as const;
+export const EXECUTOR_FILES = ["publish-common-release.mts", "release-record.mts", "build-source.mts", "derived-source.mts", "sign-publish.mts", "ship-os.mts", "products.mts"] as const;
 export const COMMON_TAG = /^awai-[a-z][a-z0-9]*-\d{10}$/;
 /** A function, not a constant: sign-publish.mts imports this file, so PILOT is not set yet while it loads. */
 const api = (path: string) => `repos/${PILOT.repo}/${path}`;
@@ -106,6 +106,13 @@ export function assetReasons(assets: Asset[], record: ReleaseRecord): string[] {
   return out;
 }
 
+/** An archive of target-files names the paths of key files (META/apkcerts.txt). The names are in the directory at the end of the ZIP. */
+export function isTargetFiles(file: string): boolean {
+  const size = statSync(file).size, tail = Buffer.alloc(Math.min(size, 16 << 20)), fd = openSync(file, "r");
+  try { readSync(fd, tail, 0, tail.length, size - tail.length); } finally { closeSync(fd); }
+  return ["META/apkcerts.txt", "META/apexkeys.txt", "META/misc_info.txt"].some((n) => tail.includes(n));
+}
+
 function localReasons(ctx: Ctx, dir: string, record: ReleaseRecord): string[] {
   const out: string[] = [];
   for (const t of record.targets) {
@@ -119,6 +126,7 @@ function localReasons(ctx: Ctx, dir: string, record: ReleaseRecord): string[] {
       if (!existsSync(file)) out.push(`file-missing:${a.name}`);
       else if (statSync(file).size !== a.bytes) out.push(`file-size-differs-from-record:${a.name}`);
       else if (fileSha256(file) !== a.sha256) out.push(`file-sha256-differs-from-record:${a.name}`);
+      else if (isTargetFiles(file)) out.push(`target-files-are-never-published:${a.name}`);
       whole &&= out.length === before;
     }
     if (!whole) continue;

@@ -82,6 +82,7 @@ function malformedReasons(r: ReleaseRecord, ctx: ReleaseContext): string[] {
     for (const a of t.artifacts ?? []) {
       if (!ROLES.includes(a.role)) out.push(`${t.id}/${a.name}: unknown role ${a.role}`);
       if (!a.name?.startsWith(`${t.id}-`) || /[/\s]/.test(a.name)) out.push(`${t.id}/${a.name}: the asset name must start with ${t.id}-`);
+      if (/target[-_]?files/i.test(a.name ?? "") || (a.sha256 && a.sha256 === ctx.source(t.id, t.build)?.targetFilesSha256)) out.push(`${t.id}/${a.name}: target-files are never published`);
       if (names.has(a.name)) out.push(`${t.id}/${a.name}: asset name used twice`);
       names.add(a.name);
       if (!/^[0-9a-f]{64}$/.test(a.sha256 ?? "")) out.push(`${t.id}/${a.name}: no SHA-256`);

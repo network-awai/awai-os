@@ -54,7 +54,8 @@ elif c.endswith("-nvxL OUTPUT"):
 elif c.startswith("cat /proc/net"): print("  0: 0100007F:1F90 00000000:0000 0A 0:0 00:0 0 10100 0 1\\n  1: 0100007F:1F90 0302010A:01BB 01 0:0 00:0 0 10102 0 1")
 elif c.startswith("cat /data/local/tmp"):
     n = '<node text="%s" package="' + s["top"] + '" bounds="[0,0][10,10]"/>'
-    print("<hierarchy>" + n % "Save" + (n % "my note" if s["saved"].get(s["top"]) and "silent" not in s["top"] else "") + (n % "my note").replace("<node", '<node class="android.widget.EditText"') * ("silent" in s["top"]) + "</hierarchy>")
+    field = '<node class="android.widget.EditText" package="' + s["top"] + '" bounds="[0,0][4,10]"/>'
+    print("<hierarchy>" + field + (n % "Save").replace("[0,0]", "[5,0]") + (n % "my note" if s["saved"].get(s["top"]) and "silent" not in s["top"] else "") + (n % "my note").replace("<node", '<node class="android.widget.EditText"') * ("silent" in s["top"]) + "</hierarchy>")
 elif c.startswith("logcat -d -s awai-fillcheck"): print('{"name":"pw","computed-autofill-hints":"PASSWORD","filled":"yes"}\\nnot json')
 elif c == "getprop sys.boot_completed": print("1")
 json.dump(s, open(state, "w"))
@@ -72,7 +73,8 @@ json.dump(s, open(state, "w"))
   const planFile = (apps: unknown[]) => { const f = path.join(dir, "plan.json"); const body = JSON.stringify({ apps }); writeFileSync(f, body); return { plan: f, planSha256: hex(body) }; };
   const base = { hostPackage: host, images: dir, runTag: "a1", timeoutSec: 30, shmRoot: shm, baseInstanceNum: "8", flags: ["--daemon"],
     netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, apkDir: apks };
-  const good = entry("good");
+  // Its field has no label, as in an older WebView: it is the one in the row of the button.
+  const good = { ...entry("good"), steps: [{ see: "Save" }, { type: "my note", into: "Note", beside: "Save" }, { tap: "Save" }] };
   const missing = { ...good, package: "network.awai.missing", sha256: hex("missing") };
   const all = planFile([good, entry("loses"), entry("noisy"), missing, entry("arm"), entry("silent"), { ...entry("early"), stopAfterMs: 500 }, entry("leaks"),
     { ...entry("page"), netLog: true, screenLock: true }, { ...entry("quiet"), netLog: true, open: "https://forms.example/post", steps: [{ see: "Save" }, { type: "my note" }, { tap: "Save" }, { key: "home" }] }, { ...entry("early"), id: "network.awai.early/no-log", netLog: true },
@@ -102,7 +104,8 @@ json.dump(s, open(state, "w"))
   assert.deepEqual(apps.missing.problems, ["apk-missing-or-changed"]);
   // Between the save and the forced stop there is only the socket read and the one look at the screen that shows the entry.
   const log = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")).log as string[];
-  const save = log.findIndex((c) => c.startsWith("input tap"));
+  const field = log.findIndex((c) => c.startsWith("input tap")), save = log.findIndex((c, i) => i > field && c.startsWith("input tap"));
+  assert.match(log[field], /^input tap 2 5$/);
   assert.match(log[save + 1], /^cat \/proc\/net/);
   assert.equal(log.filter((c) => c.endsWith(" -a android.intent.action.VIEW -d https://forms.example/post")).length, 2);
   assert.equal(log.filter((c) => c.startsWith("locksettings")).join(), "locksettings set-pin 4999,locksettings clear --old 4999");
@@ -116,6 +119,7 @@ json.dump(s, open(state, "w"))
   assert.match(again("a2", { planSha256: hex("other") }), /plan does not match/);
   assert.match(again("a3", { only: "network.awai.other" }), /no such app/);
   assert.match(again("a4", planFile([{ ...good, steps: [{ type: "x; reboot" }] }])), /step value refused/);
+  assert.match(JSON.stringify(runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...planFile([{ ...good, steps: [{ type: "my note", into: "Note" }] }]), runTag: "a8", evidence: path.join(dir, "a8") })), /no field: Note/);
   assert.match(again("a5", planFile([{ ...good, netLog: "yes" }])), /netLog and screenLock are true or false/);
   assert.deepEqual(filled.filler, [{ name: "pw", "computed-autofill-hints": "PASSWORD", filled: "yes" }]);
   const service = log.filter((c) => c.includes("autofill_service"));

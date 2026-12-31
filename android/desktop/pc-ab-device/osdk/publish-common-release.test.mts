@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { buildSourcePath, gitHistory, sourceInputs } from "./build-source.mts";
-import { EXECUTOR_FILES, commonReleaseAgreement } from "./publish-common-release.mts";
+import { EXECUTOR_FILES, commonReleaseAgreement, isTargetFiles } from "./publish-common-release.mts";
 import { repoContext, type ReleaseRecord } from "./release-record.mts";
 import { Audit, PILOT, REPO_ROOT, execute, realSys, validate, type Sys } from "./sign-publish.mts";
 
@@ -353,4 +353,13 @@ test("a target whose source commit is not shown, is not published", async () => 
   assert.equal((await w.check()).decision, "allow-validate-only");
   w.edit(file, (b) => { b.awaiOs = null; b.why = "incremental build"; }); w.land("not shown");
   await refused(w, /second-target: the awai-os commit of build 1796450147 is not shown: incremental build/);
+});
+
+test("an archive of target-files is found by what is in it, not by its name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "target-files-")), zip = (name: string, ...entries: string[]) => {
+    const r = realSys.run("python3", ["-I", "-c", "import sys, zipfile\nwith zipfile.ZipFile(sys.argv[1], 'w') as z:\n for n in sys.argv[2:]: z.writestr(n, 'x' * 1000)", join(dir, name), ...entries]);
+    assert.equal(r.status, 0, r.stderr); return join(dir, name);
+  };
+  assert.equal(isTargetFiles(zip("7735hs-ota.zip", "SYSTEM/build.prop", "META/apkcerts.txt")), true);
+  assert.equal(isTargetFiles(zip("7735hs-ota2.zip", "payload.bin", "META-INF/com/android/metadata")), false);
 });
