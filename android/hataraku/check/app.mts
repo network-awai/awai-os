@@ -13,8 +13,10 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { connect, type AddressInfo, type Socket } from "node:net";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { connector } from "../connect/connect.mts";
 
 const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, power: { type: "string" }, only: { type: "string" }, out: { type: "string" }, pictures: { type: "string" }, near: { type: "string", default: "curl" } } });
 const apex = resolve(a.apex!), { Desk, buy } = await import(join(apex, "ontology/lib/agent-server-desk.mts")), { anvilChain, readKeys } = await import(join(apex, "ontology/scripts/agent-server-desk.mts")), { LOOP_POLICY } = await import(join(apex, "ontology/otehon/ai-server-loop.mts"));
@@ -26,6 +28,8 @@ const sh = (script: string): Promise<string> => new Promise((ok) => { const [p, 
 type Report = any;
 const report = async (...command: string[]): Promise<Report> => { const o = await sh(`dumpsys activity service ${APP}/.ServerService ${command.join(" ")}`), l = o.split("\n").map((x) => x.trim()).find((x) => x.startsWith("{")); if (!l && !/No services match/.test(o)) console.log(`no report after "${command.join(" ")}": ${o.slice(0, 300)}`); return l ? JSON.parse(l) : null; };
 const until = async <T>(what: string, f: () => Promise<T> | T, sec: number): Promise<NonNullable<T>> => { let last: unknown; for (const end = Date.now() + sec * 1000; Date.now() < end; await wait(700)) { try { const v = await f(); if (v) return v as NonNullable<T>; } catch (e) { last = e; } } throw new Error(`waited in vain for: ${what} ${last ?? ""} ${JSON.stringify(await report())}`); };
+/** Own use from off to on. A service with nothing to do ends itself at once, so the order may come too late for it on a busy host. */
+const ownOn = (): Promise<Report> => until("own use to be switched on", async () => { await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 0.5`); return report("own", "on"); }, 30);
 const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w ' %{http_code}' ${extra} http://127.0.0.1:${port}/v1/chat/completions -d '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'`);
 
 // It sets a PIN, fills the disk and cuts the power. That must never reach a computer somebody uses.
@@ -59,7 +63,7 @@ const unlock = async (): Promise<void> => {
 /** Locks and opens again, because the owner's key works for 30 seconds after that only. */
 const present = async (): Promise<void> => { await sh("input keyevent KEYCODE_SLEEP"); await until("the lock", shut, 20); await wait(1000); await unlock(); };
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
-const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped"].includes(r.lending.run)) { await present(); r = await report("agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
+const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped", "paused"].includes(r.lending.run)) { await present(); r = await report(r.lending.run === "paused" ? "resume" : "agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
 const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it." }], { maxTokens: tokens, timeoutSec: 240, ...more });
 
 // ---------------------------------------------------------------- the screen
@@ -67,23 +71,40 @@ const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(
 const texts = (dir: string): Record<string, string> => Object.fromEntries([...readFileSync(join(import.meta.dirname, "../res", dir, "strings.xml"), "utf8").matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1]!, m[2]!]));
 const JA = texts("values-ja"), EN = texts("values");
 interface Seen { readonly text: string; readonly on: boolean; readonly checked: boolean; readonly x: number; readonly y: number }
-const look = async (): Promise<Seen[]> => { const x = await sh("uiautomator dump /mnt/awai-4961-u.xml >/dev/null 2>&1; cat /mnt/awai-4961-u.xml; rm -f /mnt/awai-4961-u.xml") /* in memory: the disk may be full */, of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
+const dump = (): Promise<string> => sh("uiautomator dump /mnt/awai-4961-u.xml >/dev/null 2>&1; cat /mnt/awai-4961-u.xml; rm -f /mnt/awai-4961-u.xml") /* in memory: the disk may be full */;
+const look = async (): Promise<Seen[]> => { const x = await dump(), of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
 const shows = (text: string, sec = 20): Promise<Seen> => until(`"${text}" on the screen`, async () => (await look()).find((n) => n.text === text || n.text.includes(text) && text.length > 12), sec);
 const press = async (text: string): Promise<void> => { const n = await until(`"${text}" to press`, async () => (await look()).find((s) => s.text === text && s.on), 20); await sh(`input tap ${n.x} ${n.y}`); };
 const picture = async (name: string): Promise<void> => { if (!a.pictures) return; await sh("setprop ctl.stop bootanim"); await wait(600); /* after a hard start this virtual GPU leaves it lying over everything */ mkdirSync(a.pictures, { recursive: true }); const [p, ...r] = a.adb!.split(" "); writeFileSync(join(a.pictures, `${name}.png`), spawnSync(p!, [...r, "exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 60_000 }).stdout); };
 /** The virtual GPU sometimes keeps the system's own bars waiting for ever, and Android then asks over everything whether to close them. The record says how often. */
 const bars = async (): Promise<void> => { if ((await look()).some((n) => /^System UI isn.t responding$/.test(n.text))) { notes.systemUiRestarts = Number(notes.systemUiRestarts ?? 0) + 1; await sh("pkill -9 -f com.android.systemui; sleep 8"); await unlock(); } };
-const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(); await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; am start -n ${APP}/.MainActivity >/dev/null; sleep 2`); };
+/** The side panel of the launcher sometimes lies over the page, and then only the panel can be read. Going home once takes it away. */
+const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(); const open = `am start -n ${APP}/.MainActivity >/dev/null; sleep 2`; await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; ${open}`); for (let i = 0; i < 4 && !(await dump()).includes(`package="${APP}"`); i++) { notes.launcherInFront = Number(notes.launcherInFront ?? 0) + 1; await sh(`input keyevent KEYCODE_HOME; sleep 1; ${open}`); } };
 /** The system asks for the PIN; this is the owner typing it. */
 const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
 /** Nothing agreed and nothing asked, as after the first power-on. For a ledger that knows the machine it would still have its owner, so the ledger is new too. */
 const fresh = async (): Promise<void> => { await sh(`am force-stop ${APP}`); assert.deepEqual(await desk.differences(), [], "the chain and the books"); await room.close(); room = await office(); desk = room.desk; await sh(`rm -f ${DATA}/state.json; pm revoke ${APP} android.permission.POST_NOTIFICATIONS 2>/dev/null; am start-foreground-service -n ${APP}/.ServerService`); await until("own use", async () => (await report())?.own.engine?.ready, 90); };
 /** Asks like another computer of the network: the status, 0 when nobody opens, and the text. */
+let way = "https";
 const near = async (key: string | null, extra: string[] = [], path = "/v1/chat/completions"): Promise<[number, string]> => {
-  const [p, ...r] = a.near!.split(" "), o = spawnSync(p!, [...r, "-s", "-m", "60", "-w", " %{http_code}", ...(key ? ["-H", `Authorization: Bearer ${key}`] : []), ...extra, ...(path.endsWith("completions") ? ["-d", '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'] : []), `http://${await lan()}:18900${path}`], { encoding: "utf8", timeout: 70_000 });
+  const [p, ...r] = a.near!.split(" "), o = spawnSync(p!, [...r, "-s", "-k", "-m", "60", "-w", " %{http_code}", ...(key ? ["-H", `Authorization: Bearer ${key}`] : []), ...extra, ...(path.endsWith("completions") ? ["-d", '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'] : []), `${way}://${await lan()}:18900${path}`], { encoding: "utf8", timeout: 70_000 });
   // With a proxy, curl ends with 7 when the proxy itself does not answer, and with 97 when the device does not open.
   if (o.error || a.near!.includes("--proxy") && o.status === 7) throw new Error("the other computer is away");
   return [Number(o.stdout.split(" ").at(-1)), o.stdout];
+};
+/** What somebody hears who listens in the network while another computer asks: whether the question, the key and the answer can be read. */
+const heard = async (key: string, ask: () => Promise<[number, string]>): Promise<{ bytes: number; question: boolean; key: boolean; answer: boolean }> => {
+  const file = "/mnt/awai-4961-w.pcap"; await sh(`rm -f ${file}; (tcpdump -i any -s 0 -U -w ${file} tcp port 18900 >/dev/null 2>&1 &) ; sleep 2`);
+  const [status, text] = await ask(); assert.equal(status, 200, text); const has = (what: string): string => `grep -a -c -F '${what}' ${file}`;
+  const [bytes, question, secret, answer] = (await sh(`sleep 1; pkill -x tcpdump; sleep 0.5; stat -c %s ${file}; ${has("capital of Japan")}; ${has(key)}; ${has("Tokyo")}; rm -f ${file}`)).trim().split("\n").map(Number) as [number, number, number, number];
+  return { bytes, question: question > 0, key: secret > 0, answer: answer > 0 };
+};
+/** The same question through the program that connects (connect/connect.mts), as an app on the other computer asks it: the status and the text. */
+const connected = async (key: string): Promise<[number, string]> => {
+  const host = await lan(), [, at, port] = /socks5h?:\/\/([\d.]+):(\d+)/.exec(a.near!) ?? assert.fail("--near without a socks proxy");
+  const through = (): Promise<Socket> => new Promise((ok, no) => { const s = connect(Number(port), at!); s.once("error", no); s.write(Buffer.from([5, 1, 0])); s.once("data", () => { s.write(Buffer.from([5, 1, 0, 1, ...host.split(".").map(Number), 18900 >> 8, 18900 & 255])); s.once("data", (d) => { if (d[1] === 0) { s.off("error", no); ok(s); } else no(new Error("closed")); }); }); });
+  const s = connector({ host, port: 18900, through }); await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  try { const r = await fetch(`http://127.0.0.1:${(s.address() as AddressInfo).port}/v1/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ messages: [{ role: "user", content: "What is the capital of Japan? One word." }], max_tokens: 16, temperature: 0, chat_template_kwargs: { enable_thinking: false } }) }); return [r.status, await r.text()]; } finally { s.close(); }
 };
 /** The address the device has on its cable or Wi-Fi. */
 const lan = async (): Promise<string> => /inet ((?:10|172|192)\.[\d.]+)\//.exec(await sh("ip -4 -o addr show | grep -E ' (eth|wlan)[0-9]'"))?.[1] ?? assert.fail("the device is in no network");
@@ -158,7 +179,7 @@ const tests: Record<string, () => Promise<void>> = {
       if (!(notes.stopOnAFullDisk as { stored: boolean }).stored) { await shows(JA.p_unsaved!); assert.ok((await look()).every((n) => n.text !== JA.r_working), "a stopped job is not worked on"); await picture("16-stop-not-stored-ja"); }
     } finally { await sh(`rm -f ${fill} ${fill}.2`); }
     await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30); assert.notEqual(await d, "done");
-    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
+    await ownOn(); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
   },
   "a stop while an agreement to go on is being signed, and while the key store hangs": async () => {
     await show(); await lend(); assert.equal((await report("pause")).error, null); await until("the desk to know", async () => { const x = (await report()).lending; return !x.waiting; }, 60);
@@ -171,7 +192,7 @@ const tests: Record<string, () => Promise<void>> = {
     try { signing = report("resume"); await wait(1500); await press(JA.a_all!); await until("the door to close", async () => / 000$/.test(await ask()), 10); await until("the engine to end", async () => (await sh("pidof libawai_llama_server.so")).trim() === "", 10); notes.stopWhileTheKeyStoreHangs = { ms: Date.now() - from }; }
     finally { await sh("kill -CONT $(pidof keystore2)"); }
     await signing; await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30);
-    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); const r = await report("own", "on"); assert.equal(r.lending.run, "paused"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
+    const r = await ownOn(); assert.equal(r.lending.run, "paused"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
   },
   "the engine forgets a job, and what that costs": async () => {
     const unit = await lend(); await job(unit, 48);
@@ -190,7 +211,7 @@ const tests: Record<string, () => Promise<void>> = {
   "off stays off after the next start": async () => {
     await report("stop"); await until("the service to end", async () => (await report()) === null, 30); await cut(); await booted(); await wait(8000);
     assert.equal(await report(), null); assert.match(await ask(), / 000$/);
-    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await until("own use again", async () => { await sh(`am start-foreground-service -n ${APP}/.ServerService`); return (await report())?.own.engine?.ready; }, 90);
+    await ownOn(); await until("own use again", async () => { await sh(`am start-foreground-service -n ${APP}/.ServerService`); return (await report())?.own.engine?.ready; }, 90);
   },
   "screen: the agreement, a choice of hours, and no lending without the lock": async () => {
     await fresh(); await show(); await shows(JA.ask_title!); await picture("01-agreement-ja");
@@ -236,12 +257,14 @@ const tests: Record<string, () => Promise<void>> = {
   "network: closed until the owner opens it, then only with the key, and closed again with one press": async () => {
     await fresh(); await sh(`pm revoke ${APP} android.permission.ACCESS_LOCAL_NETWORK; pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await until("own use", async () => (await report())?.own.engine?.ready, 90);
     assert.equal((await near(null))[0], 0, "closed from the start");
-    await show(); await press(JA.ask_no!); await press(JA.net_look!); await shows(JA.net_plain_body!); await picture("18-network-ask-ja"); assert.equal((await near(null))[0], 0, "reading about it opens nothing");
+    await show(); await press(JA.ask_no!); await press(JA.net_look!); await shows(JA.net_how_v!); await picture("18-network-ask-ja"); assert.equal((await near(null))[0], 0, "reading about it opens nothing");
     await press(JA.net_yes!); await press("Allow"); await sh("sleep 2; input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1"); assert.equal((await report()).network.on, false, "nothing opens without the lock"); assert.equal((await near(null))[0], 0);
     const page = async (): Promise<void> => { await show(); if (!(await look()).some((n) => n.text === JA.net_yes)) await press(JA.net_look!); };
     await page(); await press(JA.net_yes!); await wait(2000); await report("close"); await pin(); await wait(2000); assert.equal((await report()).network.on, false, "closed while the PIN was typed"); assert.equal((await near(null))[0], 0);
-    await page(); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); await shows(JA.net_plain_body!); await picture("19-network-open-ja");
-    assert.equal((await report()).network.at, `${await lan()}:18900`); assert.ok(!JSON.stringify(await report()).includes(key)); assert.ok(!(await sh(`cat ${DATA}/state.json`)).includes(key), "the key is not in the open storage");
+    await page(); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); await shows(JA.net_secure!); await picture("19-network-open-ja");
+    assert.equal((await report()).network.at, `https://${await lan()}:18900`);
+    way = "http"; assert.equal((await near(key))[0], 0, "no words without encryption"); way = "https";
+    { const from = Date.now(), [status, text] = await connected(key); assert.equal(status, 200, text); assert.match(text, /Tokyo/); notes.connectedMs = Date.now() - from; const h = await heard(key, () => connected(key)); assert.ok(h.bytes > 2000, "something was heard"); assert.deepEqual([h.question, h.key, h.answer], [false, false, false], "nobody can read along"); notes.heard = { encrypted: h }; const [no, why] = await connected("0000-".repeat(7) + "0000"); assert.equal(no, 502); assert.match(why, /not-the-machine-of-this-key/); } assert.ok(!JSON.stringify(await report()).includes(key)); assert.ok(!(await sh(`cat ${DATA}/state.json`)).includes(key), "the key is not in the open storage");
     assert.equal((await near(null))[0], 401, "somebody else in the network, without the key"); assert.equal((await near("0000-".repeat(7) + "0000"))[0], 401, "a wrong key"); assert.equal((await near(null, [], "/v1/models"))[0], 401); assert.equal((await near(null, [], "/health"))[0], 401);
     assert.equal((await near(key, ["-H", "Origin: https://example.com"]))[0], 403, "a web page"); assert.equal((await near(key, ["-H", "Host: ai.example:18900"]))[0], 403, "a name that points here");
     const [status, text] = await near(key); assert.equal(status, 200); assert.match(text, /Tokyo/); assert.match(await ask(), /Tokyo.* 200$/s);
@@ -253,11 +276,12 @@ const tests: Record<string, () => Promise<void>> = {
     const silent = sh(`for i in 1 2 3 4 5 6; do (sleep 4 | nc ${await lan()} 18900 >/dev/null 2>&1) & done; wait`); await wait(1500); assert.equal((await near(key, [], "/v1/models"))[0], 200, "who is silent keeps nobody out"); await silent;
     await press(JA.net_renew!); await pin(); const next = await until("another key", async () => { const k = await keyOnScreen(); return k !== key && k; }, 20); assert.equal((await near(key))[0], 401, "the old key"); assert.equal((await near(next))[0], 200);
     await sh("input keyevent KEYCODE_HOME; sleep 2"); await show(); await shows(JA.net_show!); assert.ok(!(await look()).some((n) => n.text === next), "the key is not on the screen when somebody comes back");
-    await cut(); await until("the open door after the power came back", async () => (await near(next))[0] === 200, 180); assert.equal((await sh("am get-started-user-state 0")).trim(), "RUNNING_LOCKED"); assert.equal((await near(null))[0], 401); await booted();
+    await cut(); await until("the open door after the power came back", async () => (await near(next))[0] === 200, 180); assert.equal((await connected(next))[0], 200, "the same key after the power came back"); assert.equal((await sh("am get-started-user-state 0")).trim(), "RUNNING_LOCKED"); assert.equal((await near(null))[0], 401); await booted();
     await show(); await press(JA.net_close!); await until("the closed door", async () => (await near(next))[0] === 0, 5); assert.match(await ask(), /Tokyo.* 200$/s);
   },
   "network: stop everything closes it, and own use alone does not open it again": async () => {
-    await show(); await press(JA.net_look!); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); assert.equal((await near(key))[0], 200);
+    await show(); await press(JA.net_look!); await press(JA.net_plain_look!); await shows(JA.net_plain_body!); await picture("20-network-plain-ask-ja"); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); await shows(JA.net_plain!); await picture("21-network-plain-open-ja");
+    assert.equal((await near(key))[0], 0, "a door speaks one of the two"); assert.match((await connected(key))[1], /machine-not-reached/); way = "http"; assert.match((await report()).network.at, /^http:/); const h = await heard(key, () => near(key)); assert.deepEqual([h.question, h.key, h.answer], [true, true, true], "here one can, or the listening above showed nothing"); notes.heard = { ...(notes.heard as object | undefined), plain: h };
     await press(JA.a_all!); await until("the closed door", async () => (await near(key))[0] === 0, 5); await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.equal((await near(key))[0], 0); assert.equal((await report()).network.on, false);
   },
   "screen: English, dark, and as narrow as a phone": async () => {

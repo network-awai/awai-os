@@ -1130,9 +1130,10 @@ function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; r
     args.some(a => a === "--unsigned-store-update" || String(a).startsWith("--unsigned-store-update="));
   if (pilotUpdate) {
     const required = ["--version", "--out", "--unsigned-store-update", "--store-base-sha256", "--store-base-signer-sha256"];
-    spec = { ...spec, flags: [...required.map(f => f + "="), "--skip-cljs", "--refresh-catalog-keychain"], require: required,
+    spec = { ...spec, flags: [...required.map(f => f + "="), "--skip-cljs", "--refresh-catalog-keychain", "--catalog-expires-at="], require: required,
       positional: [0, 0], outputs: ["--out"], values: {
         "--version": /^[1-9][0-9]{0,8}$/, "--out": /^\/[^\r\n\0]+$/, "--unsigned-store-update": /^\/[^\r\n\0]+\.apk$/,
+        "--catalog-expires-at": /^[1-9][0-9]{9}$/,
         "--store-base-sha256": new RegExp("^" + base.sha256 + "$"),
         "--store-base-signer-sha256": new RegExp("^" + publishers.store[2] + "$"),
       } };

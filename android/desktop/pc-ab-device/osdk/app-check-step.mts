@@ -81,6 +81,12 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
                 if x2 > x1 and y2 > y1:
                     found.append(n)
         return found
+    def beside(ns, label):
+        # An older WebView gives a field no label. Then it is the text field in the row of the button that the step names, left of it.
+        box = lambda n: list(map(int, re.findall(r"\d+", n.get("bounds"))))
+        rows = [box(b) for b in hits(ns, label)] if label else []
+        return [n for n in ns if n.get("class") == "android.widget.EditText" and center(n)
+                and any(box(n)[2] <= b[0] and box(n)[1] < b[3] and box(n)[3] > b[1] for b in rows)]
     def look(tag, label, secs=20):
         end = time.time() + (0 if allow_any else secs)
         while True:
@@ -234,7 +240,7 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
                 sh("input swipe 960 760 960 300 400" if s["swipe"] == "up" else "input swipe 960 300 960 760 400"); wait(1)
             elif "type" in s:
                 if s.get("into"):
-                    got = look(name, s["into"])
+                    got = look(name, s["into"]) or beside(nodes(name), s.get("beside"))
                     if not got:
                         return "no field: " + s["into"]
                     sh("input tap %d %d" % center(got[-1] if s.get("pick") == "last" else got[0])); wait(1)

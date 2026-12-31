@@ -10,7 +10,8 @@ test('hard-protected: ~/.Trash and the four live claude ledgers never classify s
     assert.equal(classifyArtifact(p).artifactClass, 'key-material', p);
   }
   assert.equal(isHardProtected('~/github/workspaces/claude/other-task/lib.rlib'), false);
-  assert.equal(isHardProtected('~/github/workspaces/claude/awai-fleet-ops-backup/x'), false);
+  for (const p of ['~/.local/state/awai-fleet-ops', '/' + 'home/gad/.local/state/awai-fleet-ops/op-1/result.json', '/' + 'home/gad/github/workspaces/claude/awai-fleet-ops/efi/a.efi']) assert.equal(isHardProtected(p), true, p);
+  for (const p of ['~/github/workspaces/claude/awai-fleet-ops-backup/x', '~/.local/state/awai-fleet-ops-old/x', '~/.local/state/other/x']) assert.equal(isHardProtected(p), false, p);
   assert.equal(collectVerdict('~/github/workspaces/claude/awai-fleet-ops/lib.rlib', null, new Set()), 'keep');
 });
 import { scanEvidenceRoot, collectKeep, EVIDENCE_ROOTS } from '../supervisor/supervisor.mts';
