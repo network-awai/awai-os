@@ -103,14 +103,19 @@ test("vm-arm64-run takes only a VM directory of this task and image files, and p
   for (const file of ["/a/disk.qcow2", "a/disk.img", "/a/disk.img\n"]) assert.doesNotMatch(file, run.params.system.re);
 });
 
-test("app-layer holds the named APKs of the image's own apps and nothing else", () => {
+test("app-layer holds the named APKs of the image's own apps and the two lists with their digests", () => {
   const { impl, params } = BUILD_ACTIONS["app-layer"];
   assert.ok(impl.kind === "hosted");
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "app-layer-"))), apk = path.join(dir, "drive.apk"), layer = path.join(dir, "layer");
   writeFileSync(apk, "signed again");
-  const app = { module: "AwaiStandardDrive", source: apk, sha256: createHash("sha256").update("signed again").digest("hex") };
+  const app = { module: "AwaiStandardDrive", source: apk, sha256: createHash("sha256").update("signed again").digest("hex"), signerSha256: "5".repeat(64) };
+  const base = path.join(dir, "base"), rel = "device/mainline/generic/awai-standard-apps", old = "1".repeat(64), other = "2".repeat(64);
+  const entry = (name: string, sha256: string, signerSha256: string) => ({ id: name, sha256, signerSha256, path: `${rel}/${name}.apk` });
+  mkdirSync(path.join(base, rel), { recursive: true });
+  writeFileSync(path.join(base, rel, "SHA256SUMS"), `${other}  AwaiHome.apk\n${old}  AwaiStandardDrive.apk\n`);
+  writeFileSync(path.join(base, rel, "receipt.json"), JSON.stringify({ apps: [entry("AwaiStandardGaka", other, other), entry("AwaiStandardDrive", old, old)] }));
   const run = (apks: object[]) => {
-    const input = impl.input({ target: "vm-arm64", layer, apks: JSON.stringify(apks) });
+    const input = impl.input({ target: "vm-arm64", layer, base, apks: JSON.stringify(apks) });
     writeFileSync(path.join(dir, "in.json"), JSON.stringify({ testMode: true, workdir: dir, ...input }));
     spawnSync("python3", ["-I", "-", path.join(dir, "in.json"), path.join(dir, "out.json")], { input: impl.step, encoding: "utf8" });
     return JSON.parse(readFileSync(path.join(dir, "out.json"), "utf8"));
@@ -119,7 +124,13 @@ test("app-layer holds the named APKs of the image's own apps and nothing else", 
   assert.match(run([{ ...app, module: "Settings" }]).error, /no app of this image/);
   assert.match(run([app, app]).error, /named twice/);
   assert.match(run([]).error, /no app named/);
-  assert.deepEqual(run([app]).files, ["AwaiStandardDrive.apk"]);
+  assert.match(run([{ ...app, signerSha256: "" }]).error, /no signer certificate/);
+  assert.match(run([{ ...app, module: "AwaiStandardDougaka" }]).error, /does not name this app once/);
+  const { files } = run([app]), text = (name: string) => readFileSync(path.join(layer, rel, name), "utf8");
+  assert.deepEqual(Object.keys(files), ["AwaiStandardDrive.apk", "SHA256SUMS", "receipt.json"].map((n) => `${rel}/${n}`));
+  assert.equal(text("SHA256SUMS"), `${other}  AwaiHome.apk\n${app.sha256}  AwaiStandardDrive.apk\n`);
+  assert.deepEqual(JSON.parse(text("receipt.json")).apps, [entry("AwaiStandardGaka", other, other), entry("AwaiStandardDrive", app.sha256, app.signerSha256)]);
+  assert.equal(files[`${rel}/SHA256SUMS`], createHash("sha256").update(text("SHA256SUMS")).digest("hex"));
   assert.equal(readFileSync(path.join(layer, "device/mainline/generic/awai-standard-apps/AwaiStandardDrive.apk"), "utf8"), "signed again");
   assert.match(run([app]).error, /already exists/);
   assert.doesNotMatch("[]", params.apks.re);

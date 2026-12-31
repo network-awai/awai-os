@@ -161,13 +161,18 @@ except (OSError, ValueError, KeyError) as exc:
 `;
 
 /**
- * app-layer (as gad): a source layer that holds other APK files for apps the image already has, and nothing else.
+ * app-layer (as gad): a source layer that holds other APK files for apps the image already has, with the two lists that name
+ * their digests (SHA256SUMS, which the build checks, and receipt.json), and nothing else.
  * source-build-overlay takes it above the finished build, so only what contains these apps is built again. It compares the
  * whole source with the source record before it starts: a file that the record does not name stops the build.
  */
 export const APP_LAYER_BODY = String.raw`
 try:
     layer, made = host_path(a["layer"], "layer"), {}
+    rel = os.path.join(a["deviceTree"], "awai-standard-apps")
+    base = os.path.join(host_path(a["base"], "base"), rel)
+    sums = open(os.path.join(base, "SHA256SUMS"), encoding="utf-8").read()
+    receipt = json.load(open(os.path.join(base, "receipt.json"), encoding="utf-8"))
     if os.path.exists(layer):
         raise ValueError("layer already exists")
     for app in a["apks"]:
@@ -176,15 +181,27 @@ try:
             raise ValueError("no app of this image, or named twice: %s" % app["module"])
         if sha256_file(source) != app["sha256"]:
             raise ValueError("SHA-256 mismatch: " + source)
+        if not re.fullmatch(r"[0-9a-f]{64}", app["signerSha256"]):
+            raise ValueError("no signer certificate SHA-256: " + app["module"])
+        name = app["module"] + ".apk"
+        sums, lines = re.subn(r"(?m)^[0-9a-f]{64}  %s$" % re.escape(name), app["sha256"] + "  " + name, sums)
+        entries = [e for e in receipt["apps"] if os.path.basename(e["path"]) == name]
+        if lines != 1 or len(entries) != 1:
+            raise ValueError("the staged source does not name this app once: " + name)
+        entries[0].update(sha256=app["sha256"], signerSha256=app["signerSha256"])
         made[app["module"]] = source
     if not made:
         raise ValueError("no app named")
-    stage = os.path.join(layer, a["deviceTree"], "awai-standard-apps")
+    stage = os.path.join(layer, rel)
     os.makedirs(stage)
     for module, source in made.items():
         shutil.copyfile(source, os.path.join(stage, module + ".apk"))
         os.chmod(os.path.join(stage, module + ".apk"), 0o644)
-    finish({"ok": True, "layer": layer, "files": sorted(os.listdir(stage))})
+    for name, text in (("SHA256SUMS", sums), ("receipt.json", json.dumps(receipt, indent=2) + "\n")):
+        with open(os.path.join(stage, name), "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(os.path.join(stage, name), 0o644)
+    finish({"ok": True, "layer": layer, "files": {os.path.join(rel, n): sha256_file(os.path.join(stage, n)) for n in sorted(os.listdir(stage))}})
 except (OSError, ValueError, KeyError) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
 `;
@@ -236,13 +253,14 @@ export function vmArm64Actions(prelude: string, host: (doc: string) => Params[st
       params: {
         target: { re: /^(7735hs|vm-arm64)$/, required: true },
         layer: host("new directory of this layer, for lowerLayers of source-build-overlay"),
-        apks: { re: /^\[.{2,4000}\]$/, required: true, doc: 'JSON [{"module":"AwaiStandardDrive","source":"APK on gad","sha256":"..."}]' },
+        base: host("the staged source layer of the finished build, whose SHA256SUMS and receipt.json are taken over"),
+        apks: { re: /^\[.{2,4000}\]$/, required: true, doc: 'JSON [{"module":"AwaiStandardDrive","source":"APK on gad","sha256":"...","signerSha256":"..."}]' },
       },
       impl: {
         kind: "hosted", step: prelude + APP_LAYER_BODY, user: "gad", timeoutMs: 300_000,
         input: (p) => {
           const products = JSON.parse(readFileSync(new URL("../../products.json", import.meta.url), "utf8"));
-          return { layer: p.layer, apks: JSON.parse(p.apks), modules: products.apps.map((x: { module: string }) => x.module), deviceTree: products.targets.find((t: { id: string }) => t.id === p.target).deviceTree };
+          return { layer: p.layer, base: p.base, apks: JSON.parse(p.apks), modules: products.apps.map((x: { module: string }) => x.module), deviceTree: products.targets.find((t: { id: string }) => t.id === p.target).deviceTree };
         },
       },
       replaces: ["cp of a signed APK into the source layer of a build (typed in a shell on gad)"],

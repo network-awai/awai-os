@@ -18,6 +18,15 @@ export const BUILD_UNIT_LIMITS = {
  */
 export const BUILD_GUARD = { startAvailGiB: 60, startSwapGiB: 12, stopAvailGiB: 16, stopSwapGiB: 8, everySec: 3, graceSec: 240 } as const;
 
+/**
+ * A build over a finished output that keeps Soong's analysis, such as one with two APKs signed again, needs far less: 19.7 GiB
+ * at most in its processes (AWAI-4901, 2026-12-31). So it gets 24 GiB and may start with as much less free on the host; what is
+ * left for the other services is the same. It stops as soon as Soong starts an analysis, which needs the full limits.
+ */
+export const buildLimits = (reuseAnalysis: boolean) => reuseAnalysis
+  ? { guard: { ...BUILD_GUARD, startAvailGiB: 44, noAnalysis: true }, unitLimits: { ...BUILD_UNIT_LIMITS, MemoryMax: "24G" } }
+  : { guard: BUILD_GUARD, unitLimits: BUILD_UNIT_LIMITS };
+
 /** Uses the names of PRELUDE_PY (a, w, allow_any). Tests give their own `guard` and `procRoot`. */
 export const BUILD_GUARD_PY = String.raw`
 import signal
@@ -67,7 +76,9 @@ def program(pid):
     except OSError:
         return ""
     # A shell that runs the script shows the shell first.
-    return next((n for n in map(os.path.basename, argv[:2]) if n in ("soong_ui", "soong_ui.bash", "siso")), "")
+    return next((n for n in map(os.path.basename, argv[:2]) if n in ("soong_ui", "soong_ui.bash", "soong_build", "siso")), "")
+def analysing():
+    return any(program(p) == "soong_build" for p in ([d for d in os.listdir(PROC) if d.isdigit()] if allow_any else own_pids()))
 def not_now():
     """Why no build may start at this moment, or None."""
     mine = own_pids()
@@ -130,6 +141,8 @@ def watch(proc, log, disk, floor):
                 why = "space"
             elif short_of("stop"):
                 why = "memory: " + "; ".join(short_of("stop"))
+            elif GUARD.get("noAnalysis") and analysing():
+                why = "analysis: Soong repeats its analysis, which needs the full limits. Start again without reuseAnalysis"
             with open(log, "rb") as f:
                 f.seek(at); new = rest + f.read(); at = f.tell()
             rest = new[new.rfind(b"\n") + 1:]

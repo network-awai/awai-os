@@ -109,7 +109,8 @@ node build-ops.mts function coverage                         # before/after of e
 - `source-build-overlay` gives way before other services on the shared host ([`build-guard.mts`](build-guard.mts), AWAI-4889).
   It starts only with 60 GiB of memory and 12 GiB of swap free and no other image build running. With
   `waitMinutes` (up to 120) it waits for that after the comparison of the source, reading the host every 3 seconds, and
-  the result has `waitedSeconds`. Its unit may use 40 GiB
+  the result has `waitedSeconds`. `reuseAnalysis=true` is for a build over a finished output that keeps Soong's analysis, such as one
+  with two APKs signed again (`app-layer`): its unit gets 24 GiB, so it starts with 44 GiB free, and it stops if Soong starts an analysis. Otherwise the unit may use 40 GiB
   and 4 GiB of swap. Below 16 GiB of memory or 8 GiB of swap on the host it asks siso to save the finished steps and stops;
   after 4 minutes, or 4 minutes after a failed step, it kills the rest. The result has the peak memory and swap, and
   `highmemJobs` says how many memory-heavy steps may run at once. The heap of Soong's analysis is limited to 30 GiB (AWAI-4902):

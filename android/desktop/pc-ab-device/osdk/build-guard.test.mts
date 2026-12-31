@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { BUILD_GUARD, BUILD_GUARD_PY, BUILD_UNIT_LIMITS } from "./build-guard.mts";
+import { BUILD_GUARD, BUILD_GUARD_PY, BUILD_UNIT_LIMITS, buildLimits } from "./build-guard.mts";
 import { BUILD_ACTIONS, SOURCE_BUILD_OVERLAY_STEP } from "./build-ops.mts";
 import { HOSTED_PROGRAM } from "./fleet-ops.mts";
 
@@ -96,6 +96,18 @@ test("the Action gives the build its limits and the number of memory-heavy jobs"
   const r = build("open('jobs', 'w').write(os.environ['NINJA_HIGHMEM_NUM_JOBS'])", { input: { highmemJobs: "2" } });
   assert.equal(readFileSync(path.join(r.src, "jobs"), "utf8"), "2");
   assert.deepEqual(Object.keys(r.out.memory), ["peakGiB", "peakProcessesGiB", "peakSwapGiB", "kernelKills", "guard", "analysisLimit", "waitedSeconds"]);
+});
+
+test("a build that keeps the analysis gets less memory, may start with as much less free, and stops when an analysis starts", () => {
+  const impl = BUILD_ACTIONS["source-build-overlay"].impl; assert.ok(impl.kind === "hosted");
+  const small = impl.input({ reuseAnalysis: "true" }) as ReturnType<typeof buildLimits>, full = impl.input({ reuseAnalysis: "false" }) as ReturnType<typeof buildLimits>;
+  assert.deepEqual([small.unitLimits, full.unitLimits], [{ ...BUILD_UNIT_LIMITS, MemoryMax: "24G" }, BUILD_UNIT_LIMITS]);
+  assert.deepEqual([small.guard, full.guard], [{ ...BUILD_GUARD, startAvailGiB: 44, noAnalysis: true }, BUILD_GUARD]);
+  // What is left for the other services at the start is the same: 20 GiB.
+  for (const { guard: g, unitLimits } of [small, full]) assert.equal(g.startAvailGiB - parseInt(unitLimits.MemoryMax), 20);
+  const soong = `os.mkdir("../proc/77"); open("../proc/77/cmdline", "w").write("/x/out/host/linux-x86/bin/soong_build\\0-o\\0x")\ntime.sleep(1.5)`;
+  assert.match(build(soong, { input: { guard: { ...guard, noAnalysis: true } } }).out.stoppedFor, /^analysis: Soong repeats its analysis/);
+  assert.equal(build(soong).out.stoppedFor, null);
 });
 
 test("the memory limit reaches the analysis without a change of the source: a source without the edit gets it as a bind", () => {
