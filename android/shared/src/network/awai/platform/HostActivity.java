@@ -3,6 +3,7 @@ package network.awai.platform;
 import android.app.*;
 import android.app.role.RoleManager;
 import network.awai.systembars.SystemBars;
+import network.awai.webview.FormServiceOff;
 import android.content.*;
 import android.content.pm.*;
 import android.content.res.Configuration;
@@ -214,6 +215,7 @@ public abstract class HostActivity extends Activity {
         // light/dark backgrounds, so the lib's default matches the frame.
         SystemBars.applyForUiMode(this, getResources().getConfiguration());
         frame = new FrameLayout(this); nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK; frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));
+        FormServiceOff.apply(); // before the first WebView of the process
         web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT);
         if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)WebView.setWebContentsDebuggingEnabled(true);
         frame.addView(web, new FrameLayout.LayoutParams(-1,-1));

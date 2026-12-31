@@ -25,6 +25,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 import network.awai.platform.Integrity;
+import network.awai.webview.FormServiceOff;
 import java.nio.charset.StandardCharsets;
 
 /** Same-user, same-signer IPC to the account already linked in Awai Home. */
@@ -106,6 +107,7 @@ public final class HostAccountProvider extends ContentProvider {
             return;
         }
         try {
+            FormServiceOff.apply();
             WebView web = new WebView(context);
             result.whenComplete((value, error) -> MAIN.post(() -> {
                 web.removeJavascriptInterface("AwaiAccountBroker");

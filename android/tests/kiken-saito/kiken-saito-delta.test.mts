@@ -364,6 +364,7 @@ test("6. Android API 37 Java 8 compile check with kiken-saito-delta/v1 wired int
       ].map((name) => path.join(PLATFORM_DIR, name)),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBars.java"),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBarAppearance.java"),
+      path.join(REPO_ROOT, "packages/awai-webview-privacy/android/network/awai/webview/FormServiceOff.java"),
       ...(readdirSync(OSDK_DIR, { recursive: true }) as string[])
         .filter((name) => name.endsWith(".java"))
         .sort()
@@ -372,7 +373,7 @@ test("6. Android API 37 Java 8 compile check with kiken-saito-delta/v1 wired int
     execFileSync(
       "javac",
       // what the listed files use is found by itself, so a new class in this package does not break this check
-      ["--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", androidJar, "-sourcepath", path.resolve(PLATFORM_DIR, "../../.."), "-d", outDir, ...sources],
+      ["--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", `${androidJar}${path.delimiter}${path.join(REPO_ROOT, "android/store/http-libs/webkit-1.14.0-classes.jar")}`, "-sourcepath", path.resolve(PLATFORM_DIR, "../../.."), "-d", outDir, ...sources],
       { stdio: "inherit" },
     );
   } finally {
