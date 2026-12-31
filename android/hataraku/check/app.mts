@@ -63,7 +63,7 @@ const unlock = async (): Promise<void> => {
 /** Locks and opens again, because the owner's key works for 30 seconds after that only. */
 const present = async (): Promise<void> => { await sh("input keyevent KEYCODE_SLEEP"); await until("the lock", shut, 20); await wait(1000); await unlock(); };
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
-const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped"].includes(r.lending.run)) { await present(); r = await report("agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
+const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped", "paused"].includes(r.lending.run)) { await present(); r = await report(r.lending.run === "paused" ? "resume" : "agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
 const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it." }], { maxTokens: tokens, timeoutSec: 240, ...more });
 
 // ---------------------------------------------------------------- the screen
