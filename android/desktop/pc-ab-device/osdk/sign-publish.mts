@@ -31,12 +31,11 @@ import { createHash, createPrivateKey, randomBytes, createPublicKey, sign as edS
 import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 import { publishers } from "../../../agent-home/design/session-publishers.mts";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { guardBinding, guardEnv } from "./run-guard.mts";
-import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
+import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, storeBases, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
 import { loadShipProfile, offerable, rank } from "./ship-os.mts";
 
 export const SIGN_PUBLISH_POLICY = {
@@ -1158,10 +1157,9 @@ function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; r
   try { args = JSON.parse(p.args || "[]"); env = JSON.parse(p.env || "{}"); } catch { return { reasons: ["args-or-env-not-json"] }; }
   // The guard on build.py covers --help too. For the documented pilot update
   // fix the entire flag set here, keeping the existing receipt and hash checks.
-  const base = pilot143.packages.store;
-  const pilotUpdate = spec.id === "store.build" && Array.isArray(args) &&
-    args.some(a => a === "--unsigned-store-update" || String(a).startsWith("--unsigned-store-update=")) &&
-    (args.includes(base.sha256) || args.includes("--store-base-sha256=" + base.sha256));
+  const base = storeBases(ctx.repo).find(b => Array.isArray(args) && (args.includes(b.sha256) || args.includes("--store-base-sha256=" + b.sha256)));
+  const pilotUpdate = base && spec.id === "store.build" &&
+    args.some(a => a === "--unsigned-store-update" || String(a).startsWith("--unsigned-store-update="));
   if (pilotUpdate) {
     const required = ["--version", "--out", "--unsigned-store-update", "--store-base-sha256", "--store-base-signer-sha256"];
     spec = { ...spec, flags: [...required.map(f => f + "="), "--skip-cljs", "--refresh-catalog-keychain"], require: required,

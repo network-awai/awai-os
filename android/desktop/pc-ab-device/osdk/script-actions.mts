@@ -11,6 +11,8 @@
 //   node sign-publish.mts validate --action script --spec ID [--stdout FILE] [--env NAME=VALUE ...] -- ARGS...
 //   node sign-publish.mts execute --run RUN_ID --receipt DIGEST [--approval REF]
 //   node sign-publish.mts function script --spec ID [--stdout FILE] -- ARGS...
+import { pilot143 } from "../../../agent-home/design/session-versions.mts";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /** A reference to one argument: `--flag` (its value), `#N` (the N-th positional) or `env:NAME`. */
@@ -211,3 +213,7 @@ export function refValue(ref: Ref, p: ParsedArgs, env: Record<string, string>): 
 
 /** Key material or a vault reference in an argument is refused (keys stay in Keychain / 1Password). */
 export const SECRET_MARKERS = [/op:\/\//i, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
+
+/** The signed Stores that an update may start from: the pilot's, and the one each product image ships. */
+export const storeBases = (repo: string): { sha256: string; versionCode: number }[] => [pilot143.packages.store, ...["7735hs", "vm-arm64"].flatMap((n) =>
+  JSON.parse(readFileSync(join(repo, `android/desktop/mainline-standard-apps/lock-${n}.json`), "utf8")).apps.filter((a: { package: string }) => a.package === "network.awai.store"))];
