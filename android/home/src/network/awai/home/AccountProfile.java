@@ -21,7 +21,7 @@ final class AccountProfile {
     private static final String DECLARATION_SCHEME = "awai.self-declared-age.3.v1";
     static final String EARTH = "earth";
     /** The age group stated on this device without an account. No account has this key, because it is not a digest of one. */
-    static final String DEVICE = "0".repeat(64);
+    static final String DEVICE = "0000000000000000000000000000000000000000000000000000000000000000";
     static final Set<String> COUNTRIES = Collections.unmodifiableSet(
             new HashSet<>(Arrays.asList(Locale.getISOCountries())));
     private static final AccountProfile UNSET = new AccountProfile(null, null);
