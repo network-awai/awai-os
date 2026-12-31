@@ -92,6 +92,13 @@ const near = async (key: string | null, extra: string[] = [], path = "/v1/chat/c
   if (o.error || a.near!.includes("--proxy") && o.status === 7) throw new Error("the other computer is away");
   return [Number(o.stdout.split(" ").at(-1)), o.stdout];
 };
+/** What somebody hears who listens in the network while another computer asks: whether the question, the key and the answer can be read. */
+const heard = async (key: string, ask: () => Promise<[number, string]>): Promise<{ bytes: number; question: boolean; key: boolean; answer: boolean }> => {
+  const file = "/mnt/awai-4961-w.pcap"; await sh(`rm -f ${file}; (tcpdump -i any -s 0 -U -w ${file} tcp port 18900 >/dev/null 2>&1 &) ; sleep 2`);
+  const [status, text] = await ask(); assert.equal(status, 200, text); const has = (what: string): string => `grep -a -c -F '${what}' ${file}`;
+  const [bytes, question, secret, answer] = (await sh(`sleep 1; pkill -x tcpdump; sleep 0.5; stat -c %s ${file}; ${has("capital of Japan")}; ${has(key)}; ${has("Tokyo")}; rm -f ${file}`)).trim().split("\n").map(Number) as [number, number, number, number];
+  return { bytes, question: question > 0, key: secret > 0, answer: answer > 0 };
+};
 /** The same question through the program that connects (connect/connect.mts), as an app on the other computer asks it: the status and the text. */
 const connected = async (key: string): Promise<[number, string]> => {
   const host = await lan(), [, at, port] = /socks5h?:\/\/([\d.]+):(\d+)/.exec(a.near!) ?? assert.fail("--near without a socks proxy");
@@ -257,7 +264,7 @@ const tests: Record<string, () => Promise<void>> = {
     await page(); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); await shows(JA.net_secure!); await picture("19-network-open-ja");
     assert.equal((await report()).network.at, `https://${await lan()}:18900`);
     way = "http"; assert.equal((await near(key))[0], 0, "no words without encryption"); way = "https";
-    { const from = Date.now(), [status, text] = await connected(key); assert.equal(status, 200, text); assert.match(text, /Tokyo/); notes.connectedMs = Date.now() - from; const [no, why] = await connected("0000-".repeat(7) + "0000"); assert.equal(no, 502); assert.match(why, /not-the-machine-of-this-key/); } assert.ok(!JSON.stringify(await report()).includes(key)); assert.ok(!(await sh(`cat ${DATA}/state.json`)).includes(key), "the key is not in the open storage");
+    { const from = Date.now(), [status, text] = await connected(key); assert.equal(status, 200, text); assert.match(text, /Tokyo/); notes.connectedMs = Date.now() - from; const h = await heard(key, () => connected(key)); assert.ok(h.bytes > 2000, "something was heard"); assert.deepEqual([h.question, h.key, h.answer], [false, false, false], "nobody can read along"); notes.heard = { encrypted: h }; const [no, why] = await connected("0000-".repeat(7) + "0000"); assert.equal(no, 502); assert.match(why, /not-the-machine-of-this-key/); } assert.ok(!JSON.stringify(await report()).includes(key)); assert.ok(!(await sh(`cat ${DATA}/state.json`)).includes(key), "the key is not in the open storage");
     assert.equal((await near(null))[0], 401, "somebody else in the network, without the key"); assert.equal((await near("0000-".repeat(7) + "0000"))[0], 401, "a wrong key"); assert.equal((await near(null, [], "/v1/models"))[0], 401); assert.equal((await near(null, [], "/health"))[0], 401);
     assert.equal((await near(key, ["-H", "Origin: https://example.com"]))[0], 403, "a web page"); assert.equal((await near(key, ["-H", "Host: ai.example:18900"]))[0], 403, "a name that points here");
     const [status, text] = await near(key); assert.equal(status, 200); assert.match(text, /Tokyo/); assert.match(await ask(), /Tokyo.* 200$/s);
@@ -274,7 +281,7 @@ const tests: Record<string, () => Promise<void>> = {
   },
   "network: stop everything closes it, and own use alone does not open it again": async () => {
     await show(); await press(JA.net_look!); await press(JA.net_plain_look!); await shows(JA.net_plain_body!); await picture("20-network-plain-ask-ja"); await press(JA.net_yes!); await pin(); await until("the open door", async () => (await report()).network.at, 20); const key = await keyOnScreen(); await shows(JA.net_plain!); await picture("21-network-plain-open-ja");
-    assert.equal((await near(key))[0], 0, "a door speaks one of the two"); assert.match((await connected(key))[1], /machine-not-reached/); way = "http"; assert.match((await report()).network.at, /^http:/); assert.equal((await near(key))[0], 200);
+    assert.equal((await near(key))[0], 0, "a door speaks one of the two"); assert.match((await connected(key))[1], /machine-not-reached/); way = "http"; assert.match((await report()).network.at, /^http:/); const h = await heard(key, () => near(key)); assert.deepEqual([h.question, h.key, h.answer], [true, true, true], "here one can, or the listening above showed nothing"); notes.heard = { ...(notes.heard as object | undefined), plain: h };
     await press(JA.a_all!); await until("the closed door", async () => (await near(key))[0] === 0, 5); await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.equal((await near(key))[0], 0); assert.equal((await report()).network.on, false);
   },
   "screen: English, dark, and as narrow as a phone": async () => {
