@@ -423,7 +423,8 @@ public final class Node {
         Map<String, Object> j0 = Json.map(jobs(store.read()).get(job));
         if (j0 == null || !"taken".equals(Json.str(j0, "status"))) return;
         if (now >= until) { store.write(s -> Json.map(jobs(s).get(job)).put("status", "late")); return; }
-        if (a == null || a.status() != 200 || a.text() == null) { giveBack(job, buyer, tokens, until, now); answer(back, Json.of("kind", "refusal", "about", "job", "job", job, "reasons", List.of("no-answer-from-the-model")), now + 600); return; }
+        // An empty answer is none. Nobody pays for it.
+        if (a == null || a.status() != 200 || a.text() == null || a.text().isBlank()) { giveBack(job, buyer, tokens, until, now); answer(back, Json.of("kind", "refusal", "about", "job", "job", job, "reasons", List.of("no-answer-from-the-model")), now + 600); return; }
 
         Map<String, Object> power = Json.map(ports.reading().get("powerW"));
         Map<String, Object> evidence = Json.of("job", job, "model", m.id(), "tokensIn", a.tokensIn(), "tokensOut", a.tokensOut(), "ms", ms, "power", power == null ? "not-measured" : power);

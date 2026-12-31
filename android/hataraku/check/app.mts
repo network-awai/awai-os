@@ -2,8 +2,11 @@
  * Checks the app on a virtual device: what only Android can show (AWAI-4961). The rules of the loop are checked without it
  * by test/loop.mts. A virtual device only: it switches the device off hard, fills its disk and sets a PIN.
  *
- *   node android/hataraku/check/app.mts --apex <checkout of network-awai-apex> --adb "<command that runs adb>" --keys <folder of the desk> [--only text] [--out record.json]
+ * Root for adb has to be switched on in the developer options once.
  *
+ *   node android/hataraku/check/app.mts --apex <checkout of network-awai-apex> --adb "<command that runs adb>" --power "<command that cuts it>" --keys <folder of the desk> [--only text] [--out record.json]
+ *
+ * The desk is a new one each time, so the app starts without the agreement of the last time.
  * The app is a --debug build with the network.json of that folder, and its model file is in place. The mailbox and the desk run
  * here, the money is test units on Anvil. The device reaches the mailbox through `adb reverse` to port 18961 of adb's host.
  */
@@ -13,13 +16,13 @@ import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, only: { type: "string" }, out: { type: "string" } } });
+const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, power: { type: "string" }, only: { type: "string" }, out: { type: "string" } } });
 const apex = resolve(a.apex!), { Desk, buy } = await import(join(apex, "ontology/lib/agent-server-desk.mts")), { anvilChain, readKeys } = await import(join(apex, "ontology/scripts/agent-server-desk.mts")), { LOOP_POLICY } = await import(join(apex, "ontology/otehon/ai-server-loop.mts"));
 const { createMailbox, MAX_BODY } = await import("../../../deploy/awai-mailbox/mailbox.mts"), { serve } = await import("../../../deploy/topic-node/http.mts");
 const PORT = 18961, APP = "network.awai.hataraku", DATA = `/data/user_de/0/${APP}/files`, PIN = "4961", wait = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 const adb = (...x: string[]): string => { const [p, ...r] = a.adb!.split(" "), o = spawnSync(p!, [...r, ...x], { encoding: "utf8", timeout: 60_000 }); return o.stdout + (o.status ? o.stderr : ""); };
 /** Runs a script as root on the device. It goes in as a file, so nothing on the way changes its quotes. */
-const sh = (script: string): Promise<string> => new Promise((ok) => { const [p, ...r] = a.adb!.split(" "), c = spawn(p!, [...r, "shell", "su", "0", "sh"]); let o = ""; c.stdout.on("data", (d) => { o += d; }); c.stderr.on("data", (d) => { o += d; }); const t = setTimeout(() => c.kill(), 60_000); c.on("close", () => { clearTimeout(t); ok(o); }); c.stdin.on("error", () => undefined); c.stdin.end(`${script}\nexit\n`); });
+const sh = (script: string): Promise<string> => new Promise((ok) => { const [p, ...r] = a.adb!.split(" "), c = spawn(p!, [...r, "shell", "sh"]); let o = ""; c.stdout.on("data", (d) => { o += d; }); c.stderr.on("data", (d) => { o += d; }); const t = setTimeout(() => c.kill(), 60_000); c.on("close", () => { clearTimeout(t); ok(o); }); c.stdin.on("error", () => undefined); c.stdin.end(`${script}\nexit\n`); });
 type Report = any;
 const report = async (...command: string[]): Promise<Report> => { const o = await sh(`dumpsys activity service ${APP}/.ServerService ${command.join(" ")}`), l = o.split("\n").map((x) => x.trim()).find((x) => x.startsWith("{")); return l ? JSON.parse(l) : null; };
 const until = async <T>(what: string, f: () => Promise<T> | T, sec: number): Promise<NonNullable<T>> => { let last: unknown; for (const end = Date.now() + sec * 1000; Date.now() < end; await wait(700)) { try { const v = await f(); if (v) return v as NonNullable<T>; } catch (e) { last = e; } } throw new Error(`waited in vain for: ${what} ${last ?? ""} ${JSON.stringify(await report())}`); };
@@ -29,22 +32,26 @@ const { origin, loop, keys } = readKeys(a.keys!), chain = await anvilChain(), st
 const desk = new Desk(origin, loop, keys, chain, LOOP_POLICY), notes: Record<string, unknown> = {};
 const line = (on: boolean): void => { adb("reverse", ...(on ? [`tcp:${PORT}`, `tcp:${PORT}`] : ["--remove", `tcp:${PORT}`])); };
 const booted = (): Promise<unknown> => until("the device after its start", async () => (await sh("getprop sys.boot_completed")).trim() === "1", 120);
-/** The power goes: the kernel starts again at once and nothing is written any more. */
-const cut = async (): Promise<void> => { const id = (await sh("cat /proc/sys/kernel/random/boot_id")).trim(); void sh("echo b > /proc/sysrq-trigger"); await wait(3000); await until("a new start", async () => { const n = (await sh("cat /proc/sys/kernel/random/boot_id")).trim(); return /^[0-9a-f-]{36}$/.test(n) && n !== id; }, 120); };
+/** The power goes in the middle of everything, and comes back. */
+const cut = async (): Promise<void> => {
+  const id = async (): Promise<string> => (await sh("cat /proc/sys/kernel/random/boot_id")).trim(), was = await id(), [p, ...r] = a.power!.split(" ");
+  assert.equal(spawnSync(p!, r, { stdio: "ignore", timeout: 90_000 }).status, 0, "the power cut");
+  await until("a new start", async () => { const n = await id(); return /^[0-9a-f-]{36}$/.test(n) && n !== was; }, 120);
+  adb("root"); await until("root", async () => (await sh("id -u")).trim() === "0", 30);
+};
 const unlock = (): Promise<string> => sh(`input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
 /** Locks and opens again, because the owner's key works for 30 seconds after that only. */
 const present = (): Promise<string> => sh(`input keyevent KEYCODE_SLEEP; sleep 1; input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 1`);
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
 const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped"].includes(r.lending.run)) { await present(); r = await report("agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
-const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Count from one to three hundred in words, one number a line." }], { maxTokens: tokens, timeoutSec: 240, ...more });
+const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it." }], { maxTokens: tokens, timeoutSec: 240, ...more });
 
 const tests: Record<string, () => Promise<void>> = {
   "after the power comes on, its own programs are answered without a press and before the lock is opened": async () => {
-    await sh(`locksettings set-pin ${PIN}`);
     await cut();
     const r = await until("the first answer", async () => { const x = await report(); return x?.own.engine?.ready && x; }, 180), o = await ask();
-    assert.match(o, /Tokyo.* 200$/s); assert.equal((await sh("dumpsys user | grep -c RUNNING_LOCKED")).trim(), "1", "the lock is still closed");
-    notes.ownAfterPowerOn = { firstAnswerMs: r.own.engine.firstAnswerMs, gpuLayers: r.own.engine.gpuLayers, tokensPerSecond: r.own.engine.milliTokensPerSecond / 1000, cpu: r.cpu };
+    assert.match(o, /Tokyo.* 200$/s); assert.equal((await sh("am get-started-user-state 0")).trim(), "RUNNING_LOCKED", "the lock is still closed");
+    notes.ownAfterPowerOn = { firstAnswerMs: r.own.engine.firstAnswerMs, gpuLayers: r.own.engine.gpuLayers, cpu: r.cpu };
     await booted(); await unlock();
   },
   "the door is on 127.0.0.1 only, and refuses web pages": async () => {
@@ -106,11 +113,14 @@ const tests: Record<string, () => Promise<void>> = {
 
 let failed = 0; const results: { test: string; ok: boolean; seconds: number }[] = [];
 try {
-  desk.start(stop.signal); line(true); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
+  desk.start(stop.signal); adb("root"); line(true); await sh(`logcat -c; locksettings verify --old ${PIN} || locksettings set-pin ${PIN}; sync; am force-stop ${APP}; rm -f ${DATA}/state.json; am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
   for (const [name, f] of Object.entries(tests)) {
     if (a.only && !name.includes(a.only)) continue;
     const from = Date.now(); let ok = true; line(true);
     try { await f(); } catch (e) { ok = false; failed++; console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
+    const crash = (await sh("logcat -d -s AndroidRuntime | grep -A3 FATAL | head -8; logcat -c")).trim();
+    if (crash.includes(APP)) { if (ok) failed++; ok = false; console.log("the app crashed:", crash); }
+    if (!ok) { await booted(); await unlock(); }
     results.push({ test: name, ok, seconds: Math.round((Date.now() - from) / 1000) }); console.log(ok ? "ok  " : "FAIL", name, `${results.at(-1)!.seconds}s`);
   }
   assert.deepEqual(await desk.differences(), [], "the chain and the books");

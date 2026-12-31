@@ -4,6 +4,7 @@ import android.app.KeyguardManager;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
+import android.os.UserManager;
 import android.util.Log;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -178,6 +179,8 @@ final class Machine {
         if (here.watt == null) no.add("power-not-known");
         if (model.problem() != null) no.add(model.problem());
         if (!credentialStorage.getSystemService(KeyguardManager.class).isDeviceSecure()) no.add("no-screen-lock");
+        // The wallet lies in the storage that opens with the lock.
+        if (!credentialStorage.getSystemService(UserManager.class).isUserUnlocked()) no.add("lock-not-opened-yet");
         return no;
     }
     /** What the owner reads on the screen and signs. @param hours from, to and utcOffsetMinutes, or null for the whole day */
@@ -211,5 +214,5 @@ final class Machine {
             "lending", Json.of("problem", lendingProblem, "canAsk", againstLending(), "run", Node.run(s), "unit", node == null ? null : node.unit(), "against", node == null ? null : node.againstWork(), "last", node == null ? null : node.lastProblem, "line", r != null && r.connected, "working", node == null ? 0L : (long) node.working(),
                 "tally", s.get("tally"), "account", s.get("account-now"), "waiting", s.get("outbox") instanceof List<?> l ? (long) l.size() : 0L, "engine", engine(j)));
     }
-    private static Map<String, Object> engine(Engine e) { return e == null ? null : Json.of("ready", e.ready(), "firstAnswerMs", e.readySince, "gpuLayers", (long) e.gpuLayers, "milliTokensPerSecond", Math.round(e.tokensPerSecond * 1000)); }
+    private static Map<String, Object> engine(Engine e) { return e == null ? null : Json.of("ready", e.ready(), "firstAnswerMs", e.readySince, "gpuLayers", (long) e.gpuLayers); }
 }

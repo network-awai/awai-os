@@ -28,7 +28,7 @@ import network.awai.hataraku.core.Model;
 final class Engine implements Chat.Engine, AutoCloseable {
     private static final String TAG = "hataraku";
     private static final int STOP = 19, CONT = 18, START_SEC = 240;
-    private static final Pattern LAYERS = Pattern.compile("offloaded (\\d+)/\\d+ layers to GPU");
+    private static final Pattern LAYERS = Pattern.compile("offloaded (\\d+)/\\d+ layers to GPU"), PID = Pattern.compile("pid=(\\d+)");
     private static final Map<String, Object> QUESTION = Json.of("messages", List.of(Json.of("role", "user", "content", "What is 2+2? Answer with the number only.")), "temperature", 0L, "chat_template_kwargs", Json.of("enable_thinking", false));
 
     /** Remembers for this version of the app and of the system that the GPU gave no right answer. */
@@ -44,7 +44,7 @@ final class Engine implements Chat.Engine, AutoCloseable {
     /** For the screen and the measurements. `readySince` counts from the start of the system. */
     volatile long readySince = -1;
     volatile int gpuLayers;
-    volatile double tokensPerSecond;
+    private volatile String lastWords;
 
     Engine(String name, Model.Found model, File libraries, File folder, int context, int threads, GpuNote gpu) {
         this.name = name; this.model = model; this.context = context; this.threads = threads; this.gpu = gpu;
@@ -62,7 +62,7 @@ final class Engine implements Chat.Engine, AutoCloseable {
             try {
                 good = begin(withGpu);
                 // Only when the CPU does what the GPU did not, it is the GPU's fault and not the model's.
-                if (!good && withGpu && !closed) { end(); good = begin(false); if (good) gpu.setBad(); }
+                if (!good && withGpu && !closed) { Log.w(TAG, name + ": no right answer with the GPU: " + lastWords); end(); good = begin(false); if (good) gpu.setBad(); }
                 if (good) { ready = true; process.waitFor(); rest = 1000; }
             } catch (IOException e) { Log.w(TAG, name + ": the engine did not start"); }
             catch (InterruptedException e) { return; }
@@ -74,7 +74,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
         while (held && !closed) SystemClock.sleep(200);
         socket.delete();
         gpuLayers = 0;
-        List<String> c = new ArrayList<>(List.of(program.getPath(), "-m", model.file().getPath(), "--host", socket.getPath(), "--parallel", "1", "--cache-ram", "0", "--no-slots", "--no-ui", "--offline", "--jinja", "-c", "" + context, "-t", "" + threads));
+        lastWords = null;
+        List<String> c = new ArrayList<>(List.of(program.getPath(), "-m", model.file().getPath(), "--alias", model.id(), "--host", socket.getPath(), "--parallel", "1", "--cache-ram", "0", "--no-slots", "--no-ui", "--offline", "--jinja", "-c", "" + context, "-t", "" + threads));
         if (!withGpu) c.addAll(List.of("--device", "none"));
         ProcessBuilder b = new ProcessBuilder(c).directory(program.getParentFile()).redirectErrorStream(true);
         b.environment().put("LD_LIBRARY_PATH", program.getParent());
@@ -91,18 +92,16 @@ final class Engine implements Chat.Engine, AutoCloseable {
         }
         return false;
     }
-    /** What the engine writes is read for one number and not kept. */
+    /** What the engine writes is not kept. Until it answers, its last line says why it does not; no question has reached it by then. */
     private void listen(Process p) {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-            for (String l; (l = r.readLine()) != null; ) { Matcher m = LAYERS.matcher(l); if (m.find()) gpuLayers = Integer.parseInt(m.group(1)); }
+            for (String l; (l = r.readLine()) != null; ) { if (!ready) lastWords = l; Matcher m = LAYERS.matcher(l); if (m.find()) gpuLayers = Integer.parseInt(m.group(1)); }
         } catch (IOException e) { /* the process ended */ }
     }
     private boolean answers(boolean withGpu) {
         try {
             Chat.Answer a = Chat.ask(this, Chat.request(QUESTION, 24, false));
             boolean right = a.status() == 200 && a.text() != null && a.text().contains("4");
-            Object speed = a.body().get("timings") == null ? null : Json.map(a.body().get("timings")).get("predicted_per_second");
-            tokensPerSecond = speed instanceof Number n ? n.doubleValue() : 0;
             if (right && readySince < 0) readySince = SystemClock.elapsedRealtime();
             Log.i(TAG, name + ": " + (right ? "answered" : "gave a wrong answer") + " " + SystemClock.elapsedRealtime() + " ms after the system started; " + gpuLayers + " layers on the GPU" + (withGpu ? "" : " (off)"));
             return right;
@@ -121,7 +120,10 @@ final class Engine implements Chat.Engine, AutoCloseable {
     synchronized void hold(boolean yes) {
         held = yes;
         Process p = process;
-        if (p != null && p.isAlive()) android.os.Process.sendSignal((int) p.pid(), yes ? STOP : CONT);
+        if (p == null || !p.isAlive()) return;
+        // Process.pid() is in the SDK but not in every system this app runs on. The number stands in the text everywhere.
+        Matcher m = PID.matcher(p.toString());
+        if (m.find()) android.os.Process.sendSignal(Integer.parseInt(m.group(1)), yes ? STOP : CONT);
     }
     @Override public Chat.Line open() throws IOException {
         LocalSocket s = new LocalSocket();
