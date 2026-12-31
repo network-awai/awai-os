@@ -22,6 +22,8 @@ export type BuildSource = {
   inputsSha256?: string;
   /** Where the build's own result and the comparison before it are recorded. */
   evidence?: string;
+  /** From the archive above to the update packages, read from the files at the sitting. Without it nothing of this build is published. */
+  signing?: { signedTargetFilesSha256: string; otaFullSha256: string; otaIncrementalSha256?: string };
   /** Not from an empty output directory: the full build it goes back to, and every difference to it. */
   derived?: Derived;
 };
@@ -85,6 +87,19 @@ export function sourceReasons(targets: { id: string; build: string; awaiOs?: str
     if (x.commit === newest!.commit) continue;
     try { if (sourceInputs(x.id, newest!.commit, git) !== x.inputs) out.push(`${x.id}: its source changed between ${x.commit.slice(0, 8)} and ${newest!.commit.slice(0, 8)}, which ${newest!.id} is built from`); }
     catch (error) { out.push(`${x.id}: ${(error as Error).message}`); }
+  }
+  return out;
+}
+
+const SHA256 = /^[0-9a-f]{64}$/;
+/** Why the update packages of a target are not shown to come from the archive in its build record: the image could be another one with the same number. */
+export function signingReasons(t: { id: string; build: string; artifacts?: { role: string; sha256: string }[] }, s: BuildSource | undefined): string[] {
+  const c = s?.signing, of = (role: string) => (t.artifacts ?? []).filter((a) => a.role === role).map((a) => a.sha256);
+  if (!c || !SHA256.test(s.targetFilesSha256 ?? "")) return [`${t.id}: nothing shows that the update packages of build ${t.build} were made from the archive in its build record`];
+  const out: string[] = [];
+  if (!SHA256.test(c.signedTargetFilesSha256) || c.signedTargetFilesSha256 === s.targetFilesSha256) out.push(`${t.id}: the build record names no signed archive of its own`);
+  for (const [role, sha256] of [["ota-full", c.otaFullSha256], ["ota-incremental", c.otaIncrementalSha256]] as const) {
+    if (of(role).some((x) => x !== sha256)) out.push(`${t.id}: the ${role} was not made from the signed archive of build ${t.build}`);
   }
   return out;
 }
