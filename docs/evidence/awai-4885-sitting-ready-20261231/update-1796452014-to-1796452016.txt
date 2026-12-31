@@ -1,0 +1,44 @@
+Update from 1796452014 to 1796452016 in the VM, 2026-12-31. The package is incremental, 91,088,763 bytes, SHA-256
+9acce268467c1d825417ab490d3065f7556155d078c5b2a1f353ff6fa21817d9, signed with the AOSP test key. System language: English.
+Started 09:07:57 UTC from the file in the Updater ("Install local update"); "Reboot" was offered by 09:09:53 UTC; restarted at 09:10 UTC.
+
+Before the update:
+$ shell getprop ro.build.version.incremental; getprop ro.boot.slot_suffix; getprop ro.boot.verifiedbootstate; mkdir -p /sdcard/Documents; head -c 20000000 /dev/urandom > /sdcard/Documents/keep.bin; echo before-update > /sdcard/Documents/note.txt; settings put global device_name awai-4885-test; settings put system screen_off_timeout 1800000; sync; sha256sum /sdcard/Documents/*; settings get secure user_setup_complete; settings get global device_name; pm list packages | wc -l; settings get secure default_input_method; settings get secure enabled_input_methods; settings get secure tts_default_synth; settings get secure enabled_accessibility_services
+1796452014
+_a
+green
+acfd13d286a94bc491c9e0057a2030379b3cf9c4e586558e4cebbda582bec709  /sdcard/Documents/keep.bin
+d5d379c9a9beb678e67181b106817ab8357424f02a149da48815a1da1c3f50f9  /sdcard/Documents/note.txt
+1
+awai-4885-test
+205
+com.android.inputmethod.latin/.LatinIME
+com.android.inputmethod.latin/.LatinIME
+null
+null
+
+
+After the update:
+$ shell getprop ro.build.version.incremental; getprop ro.boot.slot_suffix; getprop ro.boot.verifiedbootstate; getprop ro.boot.vbmeta.device_state; sha256sum /sdcard/Documents/*; settings get secure user_setup_complete; settings get global device_name; settings get system screen_off_timeout; pm list packages | wc -l; settings get secure default_input_method; settings get secure enabled_input_methods; ime list -a -s; settings get secure tts_default_synth; settings get secure enabled_accessibility_services; pm list packages -f | grep -E "nyuryoku|yomiage|talkback"; dumpsys update_engine_stable 2>/dev/null | head -3; bootctl is-slot-marked-successful 1; dumpsys dropbox | grep -E "crash|anr|wtf|tombstone" | tail; logcat -d -b crash | tail -5
+1796452016
+_b
+green
+locked
+acfd13d286a94bc491c9e0057a2030379b3cf9c4e586558e4cebbda582bec709  /sdcard/Documents/keep.bin
+d5d379c9a9beb678e67181b106817ab8357424f02a149da48815a1da1c3f50f9  /sdcard/Documents/note.txt
+1
+awai-4885-test
+1800000
+208
+com.android.inputmethod.latin/.LatinIME
+com.android.inputmethod.latin/.LatinIME
+network.awai.nyuryoku/com.kazumaproject.mozc_android.ime.MozcInputMethodService
+com.android.inputmethod.latin/.LatinIME
+null
+null
+package:/system/product/app/AwaiStandardNyuryoku/AwaiStandardNyuryoku.apk=network.awai.nyuryoku
+package:/system/product/app/AwaiStandardYomiage/AwaiStandardYomiage.apk=network.awai.yomiage
+package:/system/product/app/AwaiStandardTalkback/AwaiStandardTalkback.apk=com.android.talkback
+Low priority tags: {data_app_wtf, keymaster, system_server_wtf, system_app_strictmode, system_app_wtf, system_server_strictmode, data_app_strictmode, netstats}
+/system/bin/sh: bootctl: inaccessible or not found
+

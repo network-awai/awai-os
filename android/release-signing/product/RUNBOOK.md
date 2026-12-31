@@ -2,7 +2,7 @@
 
 What the owner approves, in which order, and what to do when a step fails. How the tools work is in the [README](README.md);
 the task is [AWAI-4885](https://linear.app/kotobalabs/issue/AWAI-4885). The steps were rehearsed with throw-away keys and a program in place of `op`: all of
-them on 2026-12-30 ([results](../../../docs/evidence/awai-4885-arm64-signing-rehearsal-20261230/README.md)), and the ones that the decisions below add on 2026-12-31
+them on 2026-12-30 ([results](../../../docs/evidence/awai-4885-arm64-signing-rehearsal-20261230/README.md)), and again on 2026-12-31 with the two decisions below, 108 keys and five apps
 ([results](../../../docs/evidence/awai-4885-sitting-ready-20261231/README.md)). Not rehearsed, because it needs
 1Password: the prompts themselves, how fast `op` answers, and whether the 97 OS items and the two publisher items, whose titles no record names, have the expected form.
 A folder on the owner's Mac from the creation of the OS keys, `~/.awai-signing` (28 November), may name them. It counts as a secret path, so no agent opened it.
@@ -38,7 +38,7 @@ All keys are read at the start, with one prompt, and stay in the memory of one p
 `product-signing.open` connects it, after both short builds. So it can ask during steps 8 to 10 only, and not during a build. The log
 shows when it was connected and every request.
 
-The session is open for about an hour and a quarter, and for two hours if each build waits 20 minutes for memory. The Mac must stay on power and awake for that time. If the session ends early, one more prompt
+The session is open for about an hour, and for up to two hours if the builds wait for memory. The Mac must stay on power and awake for that time. If the session ends early, one more prompt
 loads the keys again.
 
 ### The memory on gad for the two short builds
@@ -100,7 +100,7 @@ Nothing of step 3 shows in the tab until the session ends; the driver reads `key
 | 2b | Create the keys of the three apps | `product-signing.create-publisher-keys -- --apps nyuryoku,yomiage,talkback --out android/release-signing/product/public` | writes 3 items, reads each back |
 | 3 | Load the keys | `product-signing.serve -- --target vm-arm64 --scopes os,ota,avb,db,apps --session arm64-DATE --log FILE.jsonl --minutes 180 --limit 4000` | reads 108 keys |
 | | *The owner can leave when the log shows `keys-loaded`.* | | |
-| 4 | Commit the public files | `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
+| 4 | Commit the public files | After the tests of `release-signing/product`, `vm-arm64` and `mainline-standard-apps`: `roles.json`, `public/`, and `vm-arm64-avb-v1.avbpubkey` as `mainline-generic/efi/release-avb-key-vm-arm64.avbpubkey`; push the branch | – |
 | 5 | Sign the apps | `product-signing.apk -- --session arm64-DATE APKSIGNER IN.apk SHA SIGNED.apk` for Dougaka, Drive, Nyuryoku, Yomiage and TalkBack; then `build-ops app-layer` with the signed files. The new SHA-256 and signer of each go into `lock-vm-arm64.json`, and the SHA-256 of the files that `app-layer` names (the APKs, `SHA256SUMS`, `receipt.json`) into `source-record-vm-arm64.json`; committed and pushed | – |
 | 6 | The short build: the candidate | `source-build-overlay` over the output of the base build, `reuseAnalysis=true`; `compare-target-files` against the base build | – |
 | 7 | The older image | `source-build-overlay` once more on top, see "The older image" | – |
@@ -152,15 +152,15 @@ Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --ac
 | 6 | `source-build-overlay`, the candidate | the parameters of the base build, and `lowerLayers=D/apps,BASE/upper,…` before the layers it had, `layerRoot=D/candidate mergedAt=FULL/source reuseAnalysis=true waitMinutes=30`, and the number and date of the base build: `buildNumber`, `buildDateTime` = its `ro.build.date.utc`. The day in `ro.lineage.version` still comes from the clock |
 | 7 | `source-build-overlay`, the older image | the same, with `lowerLayers=D/candidate/upper,D/apps,BASE/upper,…`, `layerRoot=D/older mergedAt=FULL/source buildNumber=LOWER buildDateTime=DATE` |
 | 8 | `sign-target-files` | `target=vm-arm64 targetFiles=ZIP targetFilesSha256=SHA source=SRC hostTools=HOST session=S work=D/work out=D/signed.zip threads=8` |
-| 9 | `vm-arm64-disk-profile` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img out=D/profile`; the seed is the boot-state image that the earlier disks used |
+| 9 | `vm-arm64-disk-profile`, started **on gad**, as it reads local files | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img out=D/profile`; the seed is the boot-state image that the earlier disks used |
 | 9 | `gbl-build` | `efiRev=COMMIT profile=D/profile/profile.c profileSha256=SHA arch=arm64 artifact=NAME`; no `testAvbKey` |
 | 9 | `product-signing.efi` (sign-publish, on the Mac) | `-- --session S OSSLSIGNCODE LOADER.efi SHA LOADER-signed.efi` |
 | 10 | `generate-signed-ota` | `target=vm-arm64 targetFiles=D/signed.zip targetFilesSha256=SHA source=SRC hostTools=HOST session=S scratch=D/tmp out=D/ota.zip`; incremental: `sourceTargetFiles=D/older-signed.zip sourceSha256=SHA` |
 | 12 | `read-image-signers` | `targetFiles=D/signed.zip targetFilesSha256=SHA hostTools=HOST scratch=D/tmp out=D/signers.json` |
-| 12 | `vm-arm64-disk-compose` | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img mtools=DIR loader=LOADER-signed.efi loaderSha256=SHA out=D/disk.img` |
+| 12 | `vm-arm64-disk-compose`, on gad too | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img mtools=DIR loader=LOADER-signed.efi loaderSha256=SHA out=D/disk.img` |
 | 12 | `product-firmware-variables` (on the Mac) | `tool=VIRT_FIRMWARE template=EMPTY-VARS.fd pk=… kek=… db=…` (the three public certificates) `out=vars.fd` |
 
-Directories for `scratch` have to exist. For 1796452016 all of these are filled in: `BASE` is 1796452016, `FULL` is 1796452014, the older image is 1796452015, and the session is `arm64-20261231`.
+Directories for `scratch` have to exist. The other actions are started on the Mac and reach gad themselves. For 1796452016 all of these are filled in: `BASE` is 1796452016, `FULL` is 1796452014, the older image is 1796452015, and the session is `arm64-20261231`.
 
 The AVB rollback index comes from the archive (5 in 1796452010, as in the PC's). `rollbackIndex=N` can raise it; a lower one is refused, because
 a device that has seen the higher one would not start the image.
@@ -173,16 +173,16 @@ a new disk.
 | Part | Time | Basis |
 | --- | --- | --- |
 | Steps 1 to 3, **the owner is present** | 5 to 10 min | Estimate. In December `op` read the keys of 99 roles in 2 min 5 s; here it reads 108, makes 8 and copies 2. With the stand-in for `op`, all four steps took 7 s |
-| Steps 4 and 5 | 10 min | Estimate. Measured: 18 s for the five signatures; the rest is the copy to gad, the lock, the source record and the push |
-| Step 6, the short build | 10 min, and the wait for memory | Measured: 7 min 24 s, and 1 to 2 min for the comparison of the source. The rehearsal waited 4 min |
-| Step 7, the older image | 10 min | Measured: 8 min 9 s with 24 GiB, and 1 to 2 min for the comparison of the source |
-| Step 8 | 6 to 10 min for each archive | Measured |
+| Steps 4 and 5 | 5 to 10 min | Estimate. Measured: 18 s for the five signatures, 3 s for the layer, 25 s for the tests before each commit; the rest is the copy to gad and the push |
+| Step 6, the short build | 6 to 9 min, and the wait for memory | Measured with five apps: 5 min 58 s with the comparison of the source, and no wait. With two apps on 30 December it was 7 min 24 s for the build alone, after a wait of 4 min |
+| Step 7, the older image | 6 to 10 min | Measured: 5 min 36 s; on 30 December 8 min 9 s for the build alone |
+| Step 8 | 4 to 10 min for each archive | Measured: 3 min 58 s and 3 min 55 s; up to 10 min on 30 December |
 | Step 9 | 3 min | Measured: profile 1 s, loader build 2 min, signature under 1 s |
-| Step 10 | 4 min for the full package, 2 to 4 min for an incremental one | Measured with a test key: 3 min 48 s for the full one of 1796452014; 1 min 50 s for 169 KB, 3 min 44 s for 54 MB |
+| Step 10 | 4 min for the full package, 2 to 4 min for an incremental one | Measured: 4 min 22 s for the full one, 1 min 27 s for the one from the older image; 3 min 44 s for a larger difference of 54 MB |
 | Step 12, signers | 15 s for each image | Measured |
 | Step 12, disk, transfer to the Mac, first boot, update | 45 to 60 min | Disk 6 min, transfer 3 min as a difference to a disk the Mac has, up to 30 min without one; boot and update 15 min |
 
-The session is open for steps 3 to 11, together 60 to 75 minutes without a wait for memory. `--minutes 180` and `--limit 4000` leave room to repeat step 8: one archive takes 968 signatures.
+The session is open for steps 3 to 11, together 45 to 75 minutes without a wait for memory. `--minutes 180` and `--limit 4000` leave room to repeat step 8: one archive takes 968 signatures.
 
 ## If it fails halfway
 
