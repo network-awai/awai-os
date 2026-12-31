@@ -302,22 +302,22 @@
     },
     {
      "path": "awai-standard-apps/AwaiHome.apk",
-     "sha256": "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4",
+     "sha256": "c908f8065755ab3eecb5d751b7320289e0b2fd06271e10d740f139f4ca686fd7",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/AwaiStandardBurauza.apk",
-     "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f",
+     "sha256": "2cc876e91553e9c156d8e6ee1bce35a04ce9f684810c66ebb5b9baeb1d09a11e",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/AwaiStandardDougaka.apk",
-     "sha256": "e796a30280a76d87efbd9b782389752451a3eabf59a53894dcf0b965161df67f",
+     "sha256": "255a60d0d51b0bfb4e15f68031493fdfce40cbeae80eb4b80c718a36db721d44",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/AwaiStandardDrive.apk",
-     "sha256": "b790fd1ac3d5689310e726588437c6c02837f746ed017e8a767c2a7d1ab4e806",
+     "sha256": "8696f0accbbec4eb29bc6b4284a106e999aa8999dad8273613b290e9674c5e5e",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -327,27 +327,27 @@
     },
     {
      "path": "awai-standard-apps/AwaiStandardItonami.apk",
-     "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e",
+     "sha256": "4b2e506d5ab1af37c8f311d4119de229f3a5187e7d7aa5f231844f1ee530094b",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/AwaiStandardItonamiStore.apk",
-     "sha256": "dc587534b92a3a04cb8c6c5fe83b9b4c39e953b9e9b8dbe91f76513f1cdcbfe9",
+     "sha256": "2e6facbdd4673dfabb050a04f15e874c7c0518877823f8421166b812ba2b5eee",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/AwaiStandardKagitaba.apk",
-     "sha256": "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b",
+     "sha256": "3774dc452a94bd22253e9df199a25da6519c522f61a4d2e2bd5945ebe13d181e",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/AwaiStandardMurakumo.apk",
-     "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
+     "sha256": "a8e055be9e79d3f5422c3b64a0da11a90b32a6546a633c7a4ff1d5d4a13fcaed",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
      "path": "awai-standard-apps/AwaiStandardMurakumoNet.apk",
-     "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640",
+     "sha256": "3142d8d2b4d5d11dd7a94446a9039791a54e2cf69d469ba9e06044b32b1c5ad9",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -367,7 +367,7 @@
     },
     {
      "path": "awai-standard-apps/SHA256SUMS",
-     "sha256": "fd565210030c7e3194a1f55d8c461bb4645cbf233b0627fecaf4d974742a3305",
+     "sha256": "6f88eec5c69ae92077df9285adebb65854b8d8afc06bb49539ce5c4446980ec6",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -382,7 +382,7 @@
     },
     {
      "path": "awai-standard-apps/receipt.json",
-     "sha256": "354be5d080f1cfc4a74c7442076e8e68b25d9d9d803218d4c6d819a4078611fe",
+     "sha256": "849c1c87acd92f888dc39f458ab8c1d6d5e3b9ff4e1dfdaf64c3fbafa0d732c4",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {

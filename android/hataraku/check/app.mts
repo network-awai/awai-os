@@ -4,7 +4,7 @@
  *
  * Root for adb has to be switched on in the developer options once.
  *
- *   node android/hataraku/check/app.mts --apex <checkout of network-awai-apex> --adb "<command that runs adb>" --power "<command that cuts it>" --keys <folder of the desk> [--only text] [--out record.json]
+ *   node android/hataraku/check/app.mts --apex <checkout of network-awai-apex> --adb "<command that runs adb>" --power "<command that cuts it>" --keys <folder of the desk> [--only text] [--out record.json] [--pictures folder]
  *
  * The desk is a new one each time, so the app starts without the agreement of the last time.
  * The app is a --debug build with the network.json of that folder, and its model file is in place. The mailbox and the desk run
@@ -12,11 +12,11 @@
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, power: { type: "string" }, only: { type: "string" }, out: { type: "string" } } });
+const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, power: { type: "string" }, only: { type: "string" }, out: { type: "string" }, pictures: { type: "string" } } });
 const apex = resolve(a.apex!), { Desk, buy } = await import(join(apex, "ontology/lib/agent-server-desk.mts")), { anvilChain, readKeys } = await import(join(apex, "ontology/scripts/agent-server-desk.mts")), { LOOP_POLICY } = await import(join(apex, "ontology/otehon/ai-server-loop.mts"));
 const { createMailbox, MAX_BODY } = await import("../../../deploy/awai-mailbox/mailbox.mts"), { serve } = await import("../../../deploy/topic-node/http.mts");
 const PORT = 18961, APP = "network.awai.hataraku", DATA = `/data/user_de/0/${APP}/files`, PIN = "4961", wait = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
@@ -24,7 +24,7 @@ const adb = (...x: string[]): string => { const [p, ...r] = a.adb!.split(" "), o
 /** Runs a script as root on the device. It goes in as a file, so nothing on the way changes its quotes. */
 const sh = (script: string): Promise<string> => new Promise((ok) => { const [p, ...r] = a.adb!.split(" "), c = spawn(p!, [...r, "shell", "sh"]); let o = ""; c.stdout.on("data", (d) => { o += d; }); c.stderr.on("data", (d) => { o += d; }); const t = setTimeout(() => c.kill(), 60_000); c.on("close", () => { clearTimeout(t); ok(o); }); c.stdin.on("error", () => undefined); c.stdin.end(`${script}\nexit\n`); });
 type Report = any;
-const report = async (...command: string[]): Promise<Report> => { const o = await sh(`dumpsys activity service ${APP}/.ServerService ${command.join(" ")}`), l = o.split("\n").map((x) => x.trim()).find((x) => x.startsWith("{")); return l ? JSON.parse(l) : null; };
+const report = async (...command: string[]): Promise<Report> => { const o = await sh(`dumpsys activity service ${APP}/.ServerService ${command.join(" ")}`), l = o.split("\n").map((x) => x.trim()).find((x) => x.startsWith("{")); if (!l && !/No services match/.test(o)) console.log(`no report after "${command.join(" ")}": ${o.slice(0, 300)}`); return l ? JSON.parse(l) : null; };
 const until = async <T>(what: string, f: () => Promise<T> | T, sec: number): Promise<NonNullable<T>> => { let last: unknown; for (const end = Date.now() + sec * 1000; Date.now() < end; await wait(700)) { try { const v = await f(); if (v) return v as NonNullable<T>; } catch (e) { last = e; } } throw new Error(`waited in vain for: ${what} ${last ?? ""} ${JSON.stringify(await report())}`); };
 const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w ' %{http_code}' ${extra} http://127.0.0.1:${port}/v1/chat/completions -d '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'`);
 
@@ -32,8 +32,14 @@ const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w 
 const hardware = adb("shell", "getprop", "ro.hardware").trim();
 if (hardware !== "cutf_cvm") throw new Error(`this check is for a virtual device (Cuttlefish) only, and --adb leads to "${hardware}"`);
 
-const { origin, loop, keys } = readKeys(a.keys!), chain = await anvilChain(), stop = new AbortController(), mailbox = createMailbox(), http = serve(mailbox, { port: PORT, maxBody: MAX_BODY + 1 });
-const desk = new Desk(origin, loop, keys, chain, LOOP_POLICY), notes: Record<string, unknown> = {};
+const { origin, loop, keys } = readKeys(a.keys!), notes: Record<string, unknown> = {};
+/** A mailbox, a chain and a desk that have never seen this machine. */
+const office = async (): Promise<{ desk: any; close(): Promise<void> }> => {
+  const chain = await anvilChain(), stop = new AbortController(), http: any = serve(createMailbox(), { port: PORT, maxBody: MAX_BODY + 1 }), desk = new Desk(origin, loop, keys, chain, LOOP_POLICY);
+  desk.start(stop.signal);
+  return { desk, close: async () => { stop.abort(); chain.stop(); const ended = new Promise((ok) => http.once("close", ok)); http.closeAllConnections(); http.close(); await ended; } };
+};
+let room = await office(), desk = room.desk;
 const line = (on: boolean): void => { adb("reverse", ...(on ? [`tcp:${PORT}`, `tcp:${PORT}`] : ["--remove", `tcp:${PORT}`])); };
 const booted = (): Promise<unknown> => until("the device after its start", async () => (await sh("getprop sys.boot_completed")).trim() === "1", 120);
 /** The power goes in the middle of everything, and comes back. */
@@ -43,12 +49,34 @@ const cut = async (): Promise<void> => {
   await until("a new start", async () => { const n = await id(); return /^[0-9a-f-]{36}$/.test(n) && n !== was; }, 120);
   adb("root"); await until("root", async () => (await sh("id -u")).trim() === "0", 30);
 };
-const unlock = (): Promise<string> => sh(`input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
+/** Types the PIN only into the lock. On an open screen its Enter would press the button that has the focus. */
+const unlock = (): Promise<string> => sh(`input keyevent KEYCODE_WAKEUP; sleep 1; if dumpsys window | grep -q isKeyguardShowing=true; then wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2; fi`);
 /** Locks and opens again, because the owner's key works for 30 seconds after that only. */
 const present = (): Promise<string> => sh(`input keyevent KEYCODE_SLEEP; sleep 1; input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 1`);
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
 const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped"].includes(r.lending.run)) { await present(); r = await report("agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
 const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it." }], { maxTokens: tokens, timeoutSec: 240, ...more });
+
+// ---------------------------------------------------------------- the screen
+
+const texts = (dir: string): Record<string, string> => Object.fromEntries([...readFileSync(join(import.meta.dirname, "../res", dir, "strings.xml"), "utf8").matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1]!, m[2]!]));
+const JA = texts("values-ja"), EN = texts("values");
+interface Seen { readonly text: string; readonly on: boolean; readonly checked: boolean; readonly x: number; readonly y: number }
+const look = async (): Promise<Seen[]> => { const x = await sh("uiautomator dump /mnt/awai-4961-u.xml >/dev/null 2>&1; cat /mnt/awai-4961-u.xml; rm -f /mnt/awai-4961-u.xml") /* in memory: the disk may be full */, of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
+const shows = (text: string, sec = 20): Promise<Seen> => until(`"${text}" on the screen`, async () => (await look()).find((n) => n.text === text || n.text.includes(text) && text.length > 12), sec);
+const press = async (text: string): Promise<void> => { const n = await until(`"${text}" to press`, async () => (await look()).find((s) => s.text === text && s.on), 20); await sh(`input tap ${n.x} ${n.y}`); };
+const picture = async (name: string): Promise<void> => { if (!a.pictures) return; await sh("setprop ctl.stop bootanim"); await wait(600); /* after a hard start this virtual GPU leaves it lying over everything */ mkdirSync(a.pictures, { recursive: true }); const [p, ...r] = a.adb!.split(" "); writeFileSync(join(a.pictures, `${name}.png`), spawnSync(p!, [...r, "exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 60_000 }).stdout); };
+/** The virtual GPU sometimes keeps the system's own bars waiting for ever, and Android then asks over everything whether to close them. The record says how often. */
+const bars = async (): Promise<void> => { if ((await look()).some((n) => /^System UI isn.t responding$/.test(n.text))) { notes.systemUiRestarts = Number(notes.systemUiRestarts ?? 0) + 1; await sh("pkill -9 -f com.android.systemui; sleep 8"); await unlock(); } };
+const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(); await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; am start -n ${APP}/.MainActivity >/dev/null; sleep 2`); };
+/** The system asks for the PIN; this is the owner typing it. */
+const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
+/** Nothing agreed and nothing asked, as after the first power-on. For a ledger that knows the machine it would still have its owner, so the ledger is new too. */
+const fresh = async (): Promise<void> => { await sh(`am force-stop ${APP}`); assert.deepEqual(await desk.differences(), [], "the chain and the books"); await room.close(); room = await office(); desk = room.desk; await sh(`rm -f ${DATA}/state.json; pm revoke ${APP} android.permission.POST_NOTIFICATIONS 2>/dev/null; am start-foreground-service -n ${APP}/.ServerService`); await until("own use", async () => (await report())?.own.engine?.ready, 90); };
+const agreeOnScreen = async (): Promise<void> => { await press(JA.ask_yes!); await pin(); await until("the agreement", async () => (await report()).lending.run === "on", 20); if ((await look()).every((n) => n.text !== JA.s_lend)) { await sh("input keyevent KEYCODE_BACK"); await wait(800); } };
+
+/** The check of the model page moves the model to Download. A run that was cut off there leaves it there. */
+const modelBack = (): Promise<string> => sh(`f=Qwen3-0.6B-Q8_0.gguf; from=/data/media/0/Download/$f; to=${DATA}/models/$f; [ -f $to ] || { cp $from $to && chown $(stat -c %u:%g ${DATA}) $to && chmod 600 $to && restorecon $to && sync; }; [ -f $to ] && rm -f $from; sync`);
 
 const tests: Record<string, () => Promise<void>> = {
   "after the power comes on, its own programs are answered without a press and before the lock is opened": async () => {
@@ -106,43 +134,112 @@ const tests: Record<string, () => Promise<void>> = {
     await until("room again", async () => serving(await report()), 60);
   },
   "everything is stopped in the middle of a job while the disk takes nothing at all": async () => {
-    const unit = await lend(), fill = "/data/local/tmp/awai-4961-fill", d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message);
+    const unit = await lend(), fill = "/data/local/tmp/awai-4961-fill"; await show(); const d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message);
     await until("the job to run", async () => (await report()).lending.working === 1, 60);
     try {
       await sh(`n=$(df -k /data | tail -1 | awk '{print $4}'); fallocate -l $((n - 4000))k ${fill}; dd if=/dev/zero of=${fill}.2 bs=4096 2>/dev/null; true`);
-      const r = await report("stop"); assert.equal(r.own.on, false); assert.equal(r.lending.run, "paused"); notes.stopOnAFullDisk = { stored: (await sh(`cat ${DATA}/state.json`)).includes('"run":"paused"') };
+      const from = Date.now(), r = await report("stop"), ms = Date.now() - from; assert.ok(ms < 3000, `the stop took ${ms} ms`); assert.equal(r.own.on, false); assert.equal(r.lending.run, "paused"); notes.stopOnAFullDisk = { ms, stored: (await sh(`cat ${DATA}/state.json`)).includes('"run":"paused"') };
       await until("the door to close", async () => / 000$/.test(await ask()), 10); await until("the engines to end", async () => (await sh("pidof libawai_llama_server.so")).trim() === "", 10);
+      if (!(notes.stopOnAFullDisk as { stored: boolean }).stored) { await shows(JA.p_unsaved!); assert.ok((await look()).every((n) => n.text !== JA.r_working), "a stopped job is not worked on"); await picture("16-stop-not-stored-ja"); }
     } finally { await sh(`rm -f ${fill} ${fill}.2`); }
     await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30); assert.notEqual(await d, "done");
     await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
   },
+  "a stop while an agreement to go on is being signed, and while the key store hangs": async () => {
+    await show(); await lend(); assert.equal((await report("pause")).error, null); await until("the desk to know", async () => { const x = (await report()).lending; return !x.waiting; }, 60);
+    // The lock is asked for. Before the PIN comes, everything is stopped from the notification.
+    await press(JA.a_again!); await wait(2000); await report("pause"); await pin(); await wait(3000);
+    assert.equal((await report()).lending.run, "paused", "the stop came last"); assert.ok((await look()).some((n) => n.text === JA.a_again));
+    // The key store hangs while it signs. The stop on the page waits for nothing, and what was signed before it does not count.
+    await present(); await show(); await sh("kill -STOP $(pidof keystore2)"); const from = Date.now();
+    let signing: Promise<Report> | null = null;
+    try { signing = report("resume"); await wait(1500); await press(JA.a_all!); await until("the door to close", async () => / 000$/.test(await ask()), 10); await until("the engine to end", async () => (await sh("pidof libawai_llama_server.so")).trim() === "", 10); notes.stopWhileTheKeyStoreHangs = { ms: Date.now() - from }; }
+    finally { await sh("kill -CONT $(pidof keystore2)"); }
+    await signing; await until("the stop on the disk", async () => { const s = await sh(`cat ${DATA}/state.json`); return s.includes('"run":"paused"') && s.includes('"own":"off"'); }, 30);
+    await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); const r = await report("own", "on"); assert.equal(r.lending.run, "paused"); await sh(`am start-foreground-service -n ${APP}/.ServerService`); await until("own use again", async () => (await report())?.own.engine?.ready, 90); await report("withdraw");
+  },
+  "the engine forgets a job, and what that costs": async () => {
+    const unit = await lend(); await job(unit, 48);
+    // The same question again. An engine that still had it would take the known part from its memory.
+    const q = (what: string): Promise<string> => sh(`curl -s -m 60 -w ' %{time_total}' --unix-socket ${DATA}/jobs.sock http://x${what}`), chat = "/v1/chat/completions -d '{\"messages\":[{\"role\":\"user\",\"content\":\"Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it.\"}],\"max_tokens\":1,\"temperature\":0,\"chat_template_kwargs\":{\"enable_thinking\":false}}'";
+    const known = (o: string): number => Number(/"(?:cached_tokens|cache_n)":(\d+)/.exec(o)?.[1] ?? -1), after = known(await q(chat)), again = known(await q(chat)); assert.equal(after, 0, "nothing of the job was left"); assert.ok(again > 10, `the engine does keep what nobody erases: ${again}`);
+    const ms: number[] = []; for (let i = 0; i < 5; i++) { await q(chat); const o = await q("/slots/0?action=erase -X POST -d '{}'"); assert.match(o, /n_erased/); ms.push(Math.round(Number(o.split(" ").at(-1)) * 1000)); } notes.forget = { ms };
+  },
   "the owner takes the agreement back in the middle of a job": async () => {
     const unit = await lend(), d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message); await until("the job to run", async () => (await report()).lending.working === 1, 60);
-    const r = await report("withdraw"); assert.equal(r.error, null); assert.equal(r.lending.run, "stopped"); assert.notEqual(await d, "done");
+    await show(); line(false); const r = await report("withdraw"); assert.equal(r.error, null); assert.equal(r.lending.run, "stopped"); await shows(JA.b_sending!); line(true); assert.notEqual(await d, "done");
     await until("the desk to know", () => desk.ledger.state.units[unit]!.status !== "serving", 60);
     await until("the engine for jobs to end", async () => (await report()).lending.engine === null, 30); assert.match(await ask(), /Tokyo.* 200$/s, "own use goes on");
+    await shows(JA.b_all_sent!, 120); await picture("17-taken-back-all-sent-ja"); assert.ok(!(await sh(`cat ${DATA}/state.json`)).includes('"reply"'), "no sealed answer is kept");
   },
   "off stays off after the next start": async () => {
     await report("stop"); await until("the service to end", async () => (await report()) === null, 30); await cut(); await booted(); await wait(8000);
     assert.equal(await report(), null); assert.match(await ask(), / 000$/);
     await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await until("own use again", async () => { await sh(`am start-foreground-service -n ${APP}/.ServerService`); return (await report())?.own.engine?.ready; }, 90);
   },
+  "screen: the agreement, a choice of hours, and no lending without the lock": async () => {
+    await fresh(); await show(); await shows(JA.ask_title!); await picture("01-agreement-ja");
+    const read = new Set((await look()).map((n) => n.text)); await sh("input swipe 960 800 960 200 300; sleep 1"); (await look()).forEach((n) => read.add(n.text));
+    for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "t_sent_test_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!.replace("%1$d %%", "10 %"))), `${k} is not on the screen`);
+    assert.ok([...read].some((t) => t.includes("120 W")), "the power of this processor");
+    await sh("input swipe 960 200 960 800 300; sleep 1"); await press(JA.t_when_night!); await press(JA.ask_yes!); await wait(2500); /* Android gives no picture of the lock. It takes one or two steps back to leave it, and one more would leave the app */
+    for (let i = 0; i < 3 && !(await look()).some((n) => n.text === JA.ask_not_done); i++) await sh("input keyevent KEYCODE_BACK; sleep 2");
+    await shows(JA.ask_not_done!, 5); assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_title!);
+    if (!(await look()).find((n) => n.text === JA.t_when_night)!.checked) await press(JA.t_when_night!);
+    await agreeOnScreen(); const r = await report(); assert.equal(r.lending.night, true); await shows(JA.s_lend!); await picture("03-night-ja");
+  },
+  "screen: take back, agree for the whole day, a job, stop, and go on": async () => {
+    await show(); if ((await report()).lending.run === "on") await press(JA.a_end!); await until("the end", async () => (await report()).lending.run !== "on", 10);
+    await shows(JA.a_look!); await picture("04-own-only-ja"); await press(JA.a_look!); await shows(JA.ask_title!); await press(JA.t_when_always!); await agreeOnScreen();
+    const r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); await shows(JA.c_waiting!);
+    await job(r.lending.unit, 300); await shows(JA.r_done!, 40); await picture("05-running-ja");
+    await press(JA.a_stop!); await until("the stop", async () => (await report()).lending.run === "paused", 10); await shows(JA.b_paused!); await picture("06-stopped-ja");
+    await press(JA.a_again!); await pin(); await until("jobs again", async () => serving(await report()), 60);
+  },
+  "screen: another wallet, only with the lock": async () => {
+    await show(); await lend(); const was = (await report()).lending.wallet; await press(JA.d_wallet_change!); await wait(1500); await sh("input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1"); assert.equal((await report()).lending.wallet, was);
+    await show(); await press(JA.d_wallet_change!); await pin(); const now = await until("the new wallet", async () => { const w = (await report()).lending; return !w.walletNext && w.wallet !== was && w.wallet; }, 60); await shows(now as string);
+    const { lending } = await report(); await job(lending.unit, 64); await until("the money at the new wallet", () => (desk.ledger.state.units[lending.unit]!.paidTo[now as string] ?? 0) > 0, 60);
+  },
+  "screen: seven days before the end it says so, on the page and as a notice": async () => {
+    await show(); await lend(); await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); const day = Number((await sh("date +%s")).trim());
+    try { await sh(`settings put global auto_time 0; date -s @${day + 84 * 86_400} >/dev/null`); await until("the notice", async () => (await sh("dumpsys notification --noredact")).includes(JA.p_soon!.split("%1$s")[1]!), 40); await show(); await shows(JA.p_soon_again!); await picture("07-ends-soon-ja"); }
+    finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); await fresh(); /* the state has seen the later day */ await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); }
+  },
+  "screen: no model file, and one from a folder": async () => {
+    const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; chmod 660 /data/media/0/Download/${f}; restorecon -F /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
+    try {
+      await show(); await shows(JA.p_no_model!, 60); await picture("08-no-model-ja"); await press(JA.p_model_pick!); await wait(3000); await picture("09-choose");
+      if (!(await look()).some((n) => n.text === f)) { await sh(`am force-stop com.android.documentsui`); throw new Error("the file is not offered"); }
+      await press(f); await until("the model in place", async () => { const x = await report(); return x.model.problem === null && x.own.engine?.ready; }, 120); await shows(JA.ask_first!);
+    } finally { await modelBack(); }
+  },
+  "screen: stop everything, and own use again": async () => {
+    await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await show(); if ((await look()).some((n) => n.text === JA.ask_no)) { await press(JA.ask_no!); await wait(1500); } await press(JA.a_all!); await until("everything to stop", async () => { const r = await report(); return !r || !r.own.on && r.lending.run !== "on"; }, 20); await shows(JA.a_own_start!); assert.ok(!(await look()).some((n) => n.text === JA.a_all), "nothing is left to stop"); await picture("10-all-stopped-ja"); assert.match(await ask(), / 000$/);
+    await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.match(await ask(), /Tokyo.* 200$/s);
+  },
+  "screen: English, dark, and as narrow as a phone": async () => {
+    await fresh(); await show("en"); await shows(EN.ask_title!); await picture("11-agreement-en"); await press(EN.ask_no!); await wait(1500); await sh(`input keyevent KEYCODE_BACK; pm grant ${APP} android.permission.POST_NOTIFICATIONS`); /* the question about notices */ await show("en"); await shows(EN.a_look!); await picture("12-own-only-en");
+    try { await sh("cmd uimode night yes; sleep 2"); await picture("13-dark-en"); await sh("cmd uimode night no; wm size 822x1720; wm density 320; sleep 3"); await show(); await shows(JA.s_own!); await picture("14-phone-ja"); await press(JA.a_look!); await shows(JA.ask_title!); await picture("15-agreement-phone-ja"); }
+    finally { await sh("cmd uimode night no; wm size reset; wm density reset; sleep 2"); }
+  },
 };
 
 let failed = 0; const results: { test: string; ok: boolean; seconds: number }[] = [];
 try {
-  desk.start(stop.signal); adb("root"); line(true); await sh(`logcat -c; locksettings verify --old ${PIN} || locksettings set-pin ${PIN}; sync; am force-stop ${APP}; rm -f ${DATA}/state.json; am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
+  adb("root"); line(true); await sh(`logcat -c; locksettings verify --old ${PIN} || locksettings set-pin ${PIN}; sync; am force-stop ${APP}; rm -f ${DATA}/state.json; am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
+  await booted(); await unlock(); await modelBack(); await until("its model in place", async () => (await report()).model.problem === null, 60);
   for (const [name, f] of Object.entries(tests)) {
     if (a.only && !name.includes(a.only)) continue;
     const from = Date.now(); let ok = true; line(true);
-    try { await f(); } catch (e) { ok = false; failed++; console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
+    try { await f(); } catch (e) { ok = false; failed++; await picture(`failed-${results.length + 1}`); console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
     const crash = (await sh("logcat -d -s AndroidRuntime | grep -A3 FATAL | head -8; logcat -c")).trim();
     if (crash.includes(APP)) { if (ok) failed++; ok = false; console.log("the app crashed:", crash); }
     if (!ok) { await booted(); await unlock(); }
     results.push({ test: name, ok, seconds: Math.round((Date.now() - from) / 1000) }); console.log(ok ? "ok  " : "FAIL", name, `${results.at(-1)!.seconds}s`);
   }
   assert.deepEqual(await desk.differences(), [], "the chain and the books");
-} finally { stop.abort(); chain.stop(); (http as any).closeAllConnections?.(); http.close(); }
+} finally { await room.close(); }
 console.log(JSON.stringify(notes, null, 2));
 if (a.out) writeFileSync(a.out, `${JSON.stringify({ schema: "awai.hataraku.device-check.v1", at: new Date().toISOString(), device: "Cuttlefish, API 37", virtualOnly: true, results, notes }, null, 2)}\n`);
 console.log(`${results.length} checks, ${failed} failed`); process.exit(failed ? 1 : 0);

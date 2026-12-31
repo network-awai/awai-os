@@ -13,14 +13,14 @@ const meminfo = (availableGiB: number, swapGiB: number) => `MemTotal:       9436
 const guard = { ...BUILD_GUARD, everySec: 0.1, graceSec: 1 };
 
 /** Run the step with `soong` (Python) as the build; the fake /proc is ../proc for it. */
-function build(soong: string, o: { free?: [number, number]; processes?: Record<string, string[]>; input?: object; change?: string } = {}) {
+function build(soong: string, o: { free?: [number, number]; processes?: Record<string, string[]>; input?: object; change?: string; before?: string } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "guard-")), src = path.join(dir, "src"), proc = path.join(dir, "proc"), ui = path.join(src, "build/soong/soong_ui.bash");
   mkdirSync(path.dirname(ui), { recursive: true }); mkdirSync(proc);
   writeFileSync(ui, `#!/usr/bin/env python3\nimport os, signal, sys, time\n${soong}\n`); chmodSync(ui, 0o755);
   writeFileSync(path.join(proc, "meminfo"), meminfo(...(o.free ?? [70, 30])));
   for (const [pid, argv] of Object.entries(o.processes ?? {})) { mkdirSync(path.join(proc, pid)); writeFileSync(path.join(proc, pid, "cmdline"), argv.join("\0") + "\0"); }
   const files = ["step.py", "in.json", "out.json"].map((f) => path.join(dir, f));
-  writeFileSync(files[0], (o.change ? `open(${JSON.stringify(path.join(dir, "begun"))}, "w").close()\n` : "") + SOURCE_BUILD_OVERLAY_STEP);
+  writeFileSync(files[0], (o.change ? `open(${JSON.stringify(path.join(dir, "begun"))}, "w").close()\n` : "") + (o.before ? `import os, sys, time\n${o.before}\n` : "") + SOURCE_BUILD_OVERLAY_STEP);
   writeFileSync(files[1], JSON.stringify({ workdir: dir, testMode: true, lowerSource: src, layerRoot: path.join(dir, "layer"), product: "lineage_Generic_arm64_awai_ab", variant: "user",
     jobs: 4, outDirName: "out", minFreeGiB: 0, stopBelowGiB: 0, guard, procRoot: proc, ...o.input }));
   if (o.change) spawn("python3", ["-I", "-c", `import os, time\nos.chdir(${JSON.stringify(proc)})\nwhile not os.path.exists("../begun"): time.sleep(0.05)\ntime.sleep(2)\n${o.change}`], { stdio: "ignore" });
@@ -57,6 +57,18 @@ test("a build may wait for the memory and for the end of another image build, an
   const re = BUILD_ACTIONS["source-build-overlay"].params.waitMinutes.re;
   for (const good of ["0", "5", "45", "99", "100", "120"]) assert.match(good, re);
   for (const bad of ["121", "130", "200", "-1", "1.5", ""]) assert.doesNotMatch(bad, re);
+});
+
+test("of two builds that start in the same moment, one waits until the other has ended", () => {
+  // Another step holds the lock and has no build process yet.
+  const holder = `import fcntl\nlock = open("image-build.lock", "a"); fcntl.flock(lock, fcntl.LOCK_EX); open("held", "w").close(); time.sleep(3)`;
+  const step = (waitMinutes: number) => build("open('started', 'w').write(str(os.path.exists('../proc/held')))", { input: { waitMinutes }, change: holder, before: "while not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'proc/held')): time.sleep(0.05)" });
+  const refused = step(0);
+  assert.match(refused.out.error, /another image build has just started on this host/);
+  assert.ok(!existsSync(path.join(refused.src, "started")));
+  const waited = step(1);
+  assert.equal(waited.out.soongRc, 0, waited.out.error);
+  assert.ok(waited.out.memory.waitedSeconds >= 1 && waited.out.memory.waitedSeconds < 20);
 });
 
 test("the build is asked to stop when the host gets short of memory or swap, and may save its state first", () => {

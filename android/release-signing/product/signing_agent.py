@@ -35,6 +35,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import signer_check  # noqa: E402
 from vault import MARK, Refused, Vault, check_mark, openssl, public_of, public_of_certificate, quiet_errors, run, sha, with_key  # noqa: E402
 
 HOST = "gad@gad"
@@ -50,6 +51,7 @@ LOADER_MARK = b"AWAI_EFI_REFUSED"  # every Awai loader holds it
 def load_roles(target, rehearsal):
     import base64
     table = json.loads(((Path(rehearsal) if rehearsal else HERE) / "roles.json").read_text())
+    signer_check.product_keys(table)  # refuses a key that two products name
     roles = {**table["os"], **table.get("publishers", {}), **table["targets"][target]["roles"]}
     for role in roles.values():
         role["public"] = base64.b64decode(role["public"]) if role.get("public") else None
@@ -57,34 +59,59 @@ def load_roles(target, rehearsal):
 
 
 PC_ITEM = re.compile(r"Awai OS Production Signing (Keystore|Password) — (.+) \(\d{4}-\d\d-\d\d\)")
+PUBLISHER_FILE = "android-publisher.p12"  # the attachment of a publisher's note, which also has a password field
 
 
 def label(text):
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def match_titles(roles, vault, where="Private"):
-    """Give every role its items: by the title on record, or by the name in the title pattern the PC's items on record have.
+def item_names(roles, present):
+    """{role: the name that its 1Password item carries}, for the OS roles without a title on record.
 
-    A wrong match does no harm: `serve` compares each key with the pinned public key of its role."""
+    The PC's keys were made with one name for the item and for the common name of the certificate, so the pinned certificate
+    tells which item is meant. A name of more than 64 characters is cut in the certificate and ends in the first 16 digits of
+    its SHA-256. A payload key has no certificate; it is named like the container's key of the same module."""
+    long = {sha(found[2].encode())[:16]: found[2] for t in present if t and (found := PC_ITEM.fullmatch(t))}
+    names = {}
+    for name, role in roles.items():
+        if role["scope"] == "os" and role["kind"] == "certificate" and not role.get("title"):
+            subject = openssl("x509", "-inform", "DER", "-noout", "-subject", "-nameopt", "multiline,utf8,-esc_msb", data=role["public"]).decode()
+            common = re.search(r"commonName\s*=\s*(.+)", subject)[1].removesuffix(f" {MARK}")
+            cut = re.fullmatch(r".+-([0-9a-f]{16})", common)
+            names[name] = long.get(cut[1], common) if cut else common
+    for name, role in roles.items():
+        if role["scope"] == "os" and role["kind"] == "public-key" and not role.get("title"):
+            container = names.get(name.removesuffix(".payload"), "apex-container-" + name.removesuffix(".payload"))
+            names[name] = container.replace("apex-container-", "apex-payload-", 1)
+    return names
+
+
+def match_titles(roles, vault, where="Private"):
+    """Give every role its item: by the title on record, or by the name that belongs to its pinned public key.
+
+    An item is (title, password item or None, attachment or None). A wrong match does no harm: `serve` compares each key with
+    the pinned public key of its role before it signs anything."""
     present, missing, items, by_name = vault.titles(where), [], {}, {}
     for title in present:
         if title and (found := PC_ITEM.fullmatch(title)):
             by_name.setdefault((found[1], label(found[2])), []).append(title)
+    names = item_names(roles, present)
     for name, role in sorted(roles.items()):
-        title, password = role.get("title"), role.get("passwordTitle")
-        if not title and role["scope"] == "os":
-            keystores, passwords = by_name.get(("Keystore", label(name)), []), by_name.get(("Password", label(name)), [])
+        title, password, file = role.get("title"), role.get("passwordTitle"), None
+        if not title and role["scope"] in ("os", "apps"):
+            wanted = label(names[name] if role["scope"] == "os" else f"{role['publisher']} APK Release")
+            keystores, passwords = by_name.get(("Keystore", wanted), []), by_name.get(("Password", wanted), [])
             title, password = (keystores[0], passwords[0]) if len(keystores) == len(passwords) == 1 else (None, None)
-        if not title and role["scope"] == "apps":  # no record names these items: one keystore and one password that hold the publisher's name
-            named = [t for t in present if t and "publisher" in label(t) and label(t.split("—")[-1]).startswith(label(role["publisher"]))]
-            passwords = [t for t in named if "password" in label(t)]
-            title, password = (*(t for t in named if t not in passwords), passwords[0]) if len(named) == 2 and len(passwords) == 1 else (None, None)
+        if not title and role["scope"] == "apps" and present.get(note := f"Awai Android Publisher — {role['publisher']}"):
+            title, password, file = note, note, PUBLISHER_FILE
         if not present.get(title) or (password and not present.get(password)):
             missing.append(name)
         else:
-            items[name] = (title, present[password] if password else None)
-    used = {title for title, _ in items.values()}
+            items[name] = (title, present[password] if password else None, file)
+    used = {title for title, _, _ in items.values()}
+    if len(used) != len(items):
+        raise Refused("Two roles would get the same 1Password item. No key was read.")
     return items, missing, sorted(t for t in present if t and t not in used and re.search(r"sign|apex|avb|key|publisher", t, re.I))
 
 
@@ -118,9 +145,13 @@ class Agent:
                 expected = public_of_certificate(role["public"])
             else:
                 expected = role["public"]
-            key = vault.key("Private", items[name][0], items[name][1])
-            if public_of(key, name) != expected:
-                raise Refused(f"The key in 1Password for '{name}' does not match its pinned public key.")
+            try:
+                title, password, file = items[name]
+                key = vault.key("Private", title, password, file and (self.args.attachment or file))
+                if public_of(key, name) != expected:
+                    raise Refused("the key in 1Password does not match its pinned public key.")
+            except Refused as error:
+                raise Refused(f"{name}: {error}") from None
             return name, key
 
         with concurrent.futures.ThreadPoolExecutor(4) as readers:
@@ -204,6 +235,8 @@ class Agent:
             return {"error": "the APK does not match the stated SHA-256"}
         if output.exists():
             return {"error": "the output exists"}
+        if not self.args.rehearsal and signer_check.is_placeholder(source.read_bytes()):
+            return {"error": "the APK is a placeholder; it takes an app's place in a trial image and is never signed"}
         badging = run([Path(tool).with_name("aapt2"), "dump", "badging", source]).stdout.decode("utf-8", "replace")
         package = re.search(r"^package: name='([^']+)' versionCode='(\d+)'", badging, re.M)
         name = next((n for n, r in self.roles.items() if r["scope"] == "apps" and package and package[1] in r["packages"]), None)
@@ -240,6 +273,9 @@ class Agent:
         avb = next((r for r in load_roles(self.args.target, self.args.rehearsal)[1].values() if r["scope"] == "avb"), None)
         if LOADER_MARK in data and bytes.fromhex(avb["avbKey"]) not in data:
             return {"error": "this loader does not hold the AVB key of the target"}
+        table = json.loads(((Path(self.args.rehearsal) if self.args.rehearsal else HERE) / "roles.json").read_text())
+        if other := [t for t, e in table["targets"].items() if t != self.args.target and any(r.get("avbKey") and bytes.fromhex(r["avbKey"]) in data for r in e["roles"].values())]:
+            return {"error": f"this loader holds the AVB key of {', '.join(other)}"}
         if "No signature found" not in (lambda r: (r.stdout + r.stderr).decode())(run([tool, "verify", "-in", source])):
             return {"error": "the loader already carries a signature"}
         with tempfile.TemporaryDirectory(dir=output.parent) as directory:
@@ -342,6 +378,7 @@ def main(argv):
     serve.add_argument("--log", required=True, type=Path)
     serve.add_argument("--minutes", type=int, default=115)
     serve.add_argument("--limit", type=int, default=4000)
+    serve.add_argument("--attachment", help=f"the name of the attached keystore of the publishers' items, if it is not {PUBLISHER_FILE}")
     serve.add_argument("--local-relay", type=Path, help=argparse.SUPPRESS)
     for sub in (efi, apk):
         for name in ("tool", "source", "sha256", "output"):

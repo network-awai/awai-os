@@ -3,27 +3,27 @@
   "home": {
     "id": "home",
     "package": "network.awai.home",
-    "versionCode": 26,
-    "sha256": "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4",
+    "versionCode": 51,
+    "sha256": "c908f8065755ab3eecb5d751b7320289e0b2fd06271e10d740f139f4ca686fd7",
     "signerSha256": "c1bb6041453636e7c872303e9d3bb7d5e35291b8de79582adc17ba37aedfecfb",
-    "path": "home.apk"
+    "path": "home-v51.apk"
   },
   "apps": [
     {
       "id": "murakumo",
       "package": "network.awai.murakumo",
-      "versionCode": 1001,
-      "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
-      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
-      "path": "murakumo.apk"
+      "versionCode": 1002,
+      "sha256": "a8e055be9e79d3f5422c3b64a0da11a90b32a6546a633c7a4ff1d5d4a13fcaed",
+      "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+      "path": "network.awai.murakumo-1002-testkey.apk"
     },
     {
       "id": "itonami",
       "package": "network.itonami.app",
-      "versionCode": 1005,
-      "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e",
-      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
-      "path": "itonami.apk"
+      "versionCode": 1006,
+      "sha256": "4b2e506d5ab1af37c8f311d4119de229f3a5187e7d7aa5f231844f1ee530094b",
+      "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+      "path": "itonami-1006-testkey.apk"
     },
     {
       "id": "gaka",
@@ -36,50 +36,50 @@
     {
       "id": "dougaka",
       "package": "network.itonami.dougaka",
-      "versionCode": 1000,
-      "sha256": "e796a30280a76d87efbd9b782389752451a3eabf59a53894dcf0b965161df67f",
+      "versionCode": 1001,
+      "sha256": "255a60d0d51b0bfb4e15f68031493fdfce40cbeae80eb4b80c718a36db721d44",
       "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
-      "path": "dougaka.apk"
+      "path": "network.itonami.dougaka-1001-testkey.apk"
     },
     {
       "id": "drive",
       "package": "network.awai.drive",
-      "versionCode": 1000,
-      "sha256": "b790fd1ac3d5689310e726588437c6c02837f746ed017e8a767c2a7d1ab4e806",
+      "versionCode": 2001,
+      "sha256": "8696f0accbbec4eb29bc6b4284a106e999aa8999dad8273613b290e9674c5e5e",
       "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
-      "path": "drive.apk"
+      "path": "network.awai.drive-2001-testkey.apk"
     },
     {
       "id": "itonami-store",
       "package": "network.awai.store",
-      "versionCode": 20,
-      "sha256": "dc587534b92a3a04cb8c6c5fe83b9b4c39e953b9e9b8dbe91f76513f1cdcbfe9",
-      "signerSha256": "424f814de7f56a3302f38dcb5a72ed14c2eb7692816a435145dfbc4493f849d5",
-      "path": "itonami-store.apk"
+      "versionCode": 21,
+      "sha256": "2e6facbdd4673dfabb050a04f15e874c7c0518877823f8421166b812ba2b5eee",
+      "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+      "path": "store-v21-testkey.apk"
     },
     {
       "id": "murakumo-net",
       "package": "network.awai.murakumo.net",
-      "versionCode": 1000,
-      "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640",
-      "signerSha256": "24cb740848c3fd946decb46f3d0b6b871b7d3ce097a30eb30f5ddcd5d81c67f4",
-      "path": "murakumo-net.apk"
+      "versionCode": 1001,
+      "sha256": "3142d8d2b4d5d11dd7a94446a9039791a54e2cf69d469ba9e06044b32b1c5ad9",
+      "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+      "path": "network.awai.murakumo.net-1001-testkey.apk"
     },
     {
       "id": "kagitaba",
       "package": "network.awai.kagitaba",
-      "versionCode": 1000,
-      "sha256": "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b",
+      "versionCode": 1001,
+      "sha256": "3774dc452a94bd22253e9df199a25da6519c522f61a4d2e2bd5945ebe13d181e",
       "signerSha256": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
-      "path": "kagitaba.apk"
+      "path": "kagitaba-1001.apk"
     },
     {
       "id": "burauza",
       "package": "network.awai.burauza",
-      "versionCode": 1000,
-      "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f",
+      "versionCode": 1001,
+      "sha256": "2cc876e91553e9c156d8e6ee1bce35a04ce9f684810c66ebb5b9baeb1d09a11e",
       "signerSha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
-      "path": "burauza.apk"
+      "path": "burauza-1001.apk"
     },
     {
       "id": "nyuryoku",
