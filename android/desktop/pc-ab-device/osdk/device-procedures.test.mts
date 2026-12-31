@@ -15,6 +15,7 @@ import {
   DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, STANDARD_APP_PACKAGES, assessHomeRoleMigration, cli, execute, parseWagaraOverlays, realPort, runFunction, validate,
   type ProcedurePort, type Step,
 } from "./device-procedures.mts";
+import { TEST_CREDENTIAL_SERVICE, testCredentialValue } from "./test-credential.mts";
 import { FleetError, Journal, act, main as fleetMain, type Writer } from "./fleet-ops.mts";
 
 const T0 = "2026-12-19T06:00:00.000Z";
@@ -193,14 +194,34 @@ test("a failed input of a credential leaves no trace of the value in the result 
       windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "" }),
     } as unknown as DevicePort;
     const comet = { info: () => ({ reachable: true, hidOnline: true, keyboardOnline: true, atxEnabled: false, detail: "" }), wake: () => {}, key: () => {}, snapshot: () => "a".repeat(64), type: fail } as unknown as CometBackend;
-    const ctx = { writer: w, port, comet, now: () => at(1), sleep: () => {}, evidenceDir: dir } as unknown as Parameters<typeof executeAction>[0];
+    const ctx = { writer: w, port, comet, now: () => at(1), sleep: () => {}, evidenceDir: dir, credentialValue: () => made } as unknown as Parameters<typeof executeAction>[0];
     const v = await validateAction(ctx, "unlock-device", DEVICE, { runId: `leak-${via}`, params: { via } });
     let out = "";
     try { out = JSON.stringify(await executeAction(ctx, `leak-${via}`, v.receipt, "x")); } catch (error) { out = String(error); }
-    assert.equal(given.length > 0, true, `${via}: the credential step ran`);
-    assert.equal(out.includes(`type ${given}`), false, `${via}: result`);
-    assert.equal(readFileSync(w.journal.file, "utf8").includes(`type ${given}`), false, `${via}: journal`);
+    assert.equal(given === made, true, `${via}: the credential step ran with the value from the store`);
+    assert.equal(out.includes(made), false, `${via}: result`);
+    assert.equal(readFileSync(w.journal.file, "utf8").includes(made), false, `${via}: journal`);
+    // Without an entry in the store nothing is typed and the run says so by reference.
+    given = "";
+    const none = { ...ctx, credentialValue: () => undefined };
+    const v2 = await validateAction(none, "unlock-device", DEVICE, { runId: `none-${via}`, params: { via } });
+    const r2 = await executeAction(none, `none-${via}`, v2.receipt, "x");
+    assert.equal(r2.state, "failed");
+    assert.match(JSON.stringify(r2), /no value for 7735hs-609cbf\.test-pin/);
+    assert.equal(given, "", `${via}: nothing typed`);
   }
+});
+
+test("a test credential is in the keychain only: read by reference, and every failure reads as no value", () => {
+  const ref = "7735hs-609cbf.test-pin", made = "8642097531", calls: string[][] = [];
+  assert.equal(testCredentialValue(ref, (c, a) => (calls.push([c, ...a]), `${made}\n`)), made);
+  assert.deepEqual(calls, [["/usr/bin/security", "find-generic-password", "-s", TEST_CREDENTIAL_SERVICE, "-a", ref, "-w"]]);
+  assert.equal(testCredentialValue(ref, () => { throw new Error(made); }), undefined);
+  for (const bad of ["", "12", "12ab", "1234 5678", "1234;id", "1234\n5678"]) assert.equal(testCredentialValue(ref, () => bad), undefined);
+  for (const other of ["", "x", "-w", "a b.test-pin", "7735hs-609cbf.token"]) assert.equal(testCredentialValue(other, () => assert.fail("read")), undefined);
+  // The code names the credential and holds no value next to it.
+  const code = readFileSync(new URL("./device-ops.mts", import.meta.url), "utf8");
+  assert.equal(/test-pin"\s*:\s*"/.test(code), false);
 });
 
 test("a state-changing procedure on a device refuses while update_engine is not idle (an OTA is being applied)", async () => {

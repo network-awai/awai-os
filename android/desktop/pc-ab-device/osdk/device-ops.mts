@@ -18,6 +18,7 @@ import { platformState, type PlatformState } from "./platform-state.mts";
 import { loadShipProfile, rank } from "./ship-os.mts";
 import { withheld, COMET_CLICK_TARGETS, COMET_PROCEDURES, COMET_Q, clickTargetAllowed, createCometBackend, keyAllowed, launcherBackend, textAllowed, type CometBackend } from "./comet.mts";
 import { captureSnapshotToPath, gadMdnsProbe, gadReachabilityProbe, resolveCometIp, withGadTunnel } from "./device-ops-jump.mts";
+import { testCredentialValue } from "./test-credential.mts";
 
 export { DEVICE_OPS_ONTOLOGY };
 
@@ -152,13 +153,11 @@ export function enrolledControllers(writer: Writer, deviceId: string) {
 
 /**
  * Owner-approved test credentials, referenced by id. Records, receipts and logs carry the reference only; the value is
- * read here at the moment comet-type sends it. 7735hs-609cbf.test-pin: the lock-screen test PIN of this unit
- * (owner approval 2026-12-19; a test unit credential, not a production secret).
+ * in the keychain of this Mac and is read (test-credential.mts) at the moment it is sent. Test units only.
  */
 export const TEST_CREDENTIALS: Record<string, { deviceId: string; kind: "test-pin"; procedures: string[]; approvedBy: string; approvedOn: string }> = {
   "7735hs-609cbf.test-pin": { deviceId: "7735hs-609cbf", kind: "test-pin", procedures: ["unlock-device", "enable-wireless-debugging"], approvedBy: "owner", approvedOn: "2026-12-19" },
 };
-const TEST_CREDENTIAL_VALUES: Record<string, string> = { "7735hs-609cbf.test-pin": "0000" };
 /** The fleet server's event step that ends the relocate installer run (the cable may come out only after it). */
 export const RELOCATE_DONE_STEP = "done";
 
@@ -2063,6 +2062,7 @@ export type DeviceOpsContext = {
   comet?: CometBackend; evidenceDir?: string;
   /** Waits between HID steps (tests pass a no-op). */
   sleep?: (ms: number) => void;
+  credentialValue?: (credentialRef: string) => string | undefined; // default: the keychain; tests pass a made-up value
   /** Optional file reader for signing-ledger checks (tests inject an in-memory buffer). */
   readFile?: (filePath: string) => Buffer;
   /** Optional OCR callback for `adb-pair-from-comet` (defaults to macOS Vision OCR; tests pass a fake). */
@@ -2497,8 +2497,8 @@ async function cometStep(ctx: DeviceOpsContext, action: "comet-wake" | "comet-ke
     comet.click(pt.x, pt.y);
     sent = `click ${p.clickTarget} (${pt.x},${pt.y})`;
   } else if (p.credentialRef) {
-    const value = TEST_CREDENTIAL_VALUES[p.credentialRef];
-    if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef}`, evidence: {} };
+    const value = (ctx.credentialValue ?? testCredentialValue)(p.credentialRef);
+    if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef} in the keychain of this Mac; nothing was typed`, evidence: {} };
     withheld(() => comet.type(value)); sent = `credential ${p.credentialRef}`;
   } else { comet.type(String(p.text)); sent = `text ${JSON.stringify(p.text)}`; }
   (ctx.sleep ?? sleepSync)(1200);
@@ -2567,8 +2567,8 @@ async function adbStep(ctx: DeviceOpsContext, action: "adb-key" | "adb-type", f:
     }
     sent = `keyevent ${keys.join(",")}`;
   } else {
-    const value = TEST_CREDENTIAL_VALUES[String(p.credentialRef)];
-    if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef}`, evidence: {} };
+    const value = (ctx.credentialValue ?? testCredentialValue)(String(p.credentialRef));
+    if (value === undefined) return { ok: false, summary: `no value for ${p.credentialRef} in the keychain of this Mac; nothing was typed`, evidence: {} };
     const r = withheld(() => ctx.port.inputText(endpoint, value));
     if (!r.ok) return { ok: false, summary: `input text refused: ${r.detail}`, evidence: { before } };
     sent = `credential ${p.credentialRef}`;

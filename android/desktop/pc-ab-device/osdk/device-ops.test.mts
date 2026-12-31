@@ -395,7 +395,7 @@ async function cometSetup() {
 }
 const cctx = (w: Writer, log: string[], over: Partial<DevicePort> = {}, hid = true) => ({
   writer: w, runner: pxeRunner([]), port: { ...port([], MDNS), ...over }, gate: gate(), now: () => at(1),
-  comet: fakeComet(log, hid), evidenceDir: "/tmp/device-ops-test-evidence", sleep: () => {},
+  comet: fakeComet(log, hid), evidenceDir: "/tmp/device-ops-test-evidence", sleep: () => {}, credentialValue: () => "13572468",
 });
 
 test("Comet actions: target, procedure and allowlist are checked at VALIDATE_ONLY", async () => {
@@ -409,7 +409,7 @@ test("Comet actions: target, procedure and allowlist are checked at VALIDATE_ONL
   assert.ok(ok("comet-type", { procedure: "unlock-device", text: "adb shell rm -rf /data" }).reasons.includes("text-not-allowed"));
   assert.equal(ok("comet-type", { procedure: "unlock-device", credentialRef: "7735hs-609cbf.test-pin" }).decision, "allow-validate-only");
   assert.ok(ok("comet-type", { procedure: "unlock-device", credentialRef: "other.pin" }).reasons.includes("credential-not-allowed:other.pin"));
-  assert.ok(ok("comet-type", { procedure: "unlock-device", credentialRef: "7735hs-609cbf.test-pin", text: "0000" }).reasons.includes("text-and-credential"));
+  assert.ok(ok("comet-type", { procedure: "unlock-device", credentialRef: "7735hs-609cbf.test-pin", text: "13572468" }).reasons.includes("text-and-credential"));
   // only the device Comet Q is wired to
   assert.ok(validateAction("comet-key", "c1", { ...f, deviceId: "other-pc" }, at(1), "VALIDATE_ONLY", undefined, { procedure: "unlock-device", keys: "Enter" }).reasons.includes("comet-target-mismatch:other-pc"));
   // comet-hid must have been confirmed by comet-info within 30 minutes
@@ -426,13 +426,13 @@ test("unlock-device: wake, PIN by reference, Enter, then user 0 RUNNING_UNLOCKED
   let unlocked = false;
   const ctx = cctx(w, log, { userState: () => ({ ok: true, state: unlocked ? "RUNNING_UNLOCKED" : "RUNNING_LOCKED", detail: "" }) });
   const realKey = ctx.comet.key;
-  ctx.comet.key = (k) => { realKey(k); if (k === "Enter" && log.includes("type 0000")) unlocked = true; };
+  ctx.comet.key = (k) => { realKey(k); if (k === "Enter" && log.includes("type 13572468")) unlocked = true; };
   const v = await validate(ctx, "unlock-device", DEVICE, { runId: "unlock-1", params: { via: "comet" } });
   assert.equal(v.decision, "allow-validate-only");
   const r = await execute(ctx, "unlock-1", v.receipt, "owner directive 2026-12-19");
   assert.equal(r.state, "done");
   assert.match(r.summary, /RUNNING_LOCKED -> RUNNING_UNLOCKED/);
-  assert.deepEqual(log.filter((l) => !l.startsWith("snap")), ["key ShiftLeft", "key Space", "type 0000", "key Enter"]);
+  assert.deepEqual(log.filter((l) => !l.startsWith("snap")), ["key ShiftLeft", "key Space", "type 13572468", "key Enter"]);
   assert.equal(log.filter((l) => l.startsWith("snap")).length, 8);
   assert.equal(deviceState(w, DEVICE).device.userState, "RUNNING_UNLOCKED");
   const children = deviceState(w, DEVICE).runs.filter((x) => String(x.runId).startsWith("unlock-1."));
@@ -441,7 +441,7 @@ test("unlock-device: wake, PIN by reference, Enter, then user 0 RUNNING_UNLOCKED
   // the PIN value never enters the journal: only its reference
   const journal = readFileSync(w.journal.file, "utf8");
   assert.ok(journal.includes("7735hs-609cbf.test-pin"));
-  assert.ok(!/"(text|keys|sent)":"0000"/.test(journal) && !journal.includes("credential 0000"));
+  assert.ok(!/"(text|keys|sent)":"13572468"/.test(journal) && !journal.includes("credential 13572468"));
 });
 
 test("unlock-device sends nothing when already unlocked, and stops when HID is offline", async () => {
@@ -528,7 +528,7 @@ test("unlock-device prefers adb when adb is connected: window-state check, WAKEU
   const ctx = cctx(w, log, {
     ...port(adbLog, MDNS),
     userState: () => ({ ok: true, state: unlocked ? "RUNNING_UNLOCKED" : "RUNNING_LOCKED", detail: "" }),
-    inputKey: (e, k) => { adbLog.push(`${e} keyevent ${k}`); if (k === "KEYCODE_ENTER" && adbLog.some((l) => l.endsWith("text 0000"))) unlocked = true; return { ok: true, detail: k }; },
+    inputKey: (e, k) => { adbLog.push(`${e} keyevent ${k}`); if (k === "KEYCODE_ENTER" && adbLog.some((l) => l.endsWith("text 13572468"))) unlocked = true; return { ok: true, detail: k }; },
     inputText: (e, v) => (adbLog.push(`${e} text ${v}`), { ok: true, detail: "input text (credential value withheld)" }),
   });
   const v = await validate(ctx, "unlock-device", DEVICE, { runId: "ua" });
@@ -536,12 +536,12 @@ test("unlock-device prefers adb when adb is connected: window-state check, WAKEU
   const r = await execute(ctx, "ua", v.receipt, "coordinator 2026-12-19");
   assert.equal(r.state, "done");
   assert.match(r.summary, /via adb: user 0 RUNNING_LOCKED -> RUNNING_UNLOCKED/);
-  assert.deepEqual(adbLog, ["192.168.1.35:40153 keyevent KEYCODE_WAKEUP", "192.168.1.35:40153 keyevent KEYCODE_MENU", "192.168.1.35:40153 text 0000", "192.168.1.35:40153 keyevent KEYCODE_ENTER"]);
+  assert.deepEqual(adbLog, ["192.168.1.35:40153 keyevent KEYCODE_WAKEUP", "192.168.1.35:40153 keyevent KEYCODE_MENU", "192.168.1.35:40153 text 13572468", "192.168.1.35:40153 keyevent KEYCODE_ENTER"]);
   assert.deepEqual(log, []); // no Comet keys
   const children = deviceState(w, DEVICE).runs.filter((x) => String(x.runId).startsWith("ua."));
   assert.deepEqual(children.map((c) => c.actionName), ["adb-key", "adb-key", "adb-type", "adb-key"]);
   const journal = readFileSync(w.journal.file, "utf8");
-  assert.ok(!journal.includes("text 0000") && !/"(text|keys|sent)":"0000"/.test(journal));
+  assert.ok(!journal.includes("text 13572468") && !/"(text|keys|sent)":"13572468"/.test(journal));
 });
 
 test("unlock-device over adb sends no PIN when the screen is not on with the keyguard showing after the wake", async () => {
