@@ -41,7 +41,9 @@ public final class LaunchRuleProvider extends ContentProvider {
                 if (LaunchAge.unread(app)) LaunchAge.read(app, null);
                 UnlockedActivity.show(app);
             }
-        }, new IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED);
+            // Exported, because System UI sends this one and a closed receiver hears only the system itself. No app can
+            // send it: Android keeps USER_PRESENT to the platform.
+        }, new IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_EXPORTED);
         return true;
     }
 
