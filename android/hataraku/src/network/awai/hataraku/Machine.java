@@ -23,6 +23,7 @@ import network.awai.hataraku.core.Json;
 import network.awai.hataraku.core.Mail;
 import network.awai.hataraku.core.Model;
 import network.awai.hataraku.core.Node;
+import network.awai.hataraku.core.Own;
 import network.awai.hataraku.core.Records;
 import network.awai.hataraku.core.Runner;
 import network.awai.hataraku.core.Store;
@@ -45,6 +46,7 @@ final class Machine {
     final String lendingProblem;
     private final Context credentialStorage;
     private final Store store;
+    private final Own ownUse;
     private final File folder;
     private final Records.Signer key;
     private final Mail mail;
@@ -88,6 +90,7 @@ final class Machine {
         } catch (FileNotFoundException e) { problem = "no-desk"; }
         catch (GeneralSecurityException e) { problem = "no-machine-key"; Log.w(TAG, "the key store gives no key", e); }
         key = k; mail = m; node = n; lendingProblem = problem;
+        ownUse = n == null ? new Own(store) : n.own;
 
         c.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network network) { Runner r = runner; if (r != null) r.again(); }
@@ -115,12 +118,14 @@ final class Machine {
 
     // ---------------------------------------------------------------- what runs
 
-    boolean ownUse() { return Node.ownUse(store); }
+    boolean ownUse() { return ownUse.on(); }
     /** Whether anything should run on this machine at all. */
-    boolean wanted() { return here.isServer() && (ownUse() || node != null && node.needsLine()); }
+    boolean wanted() { return here.isServer() && (ownUse() || ownUse.unsettled() || node != null && node.needsLine()); }
     private boolean lends() { return node != null && node.againstRunning().isEmpty(); }
 
     private void look() {
+        // A stop the disk did not take. It holds already.
+        try { ownUse.settle(); } catch (IOException full) { /* again in two seconds */ }
         try {
             boolean server = here.isServer(), forOwn = server && ownUse(), forJobs = server && lends();
             if (!forOwn && face != null) { face.close(); face = null; }
@@ -167,9 +172,14 @@ final class Machine {
 
     // ---------------------------------------------------------------- the owner
 
-    void ownUse(boolean on) throws IOException { store.write(s -> s.put("own", on ? "on" : "off")); lookNow(); }
+    void ownUse(boolean on) throws IOException { try { ownUse.set(on); } finally { lookNow(); } }
+    /** `kind` as in {@link Node#stop}. A stop holds from here on, whatever the disk or the line does. */
+    void stopLending(String kind) { try { if (node != null) node.stop(kind); } catch (IOException e) { Log.w(TAG, "the stop holds, but the disk did not take it yet", e); } finally { lookNow(); } }
     /** One press ends everything: the own door, and the lending until the owner signs again. */
-    void stopAll() throws IOException { ownUse(false); if (node != null) node.stop("pause"); lookNow(); }
+    void stopAll() {
+        try { ownUse(false); } catch (IOException e) { Log.w(TAG, "the stop holds, but the disk did not take it yet", e); }
+        stopLending("pause");
+    }
 
     /** Why the owner cannot be asked to lend this machine; empty when they can. */
     List<String> againstLending() {
@@ -211,7 +221,7 @@ final class Machine {
         Map<String, Object> s = store.read();
         return Json.of("server", here.isServer(), "cpu", here.cpu, "watt", here.watt, "reading", here.reading(false), "model", Json.of("id", model.id(), "problem", model.problem()),
             "own", Json.of("on", ownUse(), "door", face == null ? null : (long) face.port(), "problem", ownProblem, "engine", engine(o)),
-            "lending", Json.of("problem", lendingProblem, "canAsk", againstLending(), "run", Node.run(s), "unit", node == null ? null : node.unit(), "against", node == null ? null : node.againstWork(), "last", node == null ? null : node.lastProblem, "line", r != null && r.connected, "working", node == null ? 0L : (long) node.working(),
+            "lending", Json.of("problem", lendingProblem, "canAsk", againstLending(), "run", node == null ? "new" : node.run(), "unit", node == null ? null : node.unit(), "against", node == null ? null : node.againstWork(), "last", node == null ? null : node.lastProblem, "line", r != null && r.connected, "working", node == null ? 0L : (long) node.working(),
                 "tally", s.get("tally"), "account", s.get("account-now"), "waiting", s.get("outbox") instanceof List<?> l ? (long) l.size() : 0L, "engine", engine(j)));
     }
     private static Map<String, Object> engine(Engine e) { return e == null ? null : Json.of("ready", e.ready(), "firstAnswerMs", e.readySince, "gpuLayers", (long) e.gpuLayers); }

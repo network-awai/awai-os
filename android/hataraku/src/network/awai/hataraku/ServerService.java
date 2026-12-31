@@ -43,7 +43,7 @@ public final class ServerService extends Service {
     private void endWhenIdle() { if (machine.wanted()) clock.postDelayed(this::endWhenIdle, LOOK_MS); else stopSelf(); }
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (machine == null) return START_NOT_STICKY;
-        if (i != null && STOP.equals(i.getAction())) new Thread(() -> { try { machine.stopAll(); } catch (IOException e) { Log.w("hataraku", "could not write the stop", e); } }, "stop").start();
+        if (i != null && STOP.equals(i.getAction())) new Thread(machine::stopAll, "stop").start();
         machine.lookNow();
         return START_STICKY;
     }
@@ -68,7 +68,7 @@ public final class ServerService extends Service {
             case "own" -> machine.ownUse(a[1].equals("on"));
             case "agree" -> machine.agree(null);
             case "resume" -> machine.resume();
-            case "pause", "withdraw" -> machine.node.stop(a[0]);
+            case "pause", "withdraw" -> machine.stopLending(a[0]);
             case "stop" -> machine.stopAll();
             default -> { }
         }

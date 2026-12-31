@@ -39,6 +39,8 @@ public final class Node {
     public static final long MIN_FREE = 64L << 20, RESEND_SEC = 30, REPORT_SEC = 90, HELLO_SEC = 2700, KEEP_JOB_SEC = 86_400;
     public static final int MAX_TOKENS = 1024, MAX_WAITING = 4, MAX_RECORDS = 32, MAX_RECORD_BYTES = 40_000;
 
+    /** The owner's own use. Everything below is about lending: jobs of others, which take the owner's signature. */
+    public final Own own;
     private final Store store;
     private final Ports ports;
     private final Net net;
@@ -55,7 +57,7 @@ public final class Node {
     public volatile String lastProblem;
 
     public Node(Store store, Ports ports, Net net, Executor worker) throws IOException {
-        this.store = store; this.ports = ports; this.net = net; this.worker = worker;
+        own = new Own(store); this.store = store; this.ports = ports; this.net = net; this.worker = worker;
         if (Json.map(store.read().get("self")) == null) {
             Hpke.Pair p = Hpke.generate();
             store.write(s -> s.put("self", Json.of("topic", Crypto.random(16), "secret", Crypto.hex(p.secret()), "open", Crypto.hex(p.open()))));
@@ -72,18 +74,14 @@ public final class Node {
 
     // ---------------------------------------------------------------- the owner
 
-    /**
-     * The owner's own use: the API for programs on this machine. It listens on 127.0.0.1 only and sends nothing, so it takes
-     * no agreement: it runs from the first start on, until somebody switches it off. Everything below is about lending: jobs
-     * of others, which take the owner's signature.
-     */
-    public boolean ownUse() { return ownUse(store); }
-    /** The same for a machine that has no key and so no {@link Node}: its own programs are answered all the same. */
-    public static boolean ownUse(Store store) { return !"off".equals(Json.str(store.read(), "own")); }
-    public void ownUse(boolean on) throws IOException { store.write(s -> s.put("own", on ? "on" : "off")); }
-
     /** Of the lending. */
     public static String run(Map<String, Object> s) { String r = Json.str(s, "run"); return r == null ? "new" : r; }
+    /** The stop the owner pressed, from the press on. It counts before the disk has it, and also while the disk does not take it. */
+    private volatile String halt;
+    private final Object stopping = new Object();
+    /** The same as `run` of the state, but a stop that is not on the disk yet counts. */
+    public String run() { return withHalt(run(store.read())); }
+    private String withHalt(String run) { String h = halt; return h == null || !Set.of("on", "paused").contains(run) ? run : h.equals("withdraw") ? "stopped" : "paused"; }
     /** Whether the mailbox must be read: jobs may come, or something that was said or done is not settled yet. */
     public boolean needsLine() {
         Map<String, Object> s = store.read();
@@ -95,7 +93,7 @@ public final class Node {
     /** Why nothing may run now, whatever it is; empty when the owner's agreement holds. */
     public List<String> againstRunning() { return againstRunning(store.read(), ports.now()); }
     private List<String> againstRunning(Map<String, Object> s, long now) {
-        String run = run(s);
+        String run = withHalt(run(s));
         if (!run.equals("on")) return List.of(switch (run) { case "paused" -> "paused-by-owner"; case "stopped" -> "stopped"; default -> "no-signed-consent"; });
         if (now + 120 < Json.num(s, "lastSeen", 0)) return List.of("clock-goes-back");
         return Consent.against(Json.map(s.get("consent")), Json.str(s, "account"), ports.key().did(), Json.num(s, "signedAt", -1), now, false);
@@ -109,18 +107,30 @@ public final class Node {
         if (Json.str(s0, "account") != null && !Json.str(s0, "account").equals(account)) throw new IllegalArgumentException("not-the-owner");
         List<String> no = Consent.against(d, account, ports.key().did(), Json.num(s0, "signedAt", -1), now, true);
         if (!no.isEmpty()) throw new IllegalArgumentException(no.get(0));
-        store.write(s -> {
+        synchronized (stopping) { store.write(s -> {
             s.put("account", account); s.put("consent", d); s.put("run", "on"); s.put("signedAt", Consent.seconds(Json.str(d, "issuedAt")));
             s.put("wallet", Json.map(d.get("server")).get("wallet")); for (String k : List.of("refused", "signAgain", "walletNext", "resumedAt")) s.remove(k); s.put("offerUntil", 0L); s.put("lastSeen", now);
             // A stop that never left the machine is over with this signature. Said later, it would end the new agreement.
             outbox(s).removeIf(o -> Set.of("withdraw", "pause", "start-serving").contains(String.valueOf(Records.stepOf(Json.map(o)))));
             if (claim != null) put(s, claim);
             put(s, consent);
-        });
+        }); halt = null; }
         serve();
     }
-    /** One press. `kind` is "pause" (going on takes the owner's signature) or "withdraw" (starting takes a new agreement). */
+    /**
+     * One press. `kind` is "pause" (going on takes the owner's signature) or "withdraw" (starting takes a new agreement). The
+     * work ends at once. Throws when the disk does not take the stop; it holds all the same, and {@link #tick} writes it later.
+     */
     public void stop(String kind) throws IOException {
+        if (!"withdraw".equals(halt)) halt = kind;
+        Chat.Line l = line;
+        if (l != null) l.close();
+        settle();
+        flush();
+    }
+    private void settle() throws IOException { synchronized (stopping) {
+        String kind = halt;
+        if (kind == null) return;
         long now = ports.now();
         store.write(s -> {
             if (!run(s).equals("on") && !(kind.equals("withdraw") && run(s).equals("paused"))) return;
@@ -133,14 +143,13 @@ public final class Node {
             if (kind.equals("pause")) put(s, say(Json.of("type", "pause", "unit", unit, "from", "owner")));
             else { s.put("signedAt", now); s.remove("consent"); put(s, say(Json.of("type", "withdraw", "unit", unit))); }
         });
-        Chat.Line l = line;
-        if (l != null) l.close();
-        flush();
-    }
+        // A second press may have asked for more in the meantime.
+        if (kind.equals(halt)) halt = null;
+    } }
     /** @param order made with {@link Records#resume} */
     public void resume(Map<String, Object> order) throws IOException {
         Map<String, Object> o = Json.map(order.get("order"));
-        store.write(s -> { if (run(s).equals("paused")) { s.put("run", "on"); s.put("offerUntil", Consent.seconds(Json.str(o, "offerUntil"))); s.put("resumedAt", o.get("issuedAt")); s.remove("signAgain"); outbox(s).removeIf(x -> "pause".equals(Records.stepOf(Json.map(x)))); put(s, order); } });
+        synchronized (stopping) { store.write(s -> { if (run(s).equals("paused")) { s.put("run", "on"); s.put("offerUntil", Consent.seconds(Json.str(o, "offerUntil"))); s.put("resumedAt", o.get("issuedAt")); s.remove("signAgain"); outbox(s).removeIf(x -> "pause".equals(Records.stepOf(Json.map(x)))); put(s, order); } }); halt = null; }
         flush();
     }
     /** The old wallet stays until the ledger has taken the new one. @param record made with {@link Records#wallet} */
@@ -182,6 +191,7 @@ public final class Node {
     }
     /** Call about every ten seconds. */
     public void tick() throws IOException {
+        try { settle(); } catch (IOException full) { /* the stop holds; it is written when there is room */ }
         serve();
         long now = ports.now();
         Map<String, Object> s0 = store.read();
