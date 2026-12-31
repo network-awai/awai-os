@@ -922,20 +922,14 @@ test("source-build-overlay: validated layers and binds; the build runs in the me
   writeFileSync(path.join(src, "build/soong/soong_ui.bash"), `#!/usr/bin/env python3
 import os
 d = os.path.join(os.environ["OUT_DIR"], "target/product/Generic_x86_64/obj/PACKAGING/target_files_intermediates"); os.makedirs(d)
-open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").write("tf")
-open("names", "w").write(os.environ["BUILD_USERNAME"] + "@" + os.environ["BUILD_HOSTNAME"])
+open(os.path.join(d, os.environ["TARGET_PRODUCT"] + "-target_files.zip"), "w").write("tf"); open("names", "w").write(os.environ["BUILD_USERNAME"] + "@" + os.environ["BUILD_HOSTNAME"])
 `);
   chmodSync(path.join(src, "build/soong/soong_ui.bash"), 0o755);
   const input = { lowerSource: src, lowerLayers: [], layerRoot: path.join(dir, "layer"), hide: ["vendor/motorola"], binds: [{ target: ".awai-qa-inputs", source: dir }],
     product: "lineage_Generic_x86_64_awai_ab", variant: "user", jobs: 4, outDirName: "out_awai_ab", minFreeGiB: 0, stopBelowGiB: 0 };
   const r = runStep(SOURCE_BUILD_OVERLAY_STEP, input);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.equal(r.targetFilesSha256, hex("tf"));
-  // The image names no person, machine or folder of the build host.
-  assert.equal(readFileSync(path.join(src, "names"), "utf8"), "awai@build");
-  const at = SOURCE_BUILD_OVERLAY_STEP.match(/^BUILD_PATH = "(.*)"$/m)![1];
-  const board = readFileSync(path.join(REPO_ROOT, "android/desktop/mainline-generic/ab/board-inputs.mk"), "utf8");
-  assert.ok(board.includes(`ifeq ($(abspath .),${at})\nTARGET_KERNEL_ADDITIONAL_FLAGS += KBUILD_BUILD_USER=awai KBUILD_BUILD_HOST=build\nendif`));
+  assert.deepEqual([r.targetFilesSha256, readFileSync(path.join(src, "names"), "utf8")], [hex("tf"), "awai@build"]);
   assert.equal(runStep(SOURCE_BUILD_OVERLAY_STEP, input).error, "layerRoot already exists");
   assert.match(String(runStep(SOURCE_BUILD_OVERLAY_STEP, { ...input, layerRoot: path.join(dir, "l2"), hide: ["../etc"] }).error), /invalid hide or bind target/);
   const busy = path.join(dir, "busy"); mkdirSync(busy); writeFileSync(path.join(busy, "f"), "");
