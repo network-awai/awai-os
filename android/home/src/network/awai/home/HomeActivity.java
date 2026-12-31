@@ -2,6 +2,7 @@ package network.awai.home;
 
 import network.awai.platform.AccountGate;
 import network.awai.platform.LaunchRule;
+import network.awai.platform.Strings;
 import org.json.JSONObject;
 
 public final class HomeActivity extends network.awai.platform.HostActivity {
