@@ -20,6 +20,8 @@ import {voiceConnectSrc} from './src/voice-channel-contract.js';
 import { buildDougaka } from "./dougaka-bundle.mjs";
 import { restrictedGuestHashes } from "./scripts/guest-csp.mjs";
 
+// AWAI_AGENT_ORIGIN: the owner's Agent service. Unset, the page says that this build has no address.
+const { AGENT_ORIGIN } = await import("./src/agent-origin.js");
 const relayOrigin = process.env.RELAY_ORIGIN ?? "https://relay.awai.network";
 // EN devnet support desk (AWAI-3170). Unset in normal builds: no support operations, no CSP origin.
 const supportDeskOrigin = process.env.AWAI_SUPPORT_DESK_ORIGIN || "";
@@ -54,7 +56,7 @@ await copyFile("fs-reliability/index.html", "dist/fs-reliability/index.html");
 clojure(["-m", "shadow.cljs.devtools.cli", "release", "soshiki-runtime"]);
 await mkdir("dist/soshiki-runtime", { recursive: true });
 const chatConnect = clientRuntimeConnectSrc(runtimeDescriptor("soshiki-runtime/index.html", osOperations(relayOrigin, supportDeskOrigin, computeDeskOrigin)), [...new Set(osOperations(relayOrigin, supportDeskOrigin, computeDeskOrigin).map(o => o.capability))], [], []);
-await writeFile("dist/soshiki-runtime/index.html", (await readFile("soshiki-runtime/index.html", "utf8")).replace("__CONNECT_SRC__", `${chatConnect} 'self'`));
+await writeFile("dist/soshiki-runtime/index.html", (await readFile("soshiki-runtime/index.html", "utf8")).replace("__CONNECT_SRC__", `${chatConnect} 'self'`).replace("__AGENT_ORIGIN__", AGENT_ORIGIN));
 
 const guestHashes = restrictedGuestHashes({
   guestHtml: await readFile("vendor/egov/gyosei.html", "utf8"),
@@ -93,6 +95,7 @@ async function page({ html, outdir, operations, appOrigins, guests = null }) {
       .replace("__STYLE_SRC__", [styleSrc(cspMode), ...(guests?.style ?? [])].join(" "))
       .replace("__IMAGE_SRC__", imageSrc(cspMode))
       .replace("__DAPPS_JSON__", catalog)
+      .replace("__AGENT_ORIGIN__", AGENT_ORIGIN)
       .replace("__RELAY_ORIGIN__", relayOrigin)
       .replace("__SUPPORT_DESK_ORIGIN__", supportDeskOrigin)
       .replace("__COMPUTE_DESK_ORIGIN__", computeDeskOrigin)
