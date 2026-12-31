@@ -174,7 +174,9 @@ class Agent:
         with concurrent.futures.ThreadPoolExecutor(4) as readers:
             for name, key in readers.map(one, sorted(self.roles)):
                 self.keys[name] = key
-        self.write(event="keys-loaded", roles=len(self.keys), scopes=self.args.scopes, seconds=round(time.time() - self.started, 1))
+        # A certificate that only the key store holds is public: the index of the repository is made with it (repo_pubkey).
+        certificates = {n: r["public"].hex() for n, r in self.roles.items() if r["kind"] == "keystore" and r["scope"] == "index"}
+        self.write(event="keys-loaded", roles=len(self.keys), scopes=self.args.scopes, seconds=round(time.time() - self.started, 1), **({"certificates": certificates} if certificates else {}))
         print(f"{len(self.keys)} keys loaded in {time.time() - self.started:.0f} s; each matches its pinned public key. The build host is not connected; `open` does that.", flush=True)
 
     def answer(self, request):

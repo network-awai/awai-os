@@ -271,6 +271,9 @@ else:
             (repo / "entry.json").write_text(json.dumps({"timestamp": 5, "version": 30000, "index": {**index, **changes.pop("index", {})}, "diffs": {}, **changes}))
         self.serve(self.base / "full", "--target", "7735hs", "--scopes", "index")
         self.connect()
+        # `fdroid update --nosign` needs the certificate, which is public.
+        certificate = bytes.fromhex(json.loads(self.log.read_text().splitlines()[0])["certificates"]["fdroid-repository"])
+        self.assertEqual(hashlib.sha256(certificate).hexdigest(), role["sha256"])
         (repo / "hash").write_bytes(b"x" * 32)
         self.assertIn(b"unknown role", self.ask("payload", "fdroid-repository", "-in", repo / "hash", "-out", repo / "none").stderr)
         def sign(out="entry.jar", digest=None, source="index-v2.json"):
