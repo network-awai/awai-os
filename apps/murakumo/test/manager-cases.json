@@ -972,7 +972,7 @@
   "args": [
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1001,7 +1001,7 @@
   "args": [
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1030,7 +1030,7 @@
   "args": [
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1054,7 +1054,7 @@
   "args": [
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1085,7 +1085,7 @@
   "args": [
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1116,7 +1116,7 @@
   "args": [
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1147,7 +1147,7 @@
   "args": [
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1178,7 +1178,7 @@
   "args": [
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1209,7 +1209,7 @@
   "args": [
    {
     "schema": "v0",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "linux",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1367,7 +1367,7 @@
    ],
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1392,7 +1392,7 @@
    4096
   ],
   "expect": {
-   "device": "benjamin",
+   "device": "mac-1",
    "state": "fresh",
    "age-ms": 12000,
    "problems": [],
@@ -1632,7 +1632,7 @@
    ],
    {
     "schema": "awai.murakumo.device-usage.v1",
-    "device": "benjamin",
+    "device": "mac-1",
     "kind": "mac",
     "observed-at-ms": 1794930000000,
     "ram": {
@@ -1657,7 +1657,7 @@
    4096
   ],
   "expect": {
-   "device": "benjamin",
+   "device": "mac-1",
    "state": "invalid",
    "age-ms": 12000,
    "problems": [

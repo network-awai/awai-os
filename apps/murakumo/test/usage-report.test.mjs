@@ -9,8 +9,8 @@ const here=path.dirname(fileURLToPath(import.meta.url)),APP='https://tauri.local
 const catalog=JSON.parse(fs.readFileSync(path.join(here,'../catalog.json')));
 const pair=()=>{const k=crypto.generateKeyPairSync('ed25519');return {k,pub:k.publicKey.export({type:'spki',format:'der'}).subarray(-32).toString('base64url')};};
 const sign=(k,payload)=>crypto.sign(null,Buffer.from(`${REPORT_SCHEMA}\n${payload}`),k.privateKey).toString('base64url');
-const usage={schema:'awai.murakumo.device-usage.v1',device:'benjamin',kind:'mac','observed-at-ms':1794960000000,ram:{total:17179869184,used:6687244288},'cpu-percent':5,'gpu-percent':12,disk:{free:1,total:2},loaded:null};
-const owner=pair(),device={id:'benjamin',kind:'mac',origin:'https://benjamin.example.ts.net:8443',key:owner.pub};
+const usage={schema:'awai.murakumo.device-usage.v1',device:'mac-1',kind:'mac','observed-at-ms':1794960000000,ram:{total:17179869184,used:6687244288},'cpu-percent':5,'gpu-percent':12,disk:{free:1,total:2},loaded:null};
+const owner=pair(),device={id:'mac-1',kind:'mac',origin:'https://node-3.example.ts.net:8443',key:owner.pub};
 const report=(u=usage,k=owner)=>{const payload=JSON.stringify(u);return {schema:REPORT_SCHEMA,payload,key:k.pub,signature:sign(k.k,payload)};};
 
 test('a report signed by the pinned key verifies',async()=>{const r=await verifyReport(report(),device);assert.equal(r.ok,true);assert.deepEqual(r.usage,usage);});
@@ -35,12 +35,12 @@ test('pinned devices validate and join the canonical descriptor',()=>{
  const read=runtime.operations.find(o=>o.capability===USAGE_CAPABILITY);
  assert.deepEqual(read.endpoint,{origin:device.origin,method:'GET',path:'/v1/murakumo/usage'});assert.equal(read.consent,'each-operation');
  assert.equal(read.disclosure.country,'JP');assert.ok(!('foreign-info-url' in read.disclosure));
- assert.equal(clientRuntimeConnectSrc(runtime,appCapabilities([device]),[],APP),'connect-src https://*.cdn.hf.co https://benjamin.example.ts.net:8443 https://huggingface.co');
+ assert.equal(clientRuntimeConnectSrc(runtime,appCapabilities([device]),[],APP),'connect-src https://*.cdn.hf.co https://node-3.example.ts.net:8443 https://huggingface.co');
  assert.deepEqual(appCapabilities([]),['awai.murakumo.model-download']);});
 test('the committed devices.json is valid',()=>{assert.deepEqual(devicesProblems(JSON.parse(fs.readFileSync(path.join(here,'../devices.json')))),[]);});
 test('devicesProblems accepts 7735hs-awai-os and 7735hs-linux alongside mac and android',async()=>{
- const awaiNode={id:'7735hs-mq',kind:'7735hs-awai-os',origin:'https://7735hs-mq.example.ts.net:8443',key:owner.pub};
- const linuxNode={id:'7735hs-lab',kind:'7735hs-linux',origin:'https://7735hs-lab.example.ts.net:8443',key:pair().pub};
+ const awaiNode={id:'7735hs-mq',kind:'7735hs-awai-os',origin:'https://node-2.example.ts.net:8443',key:owner.pub};
+ const linuxNode={id:'7735hs-lab',kind:'7735hs-linux',origin:'https://node-1.example.ts.net:8443',key:pair().pub};
  assert.deepEqual(devicesProblems([device,awaiNode,linuxNode]),[]);
  assert.deepEqual(devicesProblems([{...awaiNode,kind:'unknown-pc'}]),['devices/0/kind']);
  const awaiUsage={...usage,device:awaiNode.id,kind:awaiNode.kind};
@@ -57,13 +57,13 @@ test('reporter parsers read macOS tool output; missing values stay unknown',{ski
  assert.deepEqual(run('top-none.txt','top-none.txt','ioreg-none.txt','top-none.txt'),{'ram-used':null,cpu:null,gpu:null,disk:null});});
 test('a report signed by the nbb reporter verifies in the browser verifier',{skip:(!nbb||process.platform!=='darwin')&&'needs nbb on macOS'},async()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'murakumo-reporter-'));try{
-  const key=execFileSync('nbb',[reporter,'init',root,'benjamin'],{encoding:'utf8'}).trim();
+  const key=execFileSync('nbb',[reporter,'init',root,'mac-1'],{encoding:'utf8'}).trim();
   assert.equal(fs.statSync(path.join(root,'usage-key.pem')).mode&0o777,0o600);
   const r=JSON.parse(execFileSync('nbb',[reporter,'report',root],{encoding:'utf8'}));
-  const v=await verifyReport(r,{id:'benjamin',kind:'mac',key});assert.equal(v.ok,true,v.reason);
+  const v=await verifyReport(r,{id:'mac-1',kind:'mac',key});assert.equal(v.ok,true,v.reason);
   assert.equal(v.usage.engine,'not-configured');assert.equal(v.usage.loaded,null);assert.ok(v.usage.ram.total>0);
-  assert.equal((await verifyReport(r,{id:'benjamin',kind:'mac',key:pair().pub})).reason,'key-not-pinned');
-  assert.throws(()=>execFileSync('nbb',[reporter,'init',root,'benjamin','--upstream','http://10.0.0.2:18787'],{stdio:'ignore'}));
+  assert.equal((await verifyReport(r,{id:'mac-1',kind:'mac',key:pair().pub})).reason,'key-not-pinned');
+  assert.throws(()=>execFileSync('nbb',[reporter,'init',root,'mac-1','--upstream','http://10.0.0.2:18787'],{stdio:'ignore'}));
  }finally{fs.rmSync(root,{recursive:true,force:true});}});
 
 // The BigInt fallback (WebViews before Chrome 137) must agree with node's Ed25519 everywhere.
