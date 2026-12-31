@@ -36,6 +36,8 @@ const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w 
 const hardware = adb("shell", "getprop", "ro.hardware").trim();
 if (hardware !== "cutf_cvm") throw new Error(`this check is for a virtual device (Cuttlefish) only, and --adb leads to "${hardware}"`);
 
+/** The image brings the model along, and not only the app that was installed later. */
+const modelInImage = /\.gguf/.test(await sh("ls /product/etc/hataraku/models 2>&1"));
 const { origin, loop, keys } = readKeys(a.keys!), notes: Record<string, unknown> = {};
 /** A mailbox, a chain and a desk that have never seen this machine. */
 const office = async (): Promise<{ desk: any; close(): Promise<void> }> => {
@@ -80,6 +82,8 @@ const picture = async (name: string): Promise<void> => { if (!a.pictures) return
 const bars = async (): Promise<void> => { if ((await look()).some((n) => /^System UI isn.t responding$/.test(n.text))) { notes.systemUiRestarts = Number(notes.systemUiRestarts ?? 0) + 1; await sh("pkill -9 -f com.android.systemui; sleep 8"); await unlock(); } };
 /** The side panel of the launcher sometimes lies over the page, and then only the panel can be read. Going home once takes it away. */
 const show = async (lang = "ja"): Promise<void> => { await unlock(); await bars(); const open = `am start -n ${APP}/.MainActivity >/dev/null; sleep 2`; await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; ${open}`); for (let i = 0; i < 4 && !(await dump()).includes(`package="${APP}"`); i++) { notes.launcherInFront = Number(notes.launcherInFront ?? 0) + 1; await sh(`input keyevent KEYCODE_HOME; sleep 1; ${open}`); } };
+/** The launcher can be read, and the page cannot. A step back would then leave the page. */
+const launcherOver = async (): Promise<boolean> => { const d = await dump(), home = /^packageName=(\S+)/m.exec(await sh("cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -1 | sed 's#/.*##; s#^#packageName=#'"))?.[1]; return Boolean(home) && d.includes(`package="${home}"`) && !d.includes(`package="${APP}"`); };
 /** The system asks for the PIN; this is the owner typing it. */
 const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
 /** Nothing agreed and nothing asked, as after the first power-on. For a ledger that knows the machine it would still have its owner, so the ledger is new too. */
@@ -154,7 +158,12 @@ const tests: Record<string, () => Promise<void>> = {
   },
   "a wrong model file and none": async () => {
     await lend(); const f = `${DATA}/models/Qwen3-0.6B-Q8_0.gguf`;
-    await sh(`mv ${f} ${DATA}/kept; echo wrong > ${f}; chown $(stat -c %u ${DATA}) ${f}`);
+    await sh(`mkdir -p ${DATA}/models; chown $(stat -c %u:%g ${DATA}) ${DATA}/models; mv ${f} ${DATA}/kept; echo wrong > ${f}; chown $(stat -c %u ${DATA}) ${f}`);
+    // An image that brings the app along has the good file too, in a folder of its own. The app goes on with that one.
+    if (modelInImage) {
+      try { await sh(`am force-stop ${APP}; am start-foreground-service -n ${APP}/.ServerService`); const r = await until("an answer with the file of the image", async () => { const x = await report(); return x.own.engine?.ready && x; }, 120); assert.equal(r.model.problem, null); assert.match(await ask(), /Tokyo.* 200$/s); assert.equal((await sh(`cat ${f}`)).trim(), "wrong", "the wrong file is still there"); }
+      finally { await sh(`rm -f ${f}; [ ! -e ${DATA}/kept ] || mv ${DATA}/kept ${f}`); } return;
+    }
     await until("the wrong file to be seen", async () => (await report()).model.problem === "wrong-model-file", 60);
     let r = await report(); assert.ok(r.lending.against.includes("wrong-model-file")); assert.match(await ask(), /wrong-model-file.* 503$/s);
     await sh(`rm ${f}`); await until("no file to be seen", async () => (await report()).model.problem === "no-model-file", 60); assert.match(await ask(), /no-model-file.* 503$/s);
@@ -219,7 +228,7 @@ const tests: Record<string, () => Promise<void>> = {
     for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "t_sent_test_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!.replace("%1$d %%", "10 %"))), `${k} is not on the screen`);
     assert.ok([...read].some((t) => t.includes("120 W")), "the power of this processor");
     await sh("input swipe 960 200 960 800 300; sleep 1"); await press(JA.t_when_night!); await press(JA.ask_yes!); await wait(2500); /* Android gives no picture of the lock. It takes one or two steps back to leave it, and one more would leave the app */
-    for (let i = 0; i < 3 && !(await look()).some((n) => n.text === JA.ask_not_done); i++) await sh("input keyevent KEYCODE_BACK; sleep 2");
+    for (let i = 0; i < 4 && !(await look()).some((n) => n.text === JA.ask_not_done); i++) { if (await launcherOver()) await show(); else await sh("input keyevent KEYCODE_BACK; sleep 2"); }
     await shows(JA.ask_not_done!, 5); assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_title!);
     if (!(await look()).find((n) => n.text === JA.t_when_night)!.checked) await press(JA.t_when_night!);
     await agreeOnScreen(); const r = await report(); assert.equal(r.lending.night, true); await shows(JA.s_lend!); await picture("03-night-ja");
@@ -243,6 +252,7 @@ const tests: Record<string, () => Promise<void>> = {
     finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); await fresh(); /* the state has seen the later day */ await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); }
   },
   "screen: no model file, and one from a folder": async () => {
+    if (modelInImage) { console.log("NOT CHECKED: the image has the file, so the page never asks for it"); return; }
     const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; chmod 660 /data/media/0/Download/${f}; restorecon -F /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
     try {
       await show(); await shows(JA.p_no_model!, 60); await picture("08-no-model-ja"); await press(JA.p_model_pick!); await wait(3000); await picture("09-choose");
@@ -298,7 +308,7 @@ try {
   for (const [name, f] of Object.entries(tests)) {
     if (a.only && !name.includes(a.only)) continue;
     const from = Date.now(); let ok = true; line(true);
-    try { await f(); } catch (e) { ok = false; failed++; await picture(`failed-${results.length + 1}`); console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
+    try { await f(); } catch (e) { ok = false; failed++; await picture(`failed-${results.length + 1}`); if (name.startsWith("screen")) console.log(JSON.stringify((await look()).map((n) => n.text.slice(0, 40)))); console.log((e as Error).stack?.slice(0, 1800), JSON.stringify(desk.log.slice(-6))); }
     const crash = (await sh("logcat -d -s AndroidRuntime | grep -A3 FATAL | head -8; logcat -c")).trim();
     if (crash.includes(APP)) { if (ok) failed++; ok = false; console.log("the app crashed:", crash); }
     if (!ok) { await booted(); await unlock(); }
