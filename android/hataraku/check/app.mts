@@ -182,8 +182,9 @@ const tests: Record<string, () => Promise<void>> = {
     const read = new Set((await look()).map((n) => n.text)); await sh("input swipe 960 800 960 200 300; sleep 1"); (await look()).forEach((n) => read.add(n.text));
     for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "t_sent_test_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!.replace("%1$d %%", "10 %"))), `${k} is not on the screen`);
     assert.ok([...read].some((t) => t.includes("120 W")), "the power of this processor");
-    await sh("input swipe 960 200 960 800 300; sleep 1"); await press(JA.t_when_night!); await press(JA.ask_yes!); await wait(2500); /* Android gives no picture of the lock */ await sh("input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1");
-    assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_not_done!); await shows(JA.ask_title!);
+    await sh("input swipe 960 200 960 800 300; sleep 1"); await press(JA.t_when_night!); await press(JA.ask_yes!); await wait(2500); /* Android gives no picture of the lock. It takes one or two steps back to leave it, and one more would leave the app */
+    for (let i = 0; i < 3 && !(await look()).some((n) => n.text === JA.ask_not_done); i++) await sh("input keyevent KEYCODE_BACK; sleep 2");
+    await shows(JA.ask_not_done!, 5); assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_title!);
     if (!(await look()).find((n) => n.text === JA.t_when_night)!.checked) await press(JA.t_when_night!);
     await agreeOnScreen(); const r = await report(); assert.equal(r.lending.night, true); await shows(JA.s_lend!); await picture("03-night-ja");
   },
