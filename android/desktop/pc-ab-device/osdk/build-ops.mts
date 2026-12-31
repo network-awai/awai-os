@@ -726,6 +726,8 @@ REMOVABLE_ENTRY = r"SYSTEM/(?:system_ext/(?:priv-app/AudioFX/(?:AudioFX\.apk|oat
 ADD_APP_ENTRY = r"SYSTEM/product/app/AwaiStandard[A-Za-z0-9]+/AwaiStandard[A-Za-z0-9]+\.apk"
 PROP_KEY = r"ro\.([a-z_]+\.)?build\.(version\.incremental|fingerprint|description|display\.id|date\.utc)"
 KEEPS_FILES = ("AwaiStandardHozon.apk", "AwaiStandardDrive.apk")
+# Home 26 went into images before the check existed (AWAI-4999). Every other Home needs a result.
+HOME_CHECK, HOME_BEFORE_CHECK = "network.awai.home/contacts-nobody", "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4"
 PRESERVED_IMAGES = ("boot.img", "vendor_boot.img", "super_empty.img", "unsparse_super_empty.img")
 try:
     has_zip = bool(a.get("previousTargetFiles"))
@@ -750,14 +752,19 @@ try:
         if sha256_file(host_path(ap["source"], "addApp source")) != ap["sha256"]:
             raise ValueError("addApp digest mismatch: " + ap["entry"])
     # Hozon and Drive hold a person's files: this very APK must have been installed over the published build and shown them again.
-    proven = set()
+    # Home: this very APK was opened, a question was typed and sent, Home was left, and no packet of it left the device.
+    proven, quiet = set(), {HOME_BEFORE_CHECK}
     for u in a.get("updateChecks", []):
         if sha256_file(host_path(u["source"], "updateChecks source")) != u["sha256"]:
             raise ValueError("updateChecks digest mismatch: " + u["source"])
-        proven |= {p["sha256"] for p in json.load(open(u["source"]))["apps"] if p.get("complete") is True and p.get("carriedOver") is True and p.get("dataFoundAgain") is True}
+        done = [p for p in json.load(open(u["source"]))["apps"] if p.get("complete") is True]
+        proven |= {p["sha256"] for p in done if p.get("carriedOver") is True and p.get("dataFoundAgain") is True}
+        quiet |= {p["sha256"] for p in done if p.get("id") == HOME_CHECK and p.get("webLog") and p.get("network", {}).get("expected") == "none" and p["network"].get("packetsLeft") == 0}
     unproven = [e["entry"] for e in reps + add_apps if os.path.basename(e["entry"]) in KEEPS_FILES and e["sha256"] not in proven]
     if unproven:
         raise ValueError("no passing app check over the published build (AWAI-4697): " + ", ".join(unproven))
+    if any(os.path.basename(e["entry"]) == "AwaiHome.apk" and e["sha256"] not in quiet for e in reps + add_apps):
+        raise ValueError("no passing app check %s for this AwaiHome.apk (AWAI-4999)" % HOME_CHECK)
     etc_files = a.get("etcFiles", [])
     for e in etc_files:
         if not re.fullmatch(ETC_ENTRY, e["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", e["sha256"]):
@@ -3008,7 +3015,7 @@ export const CUTTLEFISH_DAILY_USE_QA_STEP = CF_QA_HEAD + String.raw`    HOME_PKG
  */
 export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shlex, struct, zipfile
     PKG_RE, SHA_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,6}"), re.compile(r"[0-9a-f]{64}")
-    KEYS = {"back": "KEYCODE_BACK", "enter": "KEYCODE_ENTER", "tab": "KEYCODE_TAB"}
+    KEYS = {"back": "KEYCODE_BACK", "enter": "KEYCODE_ENTER", "tab": "KEYCODE_TAB", "home": "KEYCODE_HOME"}
     wait = lambda secs: time.sleep(0 if allow_any else secs)
     plan_path, apk_dir = host_path(a["plan"], "plan"), host_path(a["apkDir"], "apkDir")
     if sha256_file(plan_path) != a["planSha256"]:
@@ -3033,6 +3040,8 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
     for p in apps:
         if not PKG_RE.fullmatch(p["package"]) or not SHA_RE.fullmatch(p["sha256"]) or p.get("network", "none") not in ("none", "declared"):
             raise ValueError("plan entry refused: %s" % json.dumps(p)[:200])
+        if any(type(p.get(k, False)) is not bool for k in ("netLog", "screenLock")):
+            raise ValueError("netLog and screenLock are true or false")
         if type(p.get("stopAfterMs", 1)) is not int or not 0 < p.get("stopAfterMs", 1) <= 10000:
             raise ValueError("stopAfterMs is 1 to 10000")
         if "id" in p and not re.fullmatch(r"[A-Za-z0-9:/._-]{3,120}", p["id"]):
@@ -3040,6 +3049,8 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
         if "web" in p and (p["package"] != "network.awai.webcheck" or "id" not in p
                 or not re.fullmatch(r"https://[a-z0-9.-]+(/[A-Za-z0-9._/#-]*)?", p["web"]) or any(not re.fullmatch(r"[a-z0-9.-]{4,253}", h) for h in p.get("hosts", []))):
             raise ValueError("web entry refused: %s" % json.dumps(p)[:200])
+        if "open" in p and ("web" in p or not re.fullmatch(r"https://[a-z0-9.-]+(/[A-Za-z0-9._/#-]*)?", str(p["open"]))):
+            raise ValueError("address to open refused: %s" % json.dumps(p)[:200])
         check_steps(p.get("steps", [])); check_steps(p.get("reopen", []))
         for o in p.get("over", []):
             if "web" in p or not PKG_RE.fullmatch(o["package"]) or not SHA_RE.fullmatch(o["sha256"]):
@@ -3091,38 +3102,80 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
         for t in ("iptables", "ip6tables"):
             sh("%s -w %s %s" % (t, "-I" if on else "-D", LEAVING % ("1" if on else "", uid)))
     PCAP = "/data/local/tmp/app-check.pcap"
+    # WebView's own network log. A userdebug device reads this file for every app; the log goes into the app's cache.
+    WEBVIEW_FLAGS = "/data/local/tmp/webview-command-line"
+    def net_log_on(pkg):
+        sh("echo '_ --log-net-log=/data/user/0/%s/cache/awai-net-log.json --net-log-capture-mode=Everything' > %s && chmod 644 %s" % (pkg, WEBVIEW_FLAGS, WEBVIEW_FLAGS))
+    def net_log(pkg, name, typed):
+        # What WebView asked for: method, address without its query, bytes sent and how it ended. "typedSent" names the texts of
+        # the steps that are in the bytes it sent, also as base64 or UTF-16. The whole log stays with the evidence.
+        local = os.path.join(ev, name + "-net-log.json")
+        if adb("pull", "/data/user/0/%s/cache/awai-net-log.json" % pkg, local, timeout=60)[0] or not os.path.isfile(local):
+            return None
+        lines = open(local, encoding="utf-8", errors="replace").read().splitlines()
+        try:
+            const = json.loads(lines[0].rstrip().rstrip(",") + "}")["constants"]
+        except (IndexError, KeyError, ValueError):
+            return None
+        kinds, errors = {v: k for k, v in const["logEventTypes"].items()}, {v: k for k, v in const.get("netError", {}).items()}
+        asked, looked, sent = {}, set(), b""
+        for l in lines[1:]:
+            try:
+                e = json.JSONDecoder().raw_decode(l.strip().removeprefix('"events": ['))[0]  # the last line also closes the list
+                kind, q, src = kinds.get(e["type"], ""), e.get("params") or {}, e["source"]["id"]
+            except (ValueError, KeyError, TypeError):
+                continue
+            if kind == "URL_REQUEST_START_JOB" and re.match(r"(https?|wss?)://", q.get("url", "")):
+                asked[src] = {"method": q.get("method"), "url": q["url"].split("?")[0][:300], "queryBytes": len(q["url"].partition("?")[2])}
+                sent += q["url"].encode() + b"\n"
+            elif src in asked and q.get("net_error"):
+                asked[src]["error"] = errors.get(q["net_error"], str(q["net_error"]))
+            elif kind.startswith("HOST_RESOLVER") and q.get("host"):
+                looked.add(str(q["host"])[:253])
+            if kind in ("SOCKET_BYTES_SENT", "SSL_SOCKET_BYTES_SENT", "UDP_BYTES_SENT") and q.get("bytes"):
+                sent += base64.b64decode(q["bytes"]) + b"\n"
+        def forms(t):
+            raw = t.encode()
+            yield from (raw, t.replace(" ", "+").encode(), t.replace(" ", "%20").encode(), t.encode("utf-16-le"))
+            # The three ways the text can lie in base64, without the characters that its neighbours change.
+            for i in range(3):
+                b = base64.b64encode(bytes(i) + raw)[(0, 2, 3)[i]:].rstrip(b"=")
+                yield b[:len(b) - 1]
+                yield b[:len(b) - 1].replace(b"+", b"-").replace(b"/", b"_")
+        return {"requests": list(asked.values())[:60], "looked": sorted(looked), "bytesSent": len(sent), "typedSent": sorted({t for t in typed if any(f in sent for f in forms(t))})}
     def names(tag, seen):
-        # The host name from the TLS hello of each connection to an address this app had open. Other apps' names stay out.
+        # The host name from the TLS hello of each connection to an address this app had open. The second list has the names
+        # that everybody else on the device connected to in the same time: the system, WebView's own services, other apps.
         local = os.path.join(ev, tag + ".pcap")
         try:
             if adb("pull", PCAP, local, timeout=60)[0] or not os.path.isfile(local):
-                return []
+                return [], []
             d = open(local, "rb").read()
         finally:
             if os.path.isfile(local):
                 os.remove(local)
         if len(d) < 24:
-            return []
+            return [], []
         mine = {socket.inet_ntoa(bytes.fromhex(x.split(":")[0][-8:])[::-1]) for x in seen}
-        head, at, found = {1: 14, 113: 16, 276: 20}.get(struct.unpack("<I", d[20:24])[0]), 24, set()
+        head, at, found = {1: 14, 113: 16, 276: 20}.get(struct.unpack("<I", d[20:24])[0]), 24, (set(), set())
         while head and at + 16 <= len(d):
             size = struct.unpack("<I", d[at + 8:at + 12])[0]
             ip, at = d[at + 16 + head:at + 16 + size], at + 16 + size
-            if len(ip) < 20 or ip[0] >> 4 != 4 or socket.inet_ntoa(ip[16:20]) not in mine:
+            if len(ip) < 20 or ip[0] >> 4 != 4:
                 continue
             for m in re.finditer(rb"\x00\x00(..)(..)\x00(..)([a-z0-9.-]{4,253})", ip, re.S):
                 n = int.from_bytes(m[3], "big")
                 if int.from_bytes(m[2], "big") == n + 3 and int.from_bytes(m[1], "big") == n + 5 and n <= len(m[4]):
-                    found.add(m[4][:n].decode())
-        return sorted(found)
+                    found[socket.inet_ntoa(ip[16:20]) not in mine].add(m[4][:n].decode())
+        return sorted(found[0]), sorted(found[1])
     def sockets(uid, seen):
         # Fields of /proc/net/tcp*: remote address in column 3, uid in column 8. The all-zero address is a listener.
         for l in sh("cat /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6 2>/dev/null").splitlines():
             f = l.split()
             if len(f) > 8 and f[7] == uid and not re.match(r"^0+:", f[2]):
                 seen.add(f[2])
-    def start(comp, url=None):
-        text = sh("am start -W -n " + shlex.quote(comp) + (" -d " + shlex.quote(url) if url else ""), timeout=90)
+    def start(comp, url=None, view=None):
+        text = sh("am start -W -n " + shlex.quote(comp) + (" -d " + shlex.quote(url) if url else "") + (" -a android.intent.action.VIEW -d " + shlex.quote(view) if view else ""), timeout=90)
         ms = re.search(r"TotalTime: (\d+)", text)
         return int(ms.group(1)) if ms else None
     def web_log(secs):
@@ -3160,7 +3213,7 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
             bad_("page-errors")
         if w["undeclaredHosts"]:
             bad_("undeclared-hosts")
-    tapped = [0.0]
+    tapped, locked = [0.0], [False]
     def do(tag, steps_, uid, seen):
         for i, s in enumerate(steps_):
             name = "%s-%d" % (tag, i)
@@ -3251,9 +3304,15 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
                 bad("no-launcher-activity"); continue
             if "web" in p:
                 installed[pkg] = p["sha256"]
+            typed = [str(s["type"]) for s in p.get("steps", []) + p.get("reopen", []) if len(str(s.get("type", ""))) > 5]
+            if p.get("screenLock"):
+                # The setup of Home ends only on a device with a screen lock.
+                sh("locksettings set-pin 4999"); locked[0] = True
+            if p.get("netLog"):
+                net_log_on(pkg)
             sh("logcat -b all -c"); before, seen = traffic(uid), set(); count_leaving(uid, True)
             sh("nohup tcpdump -i any -U -s 2048 -w %s 'tcp port 443' >/dev/null 2>&1 &" % PCAP); wait(1)
-            r["coldStartMs"] = start(comp, p.get("web"))
+            r["coldStartMs"] = start(comp, p.get("web"), p.get("open"))
             if "web" in p:
                 web_result(p, r, web_log(45))
             else:
@@ -3291,8 +3350,10 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
                     r["savedShownMs"] = int((time.time() - tapped[0]) * 1000)
                 if not shown:
                     bad("save-not-shown"); capture(tag + "-unsaved", 1); r["unsavedLabels"] = app_labels(tag + "-unsaved", pkg)[:60]
+            if p.get("netLog"):
+                r["webLog"] = [net_log(pkg, tag, typed)]
             sh("am force-stop " + pkg)
-            r["warmRestartMs"] = start(comp, p.get("web")); wait(4)
+            r["warmRestartMs"] = start(comp, p.get("web"), p.get("open")); wait(4)
             if r.get("savedShown") or "stopAfterMs" in r:
                 back = do(tag + "-again", p.get("reopen", []), uid, seen)
                 r["dataFoundAgain"] = back is None and bool(look(tag + "-proof", p["proof"]))
@@ -3301,8 +3362,13 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
             capture(tag + "-again", 1)
             r["againLabels"] = app_labels(tag + "-again", pkg)[:60]
             sockets(uid, seen)
+            if p.get("netLog"):
+                r["webLog"].append(net_log(pkg, tag + "-again", typed)); sh("rm -f " + WEBVIEW_FLAGS)
+                if None in r["webLog"]:
+                    bad("no-web-log")
             after, left = traffic(uid), leaving(uid); count_leaving(uid, False); sh("pkill -INT tcpdump"); wait(1)
-            r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "packetsLeft": left, "remotes": sorted(seen)[:20], "hosts": names(tag, seen)[:20] if "web" not in p else [], "guestOnline": checks["online"], "expected": p.get("network", "none")}
+            hosts_seen = names(tag, seen) if "web" not in p else ([], [])
+            r["network"] = {"uid": uid, "bytesBefore": before, "bytesAfter": after, "packetsLeft": left, "remotes": sorted(seen)[:20], "hosts": hosts_seen[0][:20] if "web" not in p else [], "otherHosts": hosts_seen[1][:20] if "web" not in p else [], "guestOnline": checks["online"], "expected": p.get("network", "none")}
             if "web" not in p and p.get("network", "none") == "none" and (seen or (left if left is not None else after and after != before)):
                 bad("unexpected-network")
                 with open(os.path.join(ev, tag + "-network.txt"), "w") as f:
@@ -3322,6 +3388,8 @@ export const CUTTLEFISH_APP_CHECK_STEP = CF_QA_HEAD + String.raw`    import shle
             r["error"] = str(exc)[-400:]; bad("check-stopped")
         finally:
             # Also after a failure: no earlier build or its data may be there for the next app.
+            if locked[0]:
+                sh("locksettings clear --old 4999"); locked[0] = False
             for old in sorted({o["package"] for o in p.get("over", [])}):
                 sh("am force-stop " + old); adb("uninstall", old, timeout=120)
             r["complete"] = not r["problems"] and bool(r.get("mainScreenUsed") or ("web" in p and not p.get("steps"))) and r.get("dataFoundAgain") is not False
@@ -4057,7 +4125,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       frameworkFiles: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/framework/services.jar","source":"/home/gad/...","sha256":"..."}]' },
       removeEntries: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON ["SYSTEM/system_ext/priv-app/AudioFX/AudioFX.apk", ...] (AudioFX allowlist only)' },
       incremental: { re: /^[0-9]{1,12}$/, doc: "new ro.build.version.incremental (larger than the previous)" },
-      updateChecks: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"source":"/home/gad/.../results.json","sha256":"..."}] of cuttlefish-app-check runs over the published build; needed to put AwaiStandardHozon.apk or AwaiStandardDrive.apk into an image' },
+      updateChecks: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"source":"/home/gad/.../results.json","sha256":"..."}] of cuttlefish-app-check runs over the published build; needed to put AwaiStandardHozon.apk, AwaiStandardDrive.apk or AwaiHome.apk into an image' },
       acceptMissingRepairs: { re: /^(yes|no)$/, default: "no", doc: "yes: stage although a system app was built without a repair of SOURCE_REPAIRS; the receipt names it" },
     },
     impl: {

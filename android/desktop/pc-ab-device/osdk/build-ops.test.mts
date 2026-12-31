@@ -475,6 +475,13 @@ args = sys.argv[1:]
 if args[:1] == ["-s"]: args = args[2:]
 if args[:1] == ["exec-out"]: sys.stdout.buffer.write(b"\\x89PNG fake"); sys.exit(0)
 if args[:1] == ["install"]: print("Success"); sys.exit(0)
+if args[:1] == ["pull"] and args[1].endswith("awai-net-log.json"):
+    # "page" asks one server at each start, and the second time what was typed goes along. "early" writes no log.
+    import base64
+    if "early" in args[1]: sys.exit(1)
+    said = b"GET /v1 " + (base64.b64encode(b"x my note") if args[2].endswith("again-net-log.json") else b"") + b" HTTP/1.1"
+    ev = [{"type": 1, "source": {"id": 5}, "params": {"url": "https://forms.example/v1/pages/abc?alt=proto", "method": "GET"}}, {"type": 2, "source": {"id": 6}, "params": {"host": "https://forms.example"}}, {"type": 3, "source": {"id": 7}, "params": {"bytes": base64.b64encode(said).decode()}}] if "page" in args[1] else []
+    open(args[2], "w").write(json.dumps({"constants": {"logEventTypes": {"URL_REQUEST_START_JOB": 1, "HOST_RESOLVER_MANAGER_REQUEST": 2, "SSL_SOCKET_BYTES_SENT": 3}, "netError": {}}})[:-1] + ',\\n"events": [' + ",\\n".join(map(json.dumps, ev)) + "]}\\n"); sys.exit(0)
 if args[:1] == ["pull"]:
     # Two TLS hellos: one to the address "noisy" has open (10.1.2.3), one of another app (10.9.9.9).
     be = lambda v: v.to_bytes(2, "big")
@@ -482,9 +489,9 @@ if args[:1] == ["pull"]:
     rec = lambda b: bytes(8) + len(b).to_bytes(4, "little") * 2 + b
     open(args[2], "wb").write(bytes(20) + (276).to_bytes(4, "little") + rec(pkt([10, 1, 2, 3], b"example.com")) + rec(pkt([10, 9, 9, 9], b"other.example"))); sys.exit(0)
 if args[:1] != ["shell"]: sys.exit(0)
-c = args[1]; P = ["network.awai.good", "network.awai.loses", "network.awai.noisy", "network.awai.arm", "network.awai.silent", "network.awai.early", "network.awai.leaks"]
+c = args[1]; P = ["network.awai.good", "network.awai.loses", "network.awai.noisy", "network.awai.arm", "network.awai.silent", "network.awai.early", "network.awai.leaks", "network.awai.page", "network.awai.quiet"]
 s["log"].append(c)
-if c.startswith("am start -W -n"): s["top"] = c.split()[-1].strip("'").split("/")[0]; print("TotalTime: 300")
+if c.startswith("am start -W -n"): s["top"] = c.split()[4].strip("'").split("/")[0]; print("TotalTime: 300")
 elif c.startswith("am force-stop"):
     if "loses" in c: s["saved"].pop("network.awai.loses", None)
 elif c.startswith("input tap"): s["saved"][s["top"]] = True
@@ -495,7 +502,7 @@ elif c.startswith("logcat -b crash -d") and "arm" in s["top"]: print("Process: n
 elif c == "dumpsys netstats": print("mAppUidStatsMap:" + "".join("\\n  %d %d 2 3 4" % (u, s["log"].count(c)) for u in (10100, 10102, 10106)))
 elif c.endswith("-nvxL OUTPUT"):
     uid = [l for l in s["log"] if " -I OUTPUT 1 ! -o lo " in l][-1].split()[-1]
-    print("Chain OUTPUT\\n pkts bytes\\n  %d 0 all -- * !lo 0.0.0.0/0 0.0.0.0/0 owner UID match %s" % (2 if uid == "10106" else 0, uid))
+    print("Chain OUTPUT\\n pkts bytes\\n  %d 0 all -- * !lo 0.0.0.0/0 0.0.0.0/0 owner UID match %s" % (2 if uid in ("10106", "10107") else 0, uid))
 elif c.startswith("cat /proc/net"): print("  0: 0100007F:1F90 00000000:0000 0A 0:0 00:0 0 10100 0 1\\n  1: 0100007F:1F90 0302010A:01BB 01 0:0 00:0 0 10102 0 1")
 elif c.startswith("cat /data/local/tmp"):
     n = '<node text="%s" package="' + s["top"] + '" bounds="[0,0][10,10]"/>'
@@ -518,10 +525,12 @@ json.dump(s, open(state, "w"))
     netRoot: fakeTaps(path.join(dir, "net"), 8), setupRestart: false, apkDir: apks };
   const good = entry("good");
   const missing = { ...good, package: "network.awai.missing", sha256: hex("missing") };
-  const all = planFile([good, entry("loses"), entry("noisy"), missing, entry("arm"), entry("silent"), { ...entry("early"), stopAfterMs: 500 }, entry("leaks")]);
+  const all = planFile([good, entry("loses"), entry("noisy"), missing, entry("arm"), entry("silent"), { ...entry("early"), stopAfterMs: 500 }, entry("leaks"),
+    { ...entry("page"), netLog: true, screenLock: true }, { ...entry("quiet"), netLog: true, open: "https://forms.example/post", steps: [{ see: "Save" }, { type: "my note" }, { tap: "Save" }, { key: "home" }] }, { ...entry("early"), id: "network.awai.early/no-log", netLog: true }]);
   const r = runStep(CUTTLEFISH_APP_CHECK_STEP, { ...base, ...all, evidence: path.join(dir, "ev") });
   assert.equal(r.ok, true, JSON.stringify(r));
-  const apps = Object.fromEntries((r.checks as Record<string, any>).apps.map((a: any) => [a.package.split(".").pop(), a]));
+  const apps = Object.fromEntries((r.checks as Record<string, any>).apps.filter((a: any) => !a.id).map((a: any) => [a.package.split(".").pop(), a]));
+  const noLog = (r.checks as Record<string, any>).apps.find((a: any) => a.id);
   assert.deepEqual([apps.good.problems, apps.good.complete, apps.good.dataFoundAgain, apps.good.versionCode, apps.good.coldStartMs], [[], true, true, 7, 300]);
   assert.deepEqual([apps.loses.problems, apps.loses.complete], [["saved-data-not-found-after-forced-stop"], false]);
   assert.deepEqual([apps.good.savedShown, apps.loses.savedShown], [true, true]);
@@ -530,14 +539,23 @@ json.dump(s, open(state, "w"))
   assert.deepEqual([apps.noisy.problems, apps.noisy.network.hosts, apps.good.network.hosts], [["unexpected-network"], ["example.com"], []]);
   assert.deepEqual([apps.good.network.packetsLeft, apps.good.network.bytesBefore[0] < apps.good.network.bytesAfter[0]], [0, true], "traffic inside the device is not a connection to somebody");
   assert.deepEqual([apps.leaks.problems, apps.leaks.network.packetsLeft], [["unexpected-network"], 4]);
+  assert.deepEqual([apps.noisy.network.otherHosts, apps.good.network.otherHosts], [["other.example"], ["example.com", "other.example"]], "names that somebody else on the device connected to");
+  const asked = { method: "GET", url: "https://forms.example/v1/pages/abc", queryBytes: 9 };
+  assert.deepEqual(apps.page.webLog.map((l: any) => [l.requests, l.looked, l.typedSent]), [[[asked], ["https://forms.example"], []], [[asked], ["https://forms.example"], ["my note"]]], "typed text is found inside base64 too");
+  assert.deepEqual([apps.page.problems, apps.quiet.problems, apps.quiet.complete], [["unexpected-network"], [], true]);
+  assert.deepEqual(apps.quiet.webLog.map((l: any) => [l.requests, l.typedSent]), [[[], []], [[], []]]);
+  assert.deepEqual(noLog.problems, ["no-web-log"], "a log that is not there is not a log without requests");
   assert.deepEqual([apps.arm.abis, apps.arm.problems], [["arm64-v8a"], ["no-x86-64-code"]], "a crash of an APK without x86_64 code is named as that");
   const record = JSON.parse(readFileSync(path.join(dir, "ev", "results.json"), "utf8"));
-  assert.deepEqual([record.schema, record.bootCompleted, record.apps.length], ["awai.app-check.v1", true, 8]);
+  assert.deepEqual([record.schema, record.bootCompleted, record.apps.length], ["awai.app-check.v1", true, 11]);
   assert.deepEqual(apps.missing.problems, ["apk-missing-or-changed"]);
   // Between the save and the forced stop there is only the socket read and the one look at the screen that shows the entry.
   const log = JSON.parse(readFileSync(path.join(dir, "state.json"), "utf8")).log as string[];
   const save = log.findIndex((c) => c.startsWith("input tap"));
   assert.match(log[save + 1], /^cat \/proc\/net/);
+  assert.equal(log.filter((c) => c.endsWith(" -a android.intent.action.VIEW -d https://forms.example/post")).length, 2);
+  assert.equal(log.filter((c) => c.startsWith("locksettings")).join(), "locksettings set-pin 4999,locksettings clear --old 4999");
+  assert.equal(log.filter((c) => c.includes("webview-command-line") && c.startsWith("rm")).length, 3, "the log is switched off after each app");
   const stop = log.indexOf("am force-stop network.awai.good");
   assert.ok(stop > save + 2, "the screen is read before the stop");
   assert.deepEqual(log.slice(save + 2, stop).filter((c) => !/awai-qa\.xml/.test(c)), []);
@@ -547,6 +565,8 @@ json.dump(s, open(state, "w"))
   assert.match(again("a2", { planSha256: hex("other") }), /plan does not match/);
   assert.match(again("a3", { only: "network.awai.other" }), /no such app/);
   assert.match(again("a4", planFile([{ ...good, steps: [{ type: "x; reboot" }] }])), /step value refused/);
+  assert.match(again("a5", planFile([{ ...good, netLog: "yes" }])), /netLog and screenLock are true or false/);
+  assert.match(again("a6", planFile([{ ...good, open: "http://forms.example/" }])), /address to open refused/);
   const c = ctx();
   const W = "/home/gad/github/workspaces/x/";
   const ok = { hostPackage: W + "host", images: W + "images", evidence: W + "ev", apkDir: W + "apks", plan: W + "plan.json", planSha256: hex("p"), runTag: "a1", baseInstanceNum: "3" };
@@ -1625,10 +1645,20 @@ test("stage-target-files allows replacing SYSTEM/product/app/AwaiHome/AwaiHome.a
   writeFileSync(path.join(donor, "SYSTEM/product/app/AwaiHome/AwaiHome.apk"), "old-home");
   const newHome = path.join(dir, "AwaiHome-v25-signed.apk");
   writeFileSync(newHome, "new-home-v25");
-  const staged = runStep(STAGE_TARGET_FILES_STEP, {
-    previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"),
-    replacements: [{ entry: "SYSTEM/product/app/AwaiHome/AwaiHome.apk", source: newHome, sha256: hex("new-home-v25") }],
-  });
+  // Home goes in only with a check of this very APK that saw no packet of it leave the device (AWAI-4999).
+  let n = 0;
+  const stage = (check?: object) => {
+    const source = path.join(dir, `results-${++n}.json`), body = JSON.stringify({ apps: check ? [check] : [] }); writeFileSync(source, body);
+    return runStep(STAGE_TARGET_FILES_STEP, {
+      previousTree: donor, previousBootSha256: hex("boot"), tree: path.join(dir, "staged"), updateChecks: [{ source, sha256: hex(body) }],
+      replacements: [{ entry: "SYSTEM/product/app/AwaiHome/AwaiHome.apk", source: newHome, sha256: hex("new-home-v25") }],
+    });
+  };
+  const quiet = { id: "network.awai.home/contacts-nobody", sha256: hex("new-home-v25"), complete: true, webLog: [{ requests: [] }, { requests: [] }], network: { expected: "none", packetsLeft: 0 } };
+  for (const bad of [undefined, { ...quiet, sha256: hex("other") }, { ...quiet, complete: false }, { ...quiet, id: "network.awai.home/other" }, { ...quiet, webLog: undefined },
+    { ...quiet, network: { expected: "declared", packetsLeft: 0 } }, { ...quiet, network: { expected: "none", packetsLeft: 3 } }, { ...quiet, network: { expected: "none", packetsLeft: null } }])
+    assert.match(String(stage(bad).error), /no passing app check network\.awai\.home\/contacts-nobody/, JSON.stringify(bad));
+  const staged = stage(quiet);
   assert.equal(staged.ok, true, String(staged.error));
   assert.equal(readFileSync(path.join(dir, "staged/SYSTEM/product/app/AwaiHome/AwaiHome.apk"), "utf8"), "new-home-v25");
 
