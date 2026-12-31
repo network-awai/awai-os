@@ -63,8 +63,8 @@ Step 5 takes a list, `apps-real.json`, and not fixed names. An app stands in it 
 - `signed: true` is for an app whose key is not in this sitting (Home, Store, Kagitaba and Burauza). It arrives signed, and is only checked against `roles.json`.
 - In this sitting at least: Itonami, Nyuryoku, Yomiage and TalkBack for both, Dougaka and Drive for arm64. The PC has its signed Dougaka and Drive already.
 
-**Itonami.** The base images hold a placeholder in its place ([what it is](../../desktop/mainline-standard-apps/README.md#placeholder)). It can never be shipped: signing refuses an
-archive that holds it. So Itonami has to be in the list, and the sitting cannot begin before its new version is there.
+**An app that is not there yet** can have a placeholder in the base image ([what it is](../../desktop/mainline-standard-apps/README.md#placeholder)). It can never be shipped: signing refuses an
+archive that holds it.
 
 ## The memory on gad
 
@@ -83,9 +83,10 @@ sitting. No service is stopped.
 ## Before the sitting (agent, no key)
 
 - **The full builds**: 1796452002 for the PC, 1796452014 for arm64.
-- **The base builds**: short builds on top of them with everything that is new since then, under test keys and with the placeholder: 1796452017 for the PC, 1796452018 for arm64.
+- **The base builds**: short builds on top of them with every app that the sitting signs, under test keys. The record of each trial, with its number, is in the [results](../../../docs/evidence/awai-4953-one-sitting-20261231/README.md).
   A new app makes Soong repeat its analysis, so such a build needs 60 GiB of memory to start; that is why it is made before the sitting. Their checks are the comparison with the
-  build before, the start in the VM, every app, the restart, and the update with user data kept.
+  build before, the start in the VM, every app, the restart, and the update with user data kept. The [content check](../../desktop/target-files/README.md) opens every partition of both.
+  From then on nothing changes before the sitting.
   If anything but an app has changed on `main` since then, the base builds are made again (7 to 9 min each).
 - On the Mac: the APKs of the list. **Every new version starts in a VM first**, under the test key.
 - On gad: the signing disk is mounted with 60 GB free, no other image build is planned (above), and the clock is right.
@@ -145,8 +146,11 @@ The loader (step 9) needs the pushed commit of step 4, the short builds the one 
   `pc-vm-run`: its loader is built with `gbl-build` for `x86_64` and no `testAvbKey`, so it trusts the PC's AVB key, and it is signed with a key that only this VM knows. A real PC is a
   separate step with its own approval.
 - With Japanese as the system language: Nyuryoku is on without a setting and converts kana to kanji, Yomiage speaks, TalkBack turns on and off and reads Home.
+- **The content check once more, on the signed Itonami and on both signed archives**, before anything is handed on.
+- **From Home to Itonami to Murakumo, once in the VM of each product.** Ask Manimani something in Home and see the answer. Itonami accepts the other two only when they carry the publisher's
+  key, so this cannot be tried before.
 - **Dougaka works with Murakumo.** Murakumo answers only callers with its own signer, so on arm64 this could not be seen before. Start Dougaka, ask for something that needs Murakumo,
-  and see in Murakumo that the caller is admitted and no `SecurityException` in the log. The same for Itonami on both.
+  and see in Murakumo that the caller is admitted and no `SecurityException` in the log.
 - The update from the older image, with user data kept.
 
 ### The older image
@@ -209,9 +213,9 @@ What is finished stays valid. The rest needs a second sitting with one prompt an
 | Step 8 waits | gad is not connected: run step 7. It gives up after 30 minutes. |
 | Step 8 fails | It writes no output. Read `releasetools.log` in the work directory; fix; repeat with a new `work`. The session can stay open. |
 | Step 8 names a module or an app signer it does not know | Nothing was signed. The image holds an app that is not in the table, or one with another signer. For a new module of the OS, add it to `modules` or `presigned` in `roles.json` in a reviewed commit. Never guess a role. |
-| Step 5 refuses an app | Nothing was built. It names the file and the reason: another signer than `roles.json`, another package, a debug build, a missing processor. Correct the list or get the right file. The session stays open for it; the app can also be left out, if it is not Itonami. |
+| Step 5 refuses an app | Nothing was built. It names the file and the reason: another signer than `roles.json`, another package, a debug build, a missing processor. Correct the list or get the right file. The session stays open for it; the app can also be left out, if the base image holds no placeholder for it. |
 | Step 8 says "belongs to" or "of another product" | The wrong session or archive was named. Nothing was signed. Never work around it. |
-| Step 8 says "placeholder" | Itonami was not in the list. Nothing was signed. Back to step 5. |
+| Step 8 says "placeholder" | An app of the image was not in the list. Nothing was signed. Back to step 5. |
 
 No tool here deletes a key or replaces one. Never read a key document by hand to look into a failure: the PC's db v1 was lost that way.
 
