@@ -66,6 +66,12 @@ public final class HostAccountProvider extends ContentProvider {
         }
     }
 
+    /** Without a screen lock there is no record: anybody could change it. */
+    static boolean secure(Context context) {
+        KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
+        return keyguard != null && keyguard.isDeviceSecure();
+    }
+
     static boolean unlocked(Context context) {
         KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
         android.os.UserManager user = context.getSystemService(android.os.UserManager.class);

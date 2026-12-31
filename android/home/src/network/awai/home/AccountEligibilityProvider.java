@@ -53,7 +53,7 @@ public final class AccountEligibilityProvider extends ContentProvider {
             } catch (Exception noAccount) { // no screen lock, a locked screen or no linked account: still refused, with a reason
                 return response(Decision.ACCOUNT_REQUIRED);
             }
-            return response(AccountEligibility.evaluate(AccountProfile.load(context, key), rule, System.currentTimeMillis()));
+            return response(AccountEligibility.evaluate(AccountProfile.counted(context, key), rule, System.currentTimeMillis()));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return response(Decision.UNAVAILABLE);

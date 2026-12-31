@@ -13,12 +13,11 @@ final class ClosedApp {
 
     private ClosedApp() {}
 
-    /** The age group belongs to an account, so a person without one starts by linking it. */
+    /** The age group can be stated on this device, with or without an account. */
     static String sentence(Context context, Outcome why) {
         switch (why) {
-            case DECLARE_AGE: return LaunchAge.ended(context) ? "home_closed_ended"
-                    : !LaunchAge.linked(context) ? "home_closed_link"
-                    : LaunchAge.unread(context) ? "home_closed_unread" : "home_closed_declare";
+            case DECLARE_AGE: return !HostAccountProvider.secure(context) ? "home_closed_lock" : LaunchAge.unread(context) ? "home_closed_unread"
+                    : LaunchAge.settled(context) ? "home_closed_declare" : "home_closed_age";
             case NOT_REVIEWED: return "home_closed_not_reviewed";
             case TOO_YOUNG: return "home_closed_too_young";
             default: return "home_closed_store";
@@ -26,7 +25,7 @@ final class ClosedApp {
     }
 
     static void show(Activity activity, String id, Outcome why, Runnable retry, Runnable step) {
-        boolean ended = LaunchAge.ended(activity), linked = LaunchAge.linked(activity) && !ended, unread = linked && LaunchAge.unread(activity);
+        boolean unread = LaunchAge.unread(activity), lock = !HostAccountProvider.secure(activity);
         String label = id;
         try {
             PackageManager pm = activity.getPackageManager();
@@ -36,8 +35,8 @@ final class ClosedApp {
                 .setTitle(Strings.get(activity, "home_closed_title", label))
                 .setMessage(Strings.get(activity, sentence(activity, why)));
         if (why == Outcome.DECLARE_AGE)
-            dialog.setPositiveButton(Strings.get(activity, unread ? "home_closed_retry" : linked ? "home_closed_settings" : "home_closed_link_step"),
-                    (d, w) -> (unread ? retry : step).run())
+            dialog.setPositiveButton(Strings.get(activity, lock ? "home_closed_lock_step" : unread ? "home_closed_retry" : LaunchAge.settled(activity) ? "home_closed_settings" : "home_closed_age_step"),
+                    (d, w) -> (lock ? (Runnable) () -> activity.startActivity(new android.content.Intent(android.app.admin.DevicePolicyManager.ACTION_SET_NEW_PASSWORD)) : unread ? retry : step).run())
                     .setNegativeButton(Strings.get(activity, "home_closed_close"), null);
         else dialog.setPositiveButton(Strings.get(activity, "home_closed_close"), null);
         dialog.show();

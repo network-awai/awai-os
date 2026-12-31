@@ -56,14 +56,22 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
         ClosedApp.show(this, id, why, retry, this::declareAge);
     }
     private void declareAge() {
-        if (LaunchAge.linked(this) && !LaunchAge.ended(this)) { showAccountPreferences(null); return; }
-        // A refresh first: it notices a link that has just ended. The page has the account step of the setup; after it links, Home asks for the age group.
-        web.evaluateJavascript("window.awaiRefresh?.();window.awaiLinkAccount?.()", opened -> {
-            if (!"true".equals(opened) && !isFinishing()) showAccountPreferences(null);
-        });
+        showAccountPreferences(null);
+    }
+    /** Says once that the link of the account ended by time. Apps go on as before; the person links again when they need the account. */
+    private void tellLinkEnded() {
+        android.content.SharedPreferences told = getSharedPreferences("link-ended-notice", 0);
+        if (isFinishing() || isDestroyed()) return;
+        if (LaunchAge.settled(this)) { told.edit().clear().apply(); return; }
+        if (!LaunchAge.ended(this) || told.getBoolean("told", false)) return;
+        told.edit().putBoolean("told", true).apply();
+        new android.app.AlertDialog.Builder(this).setTitle(Strings.get(this, "home_link_ended_title")).setMessage(Strings.get(this, "home_link_ended"))
+                .setNegativeButton(Strings.get(this, "home_closed_close"), null)
+                // A refresh first, so that the page has noticed the end too and has the account step.
+                .setPositiveButton(Strings.get(this, "home_closed_link_step"), (d, w) -> web.evaluateJavascript("window.awaiRefresh?.();window.awaiLinkAccount?.()", null)).show();
     }
     @Override protected void attachSessionInterface(android.webkit.WebView view) {
-        LaunchAge.read(this, null);
+        LaunchAge.read(this, () -> runOnUiThread(this::tellLinkEnded));
         loadDocumentRoutes();
         session = new SessionBridge(this, view);
         view.addJavascriptInterface(session, "AwaiSession");
@@ -117,6 +125,7 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
 
     @Override protected void showAccountPreferences(Runnable afterSave) {
         if (preferences == null) preferences = new AccountPreferences(this);
-        preferences.open(afterSave);
+        // Without a running link there is no account to set anything for, only this device.
+        if (afterSave == null && !LaunchAge.settled(this)) preferences.openDevice(); else preferences.open(afterSave);
     }
 }

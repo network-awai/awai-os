@@ -32,6 +32,12 @@ final class AccountPreferences {
                 "国別のおすすめや案内を選ばずに使います。サービスの利用条件と、安全・法令上の制限は引き続き適用されます。"),
         AGE("Self-declared age group", "年齢区分（自己申告）"),
         UNDER_13("Under 13", "13歳未満"), TEEN("13–17", "13〜17歳"), ADULT("18 and over", "18歳以上"),
+        DEVICE_ONLY("Your age group stays on this device and decides which apps open. You don’t need an account, and nothing is sent.",
+                "年齢区分はこの端末の中だけに保存し、アプリを開けるかどうかの判断に使います。アカウントは必要なく、どこにも送信しません。"),
+        DEVICE_REMOVE("This erases your age group from this device. Some apps stay closed until you set it again.",
+                "この端末から年齢区分を消します。もう一度設定するまで、一部のアプリは開けません。"),
+        LOWER("If the age group of this device and of the account differ, the younger one counts.",
+                "この端末の年齢区分とアカウントの年齢区分が違うときは、若いほうを使います。"),
         LOCK_NEEDED("Changing or removing your age group asks for your screen lock.", "年齢区分の変更と削除では、画面ロックを確認します。"),
         REMOVE("Remove age group", "年齢区分を削除"), REMOVE_NOW("Remove", "削除"),
         REMOVE_BODY("This erases the age group and country of this account from this device. Some apps and features are limited until you save your age group again.",
@@ -93,6 +99,7 @@ final class AccountPreferences {
             try {
                 String key = HostAccountProvider.patientProfileKey(activity);
                 AccountProfile profile = AccountProfile.load(activity, key);
+                AccountProfile.Age device = AccountProfile.load(activity, AccountProfile.DEVICE).age;
                 activity.runOnUiThread(() -> {
                     ready.run();
                     if (gone()) return;
@@ -100,13 +107,29 @@ final class AccountPreferences {
                         active = false;
                         setupComplete.run();
                     } else {
-                        edit(key, profile, setupComplete);
+                        edit(key, profile.age, profile.country, device, null, setupComplete);
                     }
                 });
             } catch (Exception unavailable) {
                 activity.runOnUiThread(() -> { ready.run(); showUnavailable(setupComplete); });
             }
         }, "awai-account-preferences").start();
+    }
+
+    /** The age group of this device, for a person without a linked account or whose link has ended. */
+    void openDevice() {
+        if (active || activity.isFinishing()) return;
+        active = true;
+        new Thread(() -> {
+            try {
+                AccountProfile.Age device = AccountProfile.load(activity, AccountProfile.DEVICE).age;
+                String last = LaunchAge.ended(activity) ? AccountProfile.last(activity) : null;
+                AccountProfile.Age counts = last == null ? device : LaunchAge.youngest(device, AccountProfile.load(activity, last).age);
+                activity.runOnUiThread(() -> { if (!gone()) edit(null, counts, AccountProfile.EARTH, device, last, null); });
+            } catch (Exception unavailable) {
+                activity.runOnUiThread(() -> showUnavailable(null));
+            }
+        }, "awai-device-age").start();
     }
 
     /** Asks for the screen lock now; an unlocked device alone is not enough. */
@@ -151,19 +174,23 @@ final class AccountPreferences {
         showPrivate(dialog);
     }
 
-    private void edit(String key, AccountProfile profile, Runnable setupComplete) {
+    /**
+     * {@code key} is the linked account, or null for this device alone. {@code device} is what was stated on the device,
+     * {@code ended} the account whose link ended, if there is one. */
+    private void edit(String key, AccountProfile.Age stated, String savedCountry, AccountProfile.Age device, String ended, Runnable setupComplete) {
+        boolean alone = key == null;
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(24), dp(12), dp(24), dp(12));
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(content);
-        line(content, t(Text.COUNTRY));
+        if (alone) line(content, t(Text.DEVICE_ONLY)); else line(content, t(Text.COUNTRY));
         Button country = new Button(activity, null, android.R.attr.borderlessButtonStyle);
         country.setAllCaps(false);
         country.setMinHeight(dp(48));
         content.addView(country, new LinearLayout.LayoutParams(-1, -2));
         TextView conditions = line(content, t(Text.CONDITIONS));
-        line(content, t(Text.AGE));
+        if (alone) country.setVisibility(View.GONE); else line(content, t(Text.AGE));
         RadioGroup ages = new RadioGroup(activity);
         for (AccountProfile.Age age : AccountProfile.Age.values()) {
             RadioButton choice = new RadioButton(activity);
@@ -172,16 +199,17 @@ final class AccountPreferences {
             choice.setText(ageLabel(age));
             choice.setMinHeight(dp(48));
             ages.addView(choice);
-            if (age == profile.age) ages.check(choice.getId());
+            if (age == stated) ages.check(choice.getId());
         }
         content.addView(ages, new LinearLayout.LayoutParams(-1, -2));
-        if (profile.age == null && setupComplete == null) line(content, t(Text.RESTRICTED));
+        if (stated == null && setupComplete == null) line(content, t(Text.RESTRICTED));
+        if (!alone && device != null && device != stated) line(content, t(Text.LOWER));
         line(content, t(Text.LOCK_NEEDED));
         Button remove = new Button(activity, null, android.R.attr.borderlessButtonStyle);
         remove.setAllCaps(false);
         remove.setMinHeight(dp(48));
         remove.setText(t(Text.REMOVE));
-        if (profile.age != null) content.addView(remove, new LinearLayout.LayoutParams(-1, -2));
+        if (stated != null || device != null) content.addView(remove, new LinearLayout.LayoutParams(-1, -2));
         Button data = new Button(activity, null, android.R.attr.borderlessButtonStyle);
         data.setAllCaps(false);
         data.setMinHeight(dp(48));
@@ -189,19 +217,19 @@ final class AccountPreferences {
         data.setOnClickListener(v -> showPrivate(new AlertDialog.Builder(activity).setTitle(t(Text.DATA))
                 .setMessage(String.join("\n\n", t(Text.PURPOSE), t(Text.CORRECTION), t(Text.DELETION)))
                 .setPositiveButton(t(Text.CLOSE), null).create()));
-        content.addView(data, new LinearLayout.LayoutParams(-1, -2));
+        if (!alone) content.addView(data, new LinearLayout.LayoutParams(-1, -2));
         TextView status = line(content, "");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setVisibility(View.GONE);
-        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(t(Text.TITLE)).setView(scroll)
+        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(t(alone ? Text.AGE : Text.TITLE)).setView(scroll)
                 .setPositiveButton(t(Text.SAVE), null).setNegativeButton(t(Text.CANCEL), null).create();
         dialog.setOnDismissListener(d -> active = false);
         showPrivate(dialog);
         Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        String[] selected = { profile.country };
+        String[] selected = { savedCountry };
         Runnable update = () -> {
             country.setText(selected[0] == null ? t(Text.CHOOSE) : countryLabel(selected[0]));
-            conditions.setVisibility(AccountProfile.EARTH.equals(selected[0]) ? View.VISIBLE : View.GONE);
+            conditions.setVisibility(!alone && AccountProfile.EARTH.equals(selected[0]) ? View.VISIBLE : View.GONE);
             save.setEnabled(selected[0] != null && ages.getCheckedRadioButtonId() != -1);
         };
         update.run();
@@ -226,7 +254,7 @@ final class AccountPreferences {
                 boolean saved = false, checked = false;
                 LaunchAge.forget(); // from here on the old age group opens nothing
                 try {
-                    String current = HostAccountProvider.patientProfileKey(activity);
+                    String current = alone ? null : HostAccountProvider.patientProfileKey(activity);
                     checked = true;
                     saved = Objects.equals(key, current) && change.apply();
                 } catch (Exception unavailable) { /* Present the fixed refusal below. */ }
@@ -258,15 +286,20 @@ final class AccountPreferences {
             AccountProfile.Age age = (AccountProfile.Age) ages.findViewById(ages.getCheckedRadioButtonId()).getTag();
             String destination = selected[0];
             enable.accept(false);
-            if (profile.age == null) commit.accept(() -> AccountProfile.save(activity, key, age, destination));
-            else if (profile.age == age) commit.accept(() -> AccountProfile.save(activity, key, null, destination));
-            else confirmed.accept(() -> AccountProfile.correct(activity, key, profile.age, age, destination));
+            // The statement of this device follows the account's, so that an older one does not hold the new one back.
+            if (alone) confirmed.accept(() -> AccountProfile.state(activity, ended, age));
+            else if (stated == null && (device == null || device == age)) commit.accept(() -> AccountProfile.save(activity, key, age, destination));
+            else if (stated == null) confirmed.accept(() -> AccountProfile.save(activity, key, age, destination) && AccountProfile.follow(activity, AccountProfile.DEVICE, age));
+            else if (stated == age && (device == null || device == age)) commit.accept(() -> AccountProfile.save(activity, key, null, destination));
+            else if (stated == age) confirmed.accept(() -> AccountProfile.save(activity, key, null, destination) && AccountProfile.follow(activity, AccountProfile.DEVICE, age));
+            else confirmed.accept(() -> AccountProfile.correct(activity, key, stated, age, destination) && AccountProfile.follow(activity, AccountProfile.DEVICE, age));
         });
         remove.setOnClickListener(v -> showPrivate(new AlertDialog.Builder(activity).setTitle(t(Text.REMOVE))
-                .setMessage(t(Text.REMOVE_BODY)).setNegativeButton(t(Text.CANCEL), null)
+                .setMessage(t(alone ? Text.DEVICE_REMOVE : Text.REMOVE_BODY)).setNegativeButton(t(Text.CANCEL), null)
                 .setPositiveButton(t(Text.REMOVE_NOW), (d, w) -> {
                     enable.accept(false);
-                    confirmed.accept(() -> AccountProfile.remove(activity, key, profile.age));
+                    confirmed.accept(() -> (alone ? ended == null || AccountProfile.erase(activity, ended)
+                            : stated == null || AccountProfile.remove(activity, key, stated)) && AccountProfile.erase(activity, AccountProfile.DEVICE));
                 }).create()));
     }
 

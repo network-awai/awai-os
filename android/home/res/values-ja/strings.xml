@@ -28,9 +28,13 @@
     <string name="home_closed_store">ストアから入れたアプリは、年齢区分の確認が済むまで開けません。</string>
     <string name="home_closed_settings">アカウント設定</string>
     <string name="home_closed_close">閉じる</string>
-    <string name="home_closed_link">開くには、アカウントを連携して年齢区分を設定してください。</string>
+    <string name="home_closed_age">開くには、年齢区分を設定してください。アカウントは必要ありません。</string>
+    <string name="home_closed_age_step">年齢区分を設定</string>
     <string name="home_closed_link_step">アカウントを連携</string>
-    <string name="home_closed_ended">この端末のアカウント連携は終了しています。開くには、もう一度連携してください。</string>
+    <string name="home_closed_lock">開くには、先に画面ロックを設定し、次に年齢区分を設定してください。</string>
+    <string name="home_closed_lock_step">画面ロックを設定</string>
+    <string name="home_link_ended_title">アカウントの連携が終わりました</string>
+    <string name="home_link_ended">アプリはこれまでどおり開けます。ストアからの追加など、アカウントが必要な操作をするには、もう一度連携してください。</string>
     <string name="home_closed_reading">アカウント設定を読み込んでいます。終わるとアプリを開きます。</string>
     <string name="home_closed_unread">アカウント設定を読み込めませんでした。年齢区分は変わっていません。画面ロックを解除したまま、もう一度お試しください。</string>
     <string name="home_closed_retry">再試行</string>

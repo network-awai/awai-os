@@ -41,12 +41,39 @@ States added on 2027-01-01, for a PC that is slow or was just restarted:
 | The check did not end in time | nothing was saved, keep the device unlocked and press Save again; the choice stays | Save, Cancel |
 | An app is tapped and the record is not read yet | Home is still reading; the app opens when it is done | Close |
 | The record could not be read | the age group is unchanged, keep the device unlocked | Try again, Close |
-| The account link has ended | the link has ended, link again | Link account, Close |
 | Linking on a PC whose own browser is still closed | the QR code at once, no "approve in this device's browser" | Set up later |
 
 On a PC the account settings open right after the account is linked, before the
 rest of the setup. An account link lasts 30 days. The record of the age group
-stays when the link ends, and counts again after the same account is linked.
+stays when the link ends.
+
+### Age group without an account (proposal, AWAI-181, not decided)
+
+A person can state the age group on this device without an account. It is kept in
+the same private folder as the records of the accounts, under a key that no
+account can have. The screen lock is asked before it is set, changed or removed.
+Nothing is sent.
+
+| State | What counts |
+| --- | --- |
+| No account | the device's age group |
+| An account is linked | the younger one of the device's and the account's; when only one was stated, that one |
+| The link ended by time | as before the end; only what needs the account stops, and Home says so once and offers to link again |
+| The proof of the account fails | nothing, every app under the rule stays closed |
+| No screen lock | nothing; the text asks for a screen lock first |
+
+Linking an account therefore never opens more by itself. A change in the dialog
+writes the account's record and, if there is one, the device's, so that an old
+statement does not hold a new one back. Removing the age group erases both. Home
+has no button to remove an account yet; the one that adds it must also delete
+`last-account`, so that the group stated with that account stops to count.
+The Store still needs a linked account, and it uses the younger age group too.
+
+| State | What the person sees | Actions |
+| --- | --- | --- |
+| An app is tapped, no age group | set the age group, no account needed | Set age group, Close |
+| Age group of this device | three choices, stays on this device | Save, Remove age group, Cancel |
+| The link ended by time, once | apps open as before, link again for the Store | Link account, Close |
 
 The states since 2026-12-25 are not in Figma yet: the account used for this work
 can only view the file, and cannot make a new one.

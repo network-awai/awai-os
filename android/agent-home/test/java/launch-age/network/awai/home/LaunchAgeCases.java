@@ -60,21 +60,51 @@ public final class LaunchAgeCases {
         is(true, LaunchAge.unread(CONTEXT), "after a failed read");
         is(false, LaunchAge.ended(CONTEXT), "after a failed read");
 
-        // The link is over. After linking again, the saved age group counts again.
+        // The link ends by time: the age group stated with that account still counts, before and after Home noticed the end.
+        HostAccountProvider.next = () -> "key";
+        ends(ask(1), "a link that runs");
         HostAccountProvider.next = () -> { throw new HostAccountProvider.LinkEnded(); };
         ends(ask(1), "a link that ended");
-        is(Declared.UNREADABLE, LaunchAge.now(CONTEXT), "after the end of the link");
+        is(Declared.UNDER_13, LaunchAge.now(CONTEXT), "after the end of the link");
         is(true, LaunchAge.ended(CONTEXT), "after the end of the link");
         LaunchAge.forget();
         SetupPlatform.linked = false;
         SetupPlatform.ended = true;
-        is(Declared.NONE, LaunchAge.now(CONTEXT), "Home noticed the end");
+        ends(ask(1), "Home noticed the end");
+        is(Declared.UNDER_13, LaunchAge.now(CONTEXT), "Home noticed the end");
         is(true, LaunchAge.ended(CONTEXT), "Home noticed the end");
+
+        // The age group of this device never opens more than the one of the account, nor the other way round.
+        AccountProfile.device = AccountProfile.Age.ADULT;
+        ends(ask(1), "18+ on the device, under 13 with the account");
+        is(Declared.UNDER_13, LaunchAge.now(CONTEXT), "18+ on the device, under 13 with the account");
         SetupPlatform.linked = true;
+        AccountProfile.stored = AccountProfile.Age.ADULT;
+        AccountProfile.device = AccountProfile.Age.TEEN;
         HostAccountProvider.next = () -> "key";
         ends(ask(1), "linked again");
-        is(Declared.UNDER_13, LaunchAge.now(CONTEXT), "linked again");
+        is(Declared.TEEN, LaunchAge.now(CONTEXT), "13-17 on the device, 18+ with the account");
         is(false, LaunchAge.ended(CONTEXT), "linked again");
+
+        // A linked account without an age group: the device's counts. A proof that fails opens nothing all the same.
+        AccountProfile.stored = null;
+        LaunchAge.forget();
+        ends(ask(1), "an account without an age group");
+        is(Declared.TEEN, LaunchAge.now(CONTEXT), "an account without an age group");
+        LaunchAge.forget();
+        HostAccountProvider.next = () -> { throw new java.util.concurrent.TimeoutException(); };
+        ends(ask(1), "a failed proof");
+        is(Declared.UNREADABLE, LaunchAge.now(CONTEXT), "a failed proof");
+
+        // No account at all.
+        SetupPlatform.linked = SetupPlatform.ended = false;
+        AccountProfile.last = null;
+        AccountProfile.stored = AccountProfile.Age.ADULT;
+        ends(ask(1), "no account");
+        is(Declared.TEEN, LaunchAge.now(CONTEXT), "the device's age group without an account");
+        AccountProfile.device = null;
+        ends(ask(1), "nothing stated");
+        is(Declared.NONE, LaunchAge.now(CONTEXT), "nothing stated");
         System.out.println("OK");
     }
 }

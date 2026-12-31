@@ -43,7 +43,8 @@ public final class AccountProfileInstrumentation extends Instrumentation {
             String phase = options.getString("phase", "create");
             switch (phase) {
                 case "create": create(); break;
-                case "corrected": corrected(); break;
+                case "corrected": corrected();
+            onDevice(); break;
                 case "reopened": reopened(); break;
                 case "isolated": isolated(); break;
                 case "locked": locked(); break;
@@ -112,6 +113,22 @@ public final class AccountProfileInstrumentation extends Instrumentation {
         check(AccountProfile.load(context, other).age == Age.ADULT && "FR".equals(AccountProfile.load(context, other).country), "other account untouched");
         check(AccountProfile.save(context, account, Age.TEEN, "JP"), "declared again");
         check(AccountProfile.remove(context, account, Age.TEEN) && AccountProfile.remove(context, other, Age.ADULT), "clean up");
+    }
+
+    /** The age group of this device, without an account and beside one (AWAI-181). */
+    private void onDevice() throws Exception {
+        String account = key("linked-later");
+        check(AccountProfile.load(context, AccountProfile.DEVICE).age == null, "nothing stated on the device");
+        check(AccountProfile.state(context, null, Age.TEEN) && AccountProfile.load(context, AccountProfile.DEVICE).age == Age.TEEN, "stated without an account");
+        check(AccountProfile.counted(context, account).age == null, "the device's age group is not the account's");
+        check(AccountProfile.save(context, account, Age.ADULT, "JP") && AccountProfile.counted(context, account).age == Age.TEEN, "the younger one counts");
+        AccountProfile.remember(context, account);
+        check(account.equals(AccountProfile.last(context)), "the last account is remembered");
+        check(AccountProfile.state(context, account, Age.ADULT) && AccountProfile.counted(context, account).age == Age.ADULT, "both follow the new statement");
+        check("JP".equals(AccountProfile.load(context, account).country), "the country stays");
+        check(AccountProfile.erase(context, AccountProfile.DEVICE) && AccountProfile.follow(context, AccountProfile.DEVICE, Age.ADULT)
+                && AccountProfile.load(context, AccountProfile.DEVICE).age == null, "an empty record stays empty");
+        check(AccountProfile.erase(context, account) && AccountProfile.load(context, account).age == null, "clean up");
     }
 
     private void profiles() throws Exception {

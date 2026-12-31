@@ -8,6 +8,7 @@ final class HostAccountProvider {
     interface Proof { String key() throws Exception; }
     static volatile Proof next;
     static int reads;
+    static boolean secure(Context context) { return true; }
 
     static String patientProfileKey(Context context) throws Exception {
         synchronized (HostAccountProvider.class) { reads++; }

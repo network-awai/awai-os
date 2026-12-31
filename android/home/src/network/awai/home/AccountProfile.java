@@ -20,6 +20,8 @@ final class AccountProfile {
     private static final int SCHEMA = 1;
     private static final String DECLARATION_SCHEME = "awai.self-declared-age.3.v1";
     static final String EARTH = "earth";
+    /** The age group stated on this device without an account. No account has this key, because it is not a digest of one. */
+    static final String DEVICE = "0".repeat(64);
     static final Set<String> COUNTRIES = Collections.unmodifiableSet(
             new HashSet<>(Arrays.asList(Locale.getISOCountries())));
     private static final AccountProfile UNSET = new AccountProfile(null, null);
@@ -57,13 +59,17 @@ final class AccountProfile {
     }
 
     private static AtomicFile record(Context context, String key) throws IOException {
-        if (context.isDeviceProtectedStorage() || !HostAccountProvider.unlocked(context) ||
-                !key.matches("[a-f0-9]{64}"))
+        if (!key.matches("[a-f0-9]{64}")) throw new IOException("profile-unavailable");
+        return stored(context, key);
+    }
+
+    private static AtomicFile stored(Context context, String name) throws IOException {
+        if (context.isDeviceProtectedStorage() || !HostAccountProvider.unlocked(context))
             throw new IOException("profile-unavailable");
         File root = new File(context.getNoBackupFilesDir(), "account-preferences-v1");
         if (!root.isDirectory() && !root.mkdir() && !root.isDirectory())
             throw new IOException("profile-unavailable");
-        return new AtomicFile(new File(root, key));
+        return new AtomicFile(new File(root, name));
     }
 
     private static AccountProfile read(AtomicFile file) throws Exception {
@@ -84,6 +90,62 @@ final class AccountProfile {
             String country = rawCountry instanceof String ? (String) rawCountry : null;
             return new AccountProfile(age, selectedCountry(country) ? country : null);
         }
+    }
+
+    /** Remembers whose link was verified last, so that the person's age group still counts when that link ends by time. */
+    static synchronized void remember(Context context, String key) throws Exception {
+        if (key.equals(last(context))) return;
+        AtomicFile file = stored(context, "last-account");
+        FileOutputStream output = file.startWrite();
+        try {
+            output.write(key.getBytes(StandardCharsets.UTF_8));
+            output.getFD().sync();
+            file.finishWrite(output);
+        } catch (Exception writeFailed) {
+            file.failWrite(output);
+            throw writeFailed;
+        }
+    }
+
+    /** The key of the account that was linked last, or null. A removal of the account must also delete this file. */
+    static synchronized String last(Context context) throws Exception {
+        AtomicFile file = stored(context, "last-account");
+        if (!file.getBaseFile().exists() && !new File(file.getBaseFile().getPath() + ".bak").exists()) return null;
+        try (FileInputStream bytes = file.openRead()) {
+            String key = new String(Integrity.read(bytes, 64), StandardCharsets.UTF_8);
+            if (!key.matches("[a-f0-9]{64}")) throw new IOException("profile-unavailable");
+            return key;
+        }
+    }
+
+    /** The account's record as the Store sees it: an age group of this device that is younger counts here too. */
+    static synchronized AccountProfile counted(Context context, String key) throws Exception {
+        AccountProfile account = load(context, key);
+        return account.age == null ? account
+                : new AccountProfile(LaunchAge.youngest(account.age, load(context, DEVICE).age), account.country);
+    }
+
+    /**
+     * States the age group on this device. The caller has just had the screen lock confirmed. The account whose link
+     * ended follows when it has an age group, so that the older statement does not hold the new one back.
+     */
+    static synchronized boolean state(Context context, String endedAccount, Age age) throws Exception {
+        if (age == null) return false;
+        return (endedAccount == null || follow(context, endedAccount, age)) && write(context, record(context, DEVICE), age, EARTH);
+    }
+
+    /** Changes the age group of a record that has one, and leaves an empty record empty. */
+    static synchronized boolean follow(Context context, String key, Age age) throws Exception {
+        AtomicFile file = record(context, key);
+        AccountProfile current = read(file);
+        return current.age == null || current.age == age ||
+                write(context, file, age, current.country == null ? EARTH : current.country);
+    }
+
+    static synchronized boolean erase(Context context, String key) throws Exception {
+        AtomicFile file = record(context, key);
+        file.delete();
+        return read(file).age == null;
     }
 
     static synchronized AccountProfile load(Context context, String key) throws Exception {
