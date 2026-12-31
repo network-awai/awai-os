@@ -79,7 +79,7 @@ test("the commit's own list counts, and what GitHub requires for the branch", as
   assert.deepEqual((await pass(older.w, older.state, [REPO], true)).found, []);
   const required = world(t, [{ number: 1, head: sha("a"), statuses: GREEN }], { required: ["awai-vm/slow", "other/check"] });
   assert.deepEqual((await pass(required.w, required.state, [REPO], true)).found.map((f) => f.missing), [["slow"]]);
-  const broken = world(t, [{ number: 1, head: sha("a") }], { specs: { [sha("a")]: "{}" } });
+  const broken = world(t, [{ number: 1, head: sha("a"), statuses: [st("other")] }], { specs: { [sha("a")]: "{}" } });
   assert.deepEqual((await pass(broken.w, broken.state, [REPO], true)).found.map((f) => f.missing), [["web", "rust"]]);
 });
 
@@ -96,6 +96,7 @@ test("results of another commit than the merged one do not count", () => {
 test("the newest commit of the default branch gets all its checks, once for all merges before it", async (t) => {
   const { w, log, state } = world(t, [{ number: 1, head: sha("a") }, { number: 2, head: sha("b") }]);
   await pass(w, state, [REPO], true);
+  assert.deepEqual(log.asked, ["graphql"]); // a commit without any result needs no further request
   assert.deepEqual(log.started, [["run", "--repo", REPO, "--sha", sha("9"), "--execute", "--publish", "--wait-min", "180"]]);
   assert.deepEqual(state.found.map((f) => f.main), [sha("9"), sha("9")]);
   await pass(w, state, [REPO], true); // it runs
@@ -155,7 +156,7 @@ test("when GitHub does not answer, nothing is concluded and nothing is started",
   const { w, log, state } = world(t, [{ number: 1, head: sha("a") }]);
   log.silent = true;
   assert.deepEqual((await pass(w, state, [REPO], true)).notes, [`GitHub did not answer for ${REPO}`]);
-  const refused = world(t, [{ number: 1, head: sha("a") }], { spec: async () => ({ refused: "403" }) });
+  const refused = world(t, [{ number: 1, head: sha("a"), statuses: [st("web")] }], { spec: async () => ({ refused: "403" }) });
   await pass(refused.w, refused.state, [REPO], true);
   assert.deepEqual([state.found, refused.state.found, refused.state.fine, log.started, refused.log.started], [[], [], [], [], []]);
   assert.equal(readGitHub("<html>"), null);

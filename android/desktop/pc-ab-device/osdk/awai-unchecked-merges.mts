@@ -134,12 +134,14 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
       if (Date.parse(m.mergedAt) <= Date.parse(state.since) || NEVER.has(`${repo}#${m.number}`)) continue;
       if (state.fine.includes(m.head) || state.found.some((f) => f.repo === repo && f.pr === m.number)) continue;
       if (mainNames.length && !lackOf([...mainNames, ...required], m.statuses, m.mergedAt)) continue;
-      // the list of today does not fit: the commit's own list and the whole history decide
-      const spec = await w.spec(repo, m.head);
-      if ("refused" in spec) { report.notes.push(`GitHub did not answer for ${repo}#${m.number}`); continue; }
-      const own = "text" in spec ? namesOf(spec.text, "pr") ?? mainNames : mainNames;
-      const ids = [...own, ...required];
-      const all = ids.length ? history(w, repo, m.head) : [];
+      let ids = [...mainNames, ...required], all: Status[] | null = [];
+      // Some results, but not those of today's list: the commit's own list and the whole history decide. None at all needs no further request.
+      if (m.statuses.length || !mainNames.length) {
+        const spec = await w.spec(repo, m.head);
+        const own = "text" in spec ? namesOf(spec.text, "pr") ?? mainNames : mainNames;
+        ids = [...own, ...required];
+        all = "refused" in spec ? null : ids.length ? history(w, repo, m.head) : [];
+      }
       if (!all) { report.notes.push(`GitHub did not answer for ${repo}#${m.number}`); continue; }
       const lack = lackOf(ids, all, m.mergedAt);
       if (!lack) { state.fine.push(m.head); continue; }
