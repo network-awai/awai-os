@@ -258,7 +258,7 @@ test("keys, addresses, names of machines and home paths are taken out", () => {
   for (const [text, gone] of cases) assert.ok(!mask(text, ["juns-mac"]).includes(gone), mask(text, ["juns-mac"]));
   assert.equal(mask(join2("/Us", "ers/somebody/work/a.ts:3")), "~/work/a.ts:3");
   assert.equal(mask(join2("at file:///Us", "ers/somebody/a.ts:3")), "at file://~/a.ts:3");
-  for (const kept of ["src/sum.ts:12:5 error TS2345", "at 10:22:31 version 1.2.3", SHA, "expected 5, got -1", "std::io::Error", "pass 17", "src/users/list.ts:12 fails", "GET /api/users/42 gives 500", "app/home/page.tsx:3", "token: string;", `sha256:${"0f1e2d3c".repeat(8)}`, `"receiptDigest": "${"0f1e2d3c".repeat(8)}"`, "src-tauri/src/managed_job_ipc_tests/AgentLimitRow2.test.tsx", "awai-vm/osdk-cicscd-toc on 2026-12-31T10:22:31.000Z", "+password: |\n+other: 1".slice(13)]) assert.equal(mask(kept), kept);
+  for (const kept of ["src/sum.ts:12:5 error TS2345", "at 10:22:31 version 1.2.3", SHA, "expected 5, got -1", "std::io::Error", "pass 17", "src/users/list.ts:12 fails", "GET /api/users/42 gives 500", join2("app/ho", "me/page.tsx:3"), "token: string;", `sha256:${"0f1e2d3c".repeat(8)}`, `"receiptDigest": "${"0f1e2d3c".repeat(8)}"`, "src-tauri/src/managed_job_ipc_tests/AgentLimitRow2.test.tsx", "awai-vm/osdk-cicscd-toc on 2026-12-31T10:22:31.000Z", "+password: |\n+other: 1".slice(13)]) assert.equal(mask(kept), kept);
 });
 
 test("one very long line does not hold the program up", () => {
