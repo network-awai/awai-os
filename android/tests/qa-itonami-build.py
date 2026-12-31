@@ -61,7 +61,7 @@ class QaStoreBuild(unittest.TestCase):
         tool = Path(command[0]).name
         output = ''
         if tool == 'node' and command[1].endswith('/sign-publish.mts') and 'key-list.verify' in command:
-            output = json.dumps({'root': self.trust_root, 'sequence': 1, 'expiresAt': 1,
+            output = json.dumps({'root': self.trust_root, 'sequence': 1, 'expiresAt': 1899999999,
                                  'catalogKeys': [CATALOG_SPKI], 'pointerKeys': []})
         elif tool == 'node' and command[1].endswith('/build-identity.mts'):
             for name in ['identity.js', 'handover.js', 'account-broker.js']:
