@@ -10,7 +10,8 @@ import { redact } from "./awai-pr-ci.mts";
 
 export const MARKER = "<!-- awai-pr-check-agent -->";
 export const MAX_PLACES = 3;
-const MAX_CHECKS = 5, MAX_DIFF_CHARS = 60_000, MAX_TEXT = 400, MAX_LINE = 300;
+/** A repository may have more checks than the seven of today; their logs share the room. */
+const MAX_CHECKS = 12, MAX_LOG_CHARS = 40_000, MAX_DIFF_CHARS = 60_000, MAX_TEXT = 400, MAX_LINE = 300;
 
 const HIDDEN = "[hidden]";
 /** A name that says that its value is a secret. */
@@ -139,13 +140,25 @@ Answer with one JSON object and nothing else:
 {"checks":[{"name":"<name of the check>","line":"<the one line of its log with the message of the error, copied exactly; not a line that only counts tests>","reason":"<the likely reason in one or two plain sentences>"}],"places":[{"file":"<path as in the change>","line":<line number in the new file>,"what":"<how this place causes a failure in the log, one plain sentence>"}]}
 Name at most ${MAX_PLACES} places, and only places in the change that cause a failure in the log. This is not a review: leave out everything else that you notice. If the cause is not in the change that is shown, give an empty list; that is a good answer. When several tests failed, the reason has to cover them, or say which of them it is about. If you do not know the reason, say so. Write English. Do not repeat keys, addresses, or names of machines.`;
 
+/** A log that is longer than this was cut at its beginning where it was read (logTailCommand keeps 8,000 characters). */
+const CUT_BEFORE = 6_000;
+const fromNextLine = (text: string): string => text.slice(text.indexOf("\n") + 1 || text.length);
+
+/** A log, masked. A half line at its beginning can hold a value without the name that says it is a secret, so it goes. */
+const maskedLog = (tail: string, words: readonly string[]): string => mask(plain(tail.length > CUT_BEFORE ? fromNextLine(tail) : tail), words);
+/** The end of it, for the model. The mask comes before the cut. */
+function endOfLog(tail: string, room: number, words: readonly string[]): string {
+  const masked = maskedLog(tail, words);
+  return masked.length > room ? fromNextLine(masked.slice(-room)) : masked;
+}
+
 /** What the model is asked. Everything in it is masked here. */
 export function question(title: string, red: RedCheck[], files: Map<string, ChangedFile>, words: readonly string[] = []): Array<{ role: "system" | "user"; content: string }> {
-  const diff = readableDiff(files);
+  const diff = readableDiff(files), shown = red.slice(0, MAX_CHECKS), room = Math.floor(MAX_LOG_CHARS / Math.max(1, shown.length));
   const fence = (name: string, text: string) => `BEGIN ${name}\n${mask(plain(text), words)}\nEND ${name}`;
   const content = [
     fence("TITLE", cut(oneLine(title), 200)),
-    ...red.slice(0, MAX_CHECKS).map((c) => fence(`LOG of check "${c.job}"${c.step ? `, step "${c.step}"` : ""}`, c.tail)),
+    ...shown.map((c) => fence(`LOG of check "${c.job}"${c.step ? `, step "${c.step}"` : ""}`, endOfLog(c.tail, room, words))),
     fence("CHANGE", diff.text),
     ...(diff.left ? [`${diff.left} generated or long files of the change are not shown.`] : []),
   ].join("\n\n");
@@ -191,7 +204,7 @@ export function readAnswer(answer: string, red: RedCheck[], files: Map<string, C
   };
   const checks = red.slice(0, MAX_CHECKS).map(({ job, step, tail }) => {
     const said = raw.checks.find((c: any) => c && c.name === job);
-    const log = mask(plain(tail), words);
+    const log = maskedLog(tail, words);
     const line = clean(said?.line);
     const found = line && line.length > 3 && !COUNTS.test(line) && !CLOSING.test(line) ? log.split("\n").find((l) => oneLine(l).includes(line)) : undefined;
     return { job, step, line: found ? oneLine(found) : likelyLine(log), reason: reading(said?.reason) };
