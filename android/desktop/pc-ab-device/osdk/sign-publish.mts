@@ -31,12 +31,11 @@ import { createHash, createPrivateKey, randomBytes, createPublicKey, sign as edS
 import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 import { publishers } from "../../../agent-home/design/session-publishers.mts";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { guardBinding, guardEnv } from "./run-guard.mts";
-import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
+import { SCRIPT_SPECS, SECRET_MARKERS, fixedFlags, flagsFromHelp, parseArgs, programArgv, refValue, specById, storeBases, type ParsedArgs, type ScriptSpec } from "./script-actions.mts";
 import { loadShipProfile, offerable, rank } from "./ship-os.mts";
 
 export const SIGN_PUBLISH_POLICY = {
@@ -1149,10 +1148,6 @@ export const SPECS: Record<ActionName, Spec> = {
 // --------------------------------------------------------------------------------------------- script specs
 
 type ScriptPlan = { spec: ScriptSpec; args: string[]; env: Record<string, string>; parsed: ParsedArgs; cmd: string; argv: string[]; cwd: string };
-
-/** The signed Stores that an update may start from: the pilot's, and the one each product image ships. */
-const storeBases = (repo: string): { sha256: string; versionCode: number }[] => [pilot143.packages.store, ...["7735hs", "vm-arm64"].flatMap((n) =>
-  JSON.parse(readFileSync(join(repo, `android/desktop/mainline-standard-apps/lock-${n}.json`), "utf8")).apps.filter((a: { package: string }) => a.package === "network.awai.store"))];
 
 function scriptPlan(ctx: Ctx, p: Record<string, string>): { plan?: ScriptPlan; reasons: string[] } {
   let spec = specById(p.spec);

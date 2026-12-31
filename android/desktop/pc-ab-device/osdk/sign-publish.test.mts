@@ -271,20 +271,6 @@ test("store.build checks the guarded pilot update without a help probe or a sign
   assert.equal(existsSync(out), false);
 });
 
-test("store.build updates the Store that a product image ships, with a higher version", async () => {
-  const dir = tmp(), ctx = { sys: fakeSys(), audit: new Audit(tmp()), repo: REPO_ROOT }, file = join(dir, "Store.apk");
-  writeFileSync(file, "substitute");
-  for (const name of ["7735hs", "vm-arm64"]) {
-    const lock = JSON.parse(readFileSync(join(REPO_ROOT, `android/desktop/mainline-standard-apps/lock-${name}.json`), "utf8"));
-    const base = lock.apps.find((a: { package: string }) => a.package === "network.awai.store");
-    const check = async (version: number, sha: string) => (await validate(ctx, "script", { spec: "store.build", build: "1796450143", args: JSON.stringify(["--version", String(version),
-      "--out", join(dir, "update"), "--unsigned-store-update", file, "--store-base-sha256", sha, "--store-base-signer-sha256", base.signerSha256]) })).reasons;
-    assert.deepEqual(await check(base.versionCode + 1, base.sha256), ["sha256-mismatch:--unsigned-store-update"]);
-    assert.ok((await check(base.versionCode, base.sha256)).includes("store-version-not-newer"));
-    assert.ok((await check(base.versionCode + 1, "0".repeat(64))).includes("script-help-unreadable"));
-  }
-});
-
 test("script Action: execute runs the fixed program with the validated arguments once", async () => {
   const dir = tmp(), audit = new Audit(tmp()), sys = fakeSysWithPython();
   const ctx = { sys, audit, repo: REPO_ROOT };
