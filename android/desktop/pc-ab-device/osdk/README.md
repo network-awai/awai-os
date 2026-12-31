@@ -492,7 +492,7 @@ node ship-os.mts assess --in ship-os-7735hs.json   # add --json for machine-read
 
 ```bash
 node build-ops.mts validate --action read-image-signers …   # on gad; then execute. READING.json has public certificates only
-python3 -I ../../../release-signing/product/signer_check.py public READING.json TARGET_FILES_SHA256   # its `signers` go into the measurement
+node sign-publish.mts function script --spec product-signing.public -- READING.json TARGET_FILES_SHA256   # its `signers` go into the measurement
 ```
 
 `release-record.mts` applies this to a release with several targets: it is publishable only when every required criterion of every target passes. See [`releases/README.md`](../../../../releases/README.md).

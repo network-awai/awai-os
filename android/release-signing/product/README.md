@@ -52,6 +52,7 @@ Each is an Action; validate, then execute.
 | Close the session | Mac | `sign-publish script --spec product-signing.stop` |
 | Read the signers of an image | gad | `build-ops read-image-signers` |
 | Compare two images | Mac | `sign-publish function script --spec product-signing.compare` |
+| Find public AOSP certificates in a reading | Mac | `sign-publish function script --spec product-signing.public` |
 
 `sign-target-files` writes its output only if all of this holds: every APK, APEX container and APEX payload has the signer of
 its role; the SELinux policies name the certificates of the APKs (`check-seinfo-certs.py`); `otacerts.zip` holds the OTA
