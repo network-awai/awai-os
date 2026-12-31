@@ -75,8 +75,6 @@ test("reads heat and memory, and what is not there is not 0", () => {
 test("ends for heat and for too little memory", () => {
   const s = stateOf(COOL); assert.equal(stopFor(s), null);
   assert.match(stopFor({ ...s, heat: 3 })!, /too hot/); assert.equal(stopFor({ ...s, heat: 2 }), null);
-  // A sensor that gives degrees and never a level.
-  assert.match(stopFor({ ...s, heat: 0, hottestC: 90 })!, /a sensor says 90 degrees/); assert.equal(stopFor({ ...s, hottestC: 89.9 }), null);
   assert.match(stopFor({ ...s, freeMemoryMb: 1023 })!, /1023 MB of memory/); assert.equal(stopFor({ ...s, freeMemoryMb: 1024 }), null); assert.match(stopFor({ ...s, freeMemoryMb: "unmeasured" })!, /cannot be read/);
 });
 
@@ -265,4 +263,11 @@ test("for sales only when the app has exactly these libraries", async () => {
 
 test("every way that was opened to the machine is closed, also when a program fails", async () => {
   const m = pretend({ dies: [0] }), t = await m.run({ programs: (await planOf({ ...PLAN, model: join(here, "model.gguf"), programs: [IMAGE, FAST] })).programs }); assert.match(t.programs[0].failed, /does not start|has ended/); assert.equal(m.words.filter((c) => c.startsWith("forward tcp:0")).length, 2); assert.equal(m.words.filter((c) => c.startsWith("forward --remove")).length, 2); m.clean();
+});
+
+test("95 degrees in three looks in a row end the visit, one hot moment does not, and from 90 on the seconds are counted", async () => {
+  const at = (c: number): string => COOL.replace("61.5", String(c)); let n = 0;
+  const hot = pretend({ state: () => (++n > 2 ? at(95) : COOL) }); await assert.rejects(hot.run({ idleMinutes: 5 }, { lookMs: 10 }), /a sensor said 95 degrees or more in 3 looks in a row, now 95/); assert.equal(hot.words.filter((c) => c.includes("dumpsys")).length, 6, "two cool looks, three hot ones, and the one after it"); hot.clean();
+  let k = 0; const moment = pretend({ state: () => (++k % 3 ? at(97) : at(94.9)) }), t = await moment.run({ idleMinutes: 0.005 }, { lookMs: 20 }); assert.equal(t.ended, null); assert.equal(t.programs[0].hottestC, 97); assert.ok(t.phases[0].secondsFrom90 >= 0.3, String(t.phases[0].secondsFrom90)); assert.ok(t.programs[0].secondsFrom90 > 0);
+  const cool = await pretend().run(); assert.equal(cool.phases[0].secondsFrom90, 0); assert.equal(cool.programs[0].secondsFrom90, 0); assert.equal((await pretend({ state: () => NO_SENSOR }).run()).phases[0].secondsFrom90, "unmeasured");
 });

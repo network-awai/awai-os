@@ -21,6 +21,9 @@
  * Before the visit a person presses "Stop everything" in the AI app of the machine, and starts it again afterwards. This file stops
  * nothing itself. It looks for another AI program in every phase, and says so beside the numbers.
  *
+ * A warm machine is normal: from 90 to 95 degrees the visit goes on, and the table says how long that was. It ends when a sensor says
+ * 95 or more in three looks in a row (one in five seconds), or when Android says that the machine is too hot.
+ *
  * Every phase has its start and end in UTC. `watts` puts the readings of a power meter beside them (lines "<UTC time>,<watts>", at
  * least one in ten seconds). --meter-ahead-ms says how far the clock of the meter is ahead of this computer's. Without a meter, power
  * stays "unmeasured".
@@ -38,13 +41,13 @@ export const PROGRAM = "libawai_llama_server.so", FOLDER = "/data/local/tmp/awai
 export const AT_ONCE = 4, CONTEXT = 4096, ANSWER = 128;
 /** What a program needs before its long phase, and what taking everything away needs. */
 const SHORT_MINUTES = 5, AWAY_MINUTES = 3;
-export const STOPS = { heat: 3 /* "severe" of Android */, /** The visit ends at the first of the two, because some sensors give degrees and never a level. AMD allows the Ryzen 7 7735HS up to 95: https://www.amd.com/en/support/downloads/drivers.html/processors/ryzen/ryzen-7000-series/amd-ryzen-7-7735hs.html */ hotC: 90, /** Looks in a row without an answer of the sensor, or of the machine. */ missed: 3, freeMemoryMb: 1024, freeDiskMb: 4096, /** Beside the model itself. */ contextMb: 2048, /** The long phase of a machine that cannot say how hot it is. */ blindMinutes: 3 } as const;
+export const STOPS = { heat: 3 /* "severe" of Android */, /** AMD names this as the highest temperature of the Ryzen 7 7735HS, and it slows itself down there: https://www.amd.com/en/products/processors/laptop/ryzen/7000-series/amd-ryzen-7-7735hs.html. The visit ends when a sensor says it in {@link missed} looks in a row, or before that with the level of Android. */ hotC: 95, /** A small PC may get this warm. The visit goes on, and the table says for how long. */ warmC: 90, /** Looks in a row that end the visit: no answer of the sensor or of the machine, or too hot. */ missed: 3, freeMemoryMb: 1024, freeDiskMb: 4096, /** Beside the model itself. */ contextMb: 2048, /** The long phase of a machine that cannot say how hot it is. */ blindMinutes: 3 } as const;
 export type Unmeasured = "unmeasured";
 export interface State { readonly heat: number | Unmeasured; readonly hottestC: number | Unmeasured; readonly freeMemoryMb: number | Unmeasured; readonly engineMemoryMb: number | Unmeasured; /** How many processes wanted to run in the last minute. */ readonly load: number | Unmeasured }
 /** A process of another AI program, with the processor time it has used so far. */
 export interface Other { readonly pid: number; readonly name: string; readonly cpuSec: number; /** It runs a model, and is not only an app that could. */ readonly engine: boolean }
 export interface Answer { readonly firstMs: number; readonly promptTokens: number | Unmeasured; readonly tokens: number; readonly perSec: number; readonly seconds: number }
-export interface Phase { readonly name: string; readonly from: string; readonly to: string; readonly watts: number | Unmeasured; /** The hottest, the fullest and the busiest moment of the phase. */ readonly state: State; /** What else could answer questions, and the processor time it took in this phase. */ readonly others?: readonly { readonly name: string; readonly engine: boolean; readonly cpuSec: number }[] | Unmeasured; /** How often somebody looked, and how often a sensor gave the heat. */ readonly looks?: { readonly all: number; readonly heat: number }; readonly answers?: readonly Answer[]; readonly perSecTogether?: number; readonly perMinute?: readonly number[] }
+export interface Phase { readonly name: string; readonly from: string; readonly to: string; readonly watts: number | Unmeasured; /** The hottest, the fullest and the busiest moment of the phase. */ readonly state: State; /** What else could answer questions, and the processor time it took in this phase. */ readonly others?: readonly { readonly name: string; readonly engine: boolean; readonly cpuSec: number }[] | Unmeasured; /** How often somebody looked, and how often a sensor gave the heat. */ readonly looks?: { readonly all: number; readonly heat: number }; /** Seconds with 90 degrees or more. The highest temperature is in `state`. */ readonly secondsFrom90?: number | Unmeasured; readonly answers?: readonly Answer[]; readonly perSecTogether?: number; readonly perMinute?: readonly number[] }
 
 const round = (n: number, d = 1): number => Number(n.toFixed(d));
 export const median = (l: readonly number[]): number | Unmeasured => { const s = [...l].sort((a, b) => a - b), i = s.length >> 1; return !s.length ? "unmeasured" : s.length % 2 ? s[i]! : (s[i - 1]! + s[i]!) / 2; };
@@ -75,12 +78,13 @@ const WATCHING = `${OURS("watch")}; [ -n "$p" ] && echo watching; true`;
 /** Why the measuring has to end now, or null. */
 export function stopFor(s: State): string | null {
   if (s.heat !== "unmeasured" && s.heat >= STOPS.heat) return `Android says the machine is too hot (${s.heat})`;
-  if (s.hottestC !== "unmeasured" && s.hottestC >= STOPS.hotC) return `a sensor says ${s.hottestC} degrees`;
   if (s.freeMemoryMb === "unmeasured") return "the free memory cannot be read";
   if (s.freeMemoryMb < STOPS.freeMemoryMb) return `only ${s.freeMemoryMb} MB of memory are free`;
   return null;
 }
-interface Look { readonly state: State; readonly others: Other[] | null }
+interface Look { readonly at: number; readonly state: State; readonly others: Other[] | null }
+/** Each look counts until the next one. */
+const warmFor = (l: readonly Look[]): number | Unmeasured => (l.every((s) => s.state.hottestC === "unmeasured") ? "unmeasured" : round(l.slice(0, -1).reduce((n, s, i) => n + (s.state.hottestC !== "unmeasured" && s.state.hottestC >= STOPS.warmC ? l[i + 1]!.at - s.at : 0), 0) / 1000));
 const most = (l: readonly (number | Unmeasured)[], best: (...n: number[]) => number = Math.max): number | Unmeasured => { const n = l.filter((x) => x !== "unmeasured"); return n.length ? best(...n) : "unmeasured"; };
 const worst = (l: readonly State[]): State => ({ heat: most(l.map((s) => s.heat)), hottestC: most(l.map((s) => s.hottestC)), freeMemoryMb: most(l.map((s) => s.freeMemoryMb), Math.min), engineMemoryMb: most(l.map((s) => s.engineMemoryMb)), load: most(l.map((s) => s.load)) });
 
@@ -164,11 +168,11 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
   const log = how.log ?? (() => {}), began = Date.now(), sh = (c: string, ms = 30_000): Promise<string> => m.adb(["shell", c], ms), stop = new AbortController(), lookMs = how.lookMs ?? 5000;
   const left = (): number => MAX_MINUTES * 60_000 - (Date.now() - began), timer = setTimeout(() => stop.abort(new Error(`more than ${MAX_MINUTES} minutes`)), MAX_MINUTES * 60_000);
   const told = (): void => stop.abort(how.signal!.reason); if (how.signal?.aborted) told(); else how.signal?.addEventListener("abort", told, { once: true });
-  const PS = "ps -A -o PID,TIME+,ARGS", look = async (): Promise<Look> => { const t = await sh(`dumpsys thermalservice; cat /proc/meminfo; echo "load $(cut -d' ' -f1 /proc/loadavg)"; ${OURS("pid")}; [ -n "$p" ] && cat /proc/$p/status; echo "--- processes"; ${PS}`), i = t.indexOf("--- processes"); return { state: stateOf(i < 0 ? t : t.slice(0, i)), others: i < 0 ? null : othersOf(t.slice(i)) }; };
+  const PS = "ps -A -o PID,TIME+,ARGS", look = async (): Promise<Look> => { const t = await sh(`dumpsys thermalservice; cat /proc/meminfo; echo "load $(cut -d' ' -f1 /proc/loadavg)"; ${OURS("pid")}; [ -n "$p" ] && cat /proc/$p/status; echo "--- processes"; ${PS}`), i = t.indexOf("--- processes"); return { at: Date.now(), state: stateOf(i < 0 ? t : t.slice(0, i)), others: i < 0 ? null : othersOf(t.slice(i)) }; };
   /** Everything that was seen, one look after the other. */
-  const seen: Look[] = []; let noHeat = 0;
-  const guard = async (): Promise<void> => { const s = await look(); seen.push(s); noHeat = s.state.heat === "unmeasured" ? noHeat + 1 : 0;
-    const why = stopFor(s.state) ?? (!virtual && w.heatSensor && noHeat >= STOPS.missed ? "the machine does not say any more how hot it is" : null) ?? (stop.signal.aborted ? (stop.signal.reason as Error).message : null); if (why) { stop.abort(new Error(why)); throw new Error(why); } };
+  const seen: Look[] = []; let noHeat = 0, hot = 0;
+  const guard = async (): Promise<void> => { const s = await look(); seen.push(s); noHeat = s.state.heat === "unmeasured" ? noHeat + 1 : 0; if (s.state.hottestC !== "unmeasured") hot = s.state.hottestC >= STOPS.hotC ? hot + 1 : 0;
+    const why = stopFor(s.state) ?? (hot >= STOPS.missed ? `a sensor said ${STOPS.hotC} degrees or more in ${hot} looks in a row, now ${s.state.hottestC}` : null) ?? (!virtual && w.heatSensor && noHeat >= STOPS.missed ? "the machine does not say any more how hot it is" : null) ?? (stop.signal.aborted ? (stop.signal.reason as Error).message : null); if (why) { stop.abort(new Error(why)); throw new Error(why); } };
   /** Looks all the time, so that heat in the middle of a phase ends it at once, and a machine that is gone too. */
   const over = new AbortController(), watching = async (): Promise<void> => { for (let missed = 0; !over.signal.aborted && !stop.signal.aborted; ) { try { await wait(lookMs, undefined, { signal: over.signal }); } catch { return; } try { await guard(); missed = 0; } catch (e) { if (!stop.signal.aborted && ++missed >= STOPS.missed) stop.abort(new Error(`the machine does not answer: ${(e as Error).message}`)); } } };
   let engine: ChildProcess | undefined; const ended_ = (): boolean => Boolean(engine) && (engine!.exitCode !== null || engine!.signalCode !== null);
@@ -176,7 +180,7 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
     log(`  ${name}`); await guard(); const at = seen.length - 1, from = new Date().toISOString(), more = await run(), to = new Date().toISOString();
     if (alive && ended_()) throw new Error("the program that was started has ended"); await guard();
     const l = seen.slice(at), before = new Map((l[0]!.others ?? []).map((o) => [o.pid, o.cpuSec])), latest = new Map(l.flatMap((s) => s.others ?? []).map((o) => [o.pid, o]));
-    phases.push({ name, from, to, watts: "unmeasured", state: worst(l.map((s) => s.state)), looks: { all: l.length, heat: l.filter((s) => s.state.heat !== "unmeasured").length }, others: l.some((s) => !s.others) ? "unmeasured" : [...latest.values()].map((o) => ({ name: o.name, engine: o.engine, cpuSec: round(o.cpuSec - (before.get(o.pid) ?? 0), 2) })), ...more });
+    phases.push({ name, from, to, watts: "unmeasured", state: worst(l.map((s) => s.state)), looks: { all: l.length, heat: l.filter((s) => s.state.heat !== "unmeasured").length }, secondsFrom90: warmFor(l), others: l.some((s) => !s.others) ? "unmeasured" : [...latest.values()].map((o) => ({ name: o.name, engine: o.engine, cpuSec: round(o.cpuSec - (before.get(o.pid) ?? 0), 2) })), ...more });
   };
   const together = (l: readonly Answer[], seconds: number): number => round(l.reduce((n, a) => n + a.tokens, 0) / seconds);
   const paths = (x: Program): string[] => Object.keys(x.files).sort().map((f) => join(x.engine, f)), size = statSync(w.model.file).size, needMb = Math.ceil((size + Math.max(...w.programs.map((x) => paths(x).reduce((n, f) => n + statSync(f).size, 0)))) / 2 ** 20) + STOPS.freeDiskMb;
@@ -214,7 +218,7 @@ export async function measure(m: Machine, w: Plan, how: How = {}): Promise<Table
       ...about(x, phases), promptTokens: single[0]!.promptTokens, loadMs, loadedFrom: "memory: the file was sent just before, so this is not the time after switching on", firstWordMs: median(single.map((a) => a.firstMs)), tokensPerSec: median(single.map((a) => a.perSec)),
       atOnce: Object.fromEntries(phases.filter((p) => p.perSecTogether && !p.perMinute).map((p) => [p.name, p.perSecTogether])), steady: { first: steady[0] ?? "unmeasured", last: steady.at(-1) ?? "unmeasured" },
       // A job here is one short question with an answer of 128 tokens, one after the other.
-      jobsPerHour: endless ? Math.floor((endless.perSecTogether! * 3600) / ANSWER) : "unmeasured", jobsPerKwh: "unmeasured", engineMemoryMb: s.engineMemoryMb, hottestC: s.hottestC, heat: s.heat, phases,
+      jobsPerHour: endless ? Math.floor((endless.perSecTogether! * 3600) / ANSWER) : "unmeasured", jobsPerKwh: "unmeasured", engineMemoryMb: s.engineMemoryMb, hottestC: s.hottestC, secondsFrom90: most(phases.map((p) => p.secondsFrom90 ?? "unmeasured"), (...n) => round(n.reduce((a, b) => a + b, 0))), heat: s.heat, phases,
     };
   };
   const forSales = (x: Program, phases: readonly Phase[], as: ReturnType<typeof installedAs>): string => {
