@@ -239,8 +239,10 @@ public final class Node {
             // With a stop that is not on the disk yet the state still says "on". Nothing is offered any more all the same.
             // Nor is it while the engine still starts: whoever came then would be refused. Once it can answer, the desk hears so at once.
             Model.Found m = ports.model();
-            boolean offers = run().equals("on") && Json.num(s, "offerUntil", 0) > now && m.problem() == null && ports.engine() != null, hello = offers && (!offered || now - saidAt >= HELLO_SEC);
-            if (!hello && out.isEmpty()) return;
+            boolean offers = run().equals("on") && Json.num(s, "offerUntil", 0) > now && m.problem() == null && ports.engine() != null && ports.freeBytes() >= MIN_FREE, hello = offers && (!offered || now - saidAt >= HELLO_SEC);
+            // An offer the machine can no longer keep is taken back, or the desk would go on sending people here. Not at once: an engine that ends and starts all the time would fill the mailbox.
+            boolean tells = hello || offered && !offers && now - saidAt >= RESEND_SEC;
+            if (!tells && out.isEmpty()) return;
             // A message counts for ten minutes. After a long cut it is said again with the time of now.
             List<Object> fresh = new ArrayList<>();
             boolean again = false;
@@ -256,7 +258,7 @@ public final class Node {
                 if (first.isEmpty() || first.size() < MAX_RECORDS && size <= MAX_RECORD_BYTES && first.size() == fresh.size() - 1) first.add(f);
             }
             // The same words are not sent twice while their answer is on the way. The mailbox keeps sixteen letters for one box.
-            if (!hello && now - sentAt < RESEND_SEC && first.stream().allMatch(o -> said.contains(digest(Json.map(o))))) return;
+            if (!tells && now - sentAt < RESEND_SEC && first.stream().allMatch(o -> said.contains(digest(Json.map(o))))) return;
             if (again) store.write(t -> { if (Json.canonical(outbox(t)).equals(Json.canonical(out))) t.put("outbox", fresh); });
             sentAt = now;
             said.clear();
@@ -426,8 +428,8 @@ public final class Node {
         Map<String, Object> r = say(Json.of("type", "abandon-job", "job", job));
         try { store.write(s -> { jobs(s).put(job, Json.of("status", "abandoned", "buyer", buyer, "amount", amount, "until", until, "at", now)); put(s, r); }); }
         catch (IOException full) {
-            // No room to remember it. It is said anyway, once.
-            ports.post(net.deskBox().topic(), Mail.seal(ports.key(), net.deskBox(), Json.of("kind", "report", "at", Consent.iso(now), "unit", unit, "box", new Mail.Box(topic, box.open()).json(), "offer", null, "records", List.of(r))), now + REPORT_SEC);
+            // No room to remember it. It is said anyway, once. That letter takes the offer back too.
+            synchronized (this) { ports.post(net.deskBox().topic(), Mail.seal(ports.key(), net.deskBox(), Json.of("kind", "report", "at", Consent.iso(now), "unit", unit, "box", new Mail.Box(topic, box.open()).json(), "offer", null, "records", List.of(r))), now + REPORT_SEC); offered = false; }
         }
         flush();
     }

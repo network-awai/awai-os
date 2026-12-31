@@ -375,6 +375,8 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         final byte[] point;
         long now = 1_800_000_000;
         Risky beforeTheOffer = () -> { };
+        String model;
+        long free = 1L << 30;
         Chat.Engine engine = () -> { throw new java.io.IOException("no engine here"); };
         /** What it wanted to send. The line is cut each time, unless a test says otherwise. */
         boolean line;
@@ -391,9 +393,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             return new Node(d.store, new Node.Ports() {
                 public long now() { return now; }
                 public Records.Signer key() { return signer(did, machine); }
-                public long freeBytes() { return 1L << 30; }
+                public long freeBytes() { return free; }
                 public Map<String, Object> reading() { return Json.of("powerW", Json.of("watt", 45L, "basis", "hardware-limit"), "tempC", null, "osHeat", "none", "personIsUsingIt", false); }
-                public Model.Found model() { try { beforeTheOffer.run(); } catch (Exception e) { throw new IllegalStateException(e); } return new Model.Found("m", null, "00", 1, null); }
+                public Model.Found model() { try { beforeTheOffer.run(); } catch (Exception e) { throw new IllegalStateException(e); } return new Model.Found("m", null, "00", 1, model); }
                 public Chat.Engine engine() { return engine; }
                 public void post(String t, String s, long until) throws java.io.IOException { letters.add(Mail.open(desk, t, s).body()); if (!line) throw new java.io.IOException("no line"); }
                 public void sleep(long ms) { }
@@ -459,6 +461,13 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             m.agree(m.node.pressed()).run(); is("agreed, while the engine starts: said, not offered", List.of(true, false), List.of(m.letters.size() > 0, m.letters.stream().anyMatch(l -> l.get("offer") != null)));
             m.letters.clear(); m.engine = later; m.node.tick(); is("offered as soon as it can answer", List.of(true), m.letters.stream().map(l -> l.get("offer") != null).toList());
             m.letters.clear(); m.node.tick(); is("and not at every step", 0, m.letters.size());
+            // What it can no longer keep it takes back, once, and offers it again when it can.
+            Runnable[][] both = {{() -> m.engine = null, () -> m.engine = later}, {() -> m.model = "wrong-model-file", () -> m.model = null}, {() -> m.free = 0, () -> m.free = 1L << 30}};
+            for (Runnable[] x : both) {
+                x[0].run(); m.node.tick(); is("not in the first seconds", 0, m.letters.size());
+                m.now += 30; m.node.tick(); m.node.tick(); is("the offer is taken back once", List.of(false), m.letters.stream().map(l -> l.get("offer") != null).toList());
+                m.letters.clear(); x[1].run(); m.node.tick(); m.node.tick(); is("and made again", List.of(true), m.letters.stream().map(l -> l.get("offer") != null).toList()); m.letters.clear();
+            }
         }
         try (Alone m = new Alone()) {
             m.agree(m.node.pressed()).run(); is("agreed", List.of("on", "on"), List.of(m.node.run(), m.stored())); is("said and offered", List.of("claim", "consent", "start-serving"), m.steps());
