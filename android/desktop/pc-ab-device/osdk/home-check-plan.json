@@ -39,6 +39,7 @@
     {
      "type": "zebra question 4999",
      "into": "メッセージ",
+     "beside": "送信",
      "pick": "last"
     },
     {
