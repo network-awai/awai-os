@@ -272,7 +272,7 @@ export async function pass(w: World, repos: string[], execute: boolean): Promise
 }
 
 /** The command line of a process, empty when there is none. A number alone can belong to another program by now. */
-const commandOf = (pid: number): string => (Number.isInteger(pid) && pid > 1 ? spawnSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 10_000 }).stdout ?? "" : "");
+export const commandOf = (pid: number): string => (Number.isInteger(pid) && pid > 1 ? spawnSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 10_000 }).stdout ?? "" : "");
 
 const GATEWAY = "http://127.0.0.1:18236/v1/chat/completions";
 
@@ -291,11 +291,11 @@ export function firstOf(text: string, now: number): string | null {
   return until > now && until - now <= MAX_FIRST_MS ? (typeof f?.by === "string" && /^[A-Z]+-\d+$/.test(f.by) ? f.by : "an Android build") : null;
 }
 
-function thisMac(): World {
+export function thisMac(name = "awai-pr-check-agent"): World {
   const here = fileURLToPath(new URL("./awai-repo-ci.mts", import.meta.url));
   const call = (cmd: string, args: string[], input?: string, timeout = 60_000) => spawnSync(cmd, args, { input, timeout, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return {
-    dir: join(homedir(), ".local/state/awai-pr-check-agent"),
+    dir: join(homedir(), ".local/state", name),
     words: [hostname(), hostname().split(".")[0]!, userInfo().username],
     now: () => Date.now(),
     gh: (args, input) => {
