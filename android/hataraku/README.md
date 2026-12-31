@@ -40,6 +40,7 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 - Every press that agrees, goes on after a stop or changes the wallet asks for the screen lock again.
 - "Only at night" is signed with the time zone of that moment. Where the clocks change, it is an hour off until the owner agrees again.
 - The GPU is used when it gives a right answer, the CPU otherwise.
+- A model file is read in full once, and again when the engine gives no right answer. A file that spoiled is then named as the wrong one.
 - A machine whose processor is not in `machines.json` takes no jobs, because its power is not known.
 
 ## Build

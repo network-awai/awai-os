@@ -32,8 +32,14 @@ const ask = (port = 18900, extra = ""): Promise<string> => sh(`curl -s -m 60 -w 
 const hardware = adb("shell", "getprop", "ro.hardware").trim();
 if (hardware !== "cutf_cvm") throw new Error(`this check is for a virtual device (Cuttlefish) only, and --adb leads to "${hardware}"`);
 
-const { origin, loop, keys } = readKeys(a.keys!), chain = await anvilChain(), stop = new AbortController(), mailbox = createMailbox(), http = serve(mailbox, { port: PORT, maxBody: MAX_BODY + 1 });
-const desk = new Desk(origin, loop, keys, chain, LOOP_POLICY), notes: Record<string, unknown> = {};
+const { origin, loop, keys } = readKeys(a.keys!), notes: Record<string, unknown> = {};
+/** A mailbox, a chain and a desk that have never seen this machine. */
+const office = async (): Promise<{ desk: any; close(): Promise<void> }> => {
+  const chain = await anvilChain(), stop = new AbortController(), http: any = serve(createMailbox(), { port: PORT, maxBody: MAX_BODY + 1 }), desk = new Desk(origin, loop, keys, chain, LOOP_POLICY);
+  desk.start(stop.signal);
+  return { desk, close: async () => { stop.abort(); chain.stop(); const ended = new Promise((ok) => http.once("close", ok)); http.closeAllConnections(); http.close(); await ended; } };
+};
+let room = await office(), desk = room.desk;
 const line = (on: boolean): void => { adb("reverse", ...(on ? [`tcp:${PORT}`, `tcp:${PORT}`] : ["--remove", `tcp:${PORT}`])); };
 const booted = (): Promise<unknown> => until("the device after its start", async () => (await sh("getprop sys.boot_completed")).trim() === "1", 120);
 /** The power goes in the middle of everything, and comes back. */
@@ -63,8 +69,8 @@ const picture = async (name: string): Promise<void> => { if (!a.pictures) return
 const show = async (lang = "ja"): Promise<void> => { await unlock(); await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; am start -n ${APP}/.MainActivity >/dev/null; sleep 2`); };
 /** The system asks for the PIN; this is the owner typing it. */
 const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
-/** Nothing agreed and nothing asked, as after the first power-on. */
-const fresh = async (): Promise<void> => { await sh(`am force-stop ${APP}; rm -f ${DATA}/state.json; pm revoke ${APP} android.permission.POST_NOTIFICATIONS 2>/dev/null; am start-foreground-service -n ${APP}/.ServerService`); await until("own use", async () => (await report())?.own.engine?.ready, 90); };
+/** Nothing agreed and nothing asked, as after the first power-on. For a ledger that knows the machine it would still have its owner, so the ledger is new too. */
+const fresh = async (): Promise<void> => { await sh(`am force-stop ${APP}`); assert.deepEqual(await desk.differences(), [], "the chain and the books"); await room.close(); room = await office(); desk = room.desk; await sh(`rm -f ${DATA}/state.json; pm revoke ${APP} android.permission.POST_NOTIFICATIONS 2>/dev/null; am start-foreground-service -n ${APP}/.ServerService`); await until("own use", async () => (await report())?.own.engine?.ready, 90); };
 /** Asks like another computer of the network: the status, 0 when nobody opens, and the text. */
 const near = async (key: string | null, extra: string[] = [], path = "/v1/chat/completions"): Promise<[number, string]> => {
   const [p, ...r] = a.near!.split(" "), o = spawnSync(p!, [...r, "-s", "-m", "60", "-w", " %{http_code}", ...(key ? ["-H", `Authorization: Bearer ${key}`] : []), ...extra, ...(path.endsWith("completions") ? ["-d", '{"messages":[{"role":"user","content":"What is the capital of Japan? One word."}],"max_tokens":16,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'] : []), `http://${await lan()}:18900${path}`], { encoding: "utf8", timeout: 70_000 });
@@ -223,7 +229,7 @@ const tests: Record<string, () => Promise<void>> = {
 
 let failed = 0; const results: { test: string; ok: boolean; seconds: number }[] = [];
 try {
-  desk.start(stop.signal); adb("root"); line(true); await sh(`logcat -c; locksettings verify --old ${PIN} || locksettings set-pin ${PIN}; sync; am force-stop ${APP}; rm -f ${DATA}/state.json; am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
+  adb("root"); line(true); await sh(`logcat -c; locksettings verify --old ${PIN} || locksettings set-pin ${PIN}; sync; am force-stop ${APP}; rm -f ${DATA}/state.json; am start-foreground-service -n ${APP}/.ServerService`); await until("the app", async () => (await report())?.own, 30);
   await booted(); await unlock(); await modelBack(); await until("its model in place", async () => (await report()).model.problem === null, 60);
   for (const [name, f] of Object.entries(tests)) {
     if (a.only && !name.includes(a.only)) continue;
@@ -235,7 +241,7 @@ try {
     results.push({ test: name, ok, seconds: Math.round((Date.now() - from) / 1000) }); console.log(ok ? "ok  " : "FAIL", name, `${results.at(-1)!.seconds}s`);
   }
   assert.deepEqual(await desk.differences(), [], "the chain and the books");
-} finally { stop.abort(); chain.stop(); (http as any).closeAllConnections?.(); http.close(); }
+} finally { await room.close(); }
 console.log(JSON.stringify(notes, null, 2));
 if (a.out) writeFileSync(a.out, `${JSON.stringify({ schema: "awai.hataraku.device-check.v1", at: new Date().toISOString(), device: "Cuttlefish, API 37", virtualOnly: true, results, notes }, null, 2)}\n`);
 console.log(`${results.length} checks, ${failed} failed`); process.exit(failed ? 1 : 0);
