@@ -67,6 +67,19 @@ SDK in a few seconds. The head of each file says how to start it.
 The APK carries the SDK's debug signature. Without `--network` it knows no desk and cannot lend. It carries no model: it looks for
 a file of `apps/murakumo/catalog.json` in its own folder `files/models` and in `/product/etc/hataraku/models`.
 
+## In an image
+
+No image of ours has this app, and none gets it before the owner agrees. It was tried with a virtual device only. An app that comes with
+the image differs from one that is installed later in two ways:
+
+- Android keeps it "stopped" until somebody opens it, and a stopped app does not hear that the power came on. The machine would then
+  do nothing. [`image/network.awai.hataraku.xml`](image/network.awai.hataraku.xml) belongs into `/product/etc/sysconfig/` and changes that for this app.
+- Its engine is not marked as a program, so the app starts it through the loader of Android.
+
+The app goes to `/product/app/Hataraku/` with its libraries beside it in `lib/<abi>/`, the model to `/product/etc/hataraku/models/`.
+`check/image.mts` makes such an image from an existing Cuttlefish build and looks whether the machine answers after its first power-on
+without anybody pressing anything. It lends nothing until the owner agrees.
+
 ## Checks
 
 ```

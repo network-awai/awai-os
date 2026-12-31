@@ -82,7 +82,9 @@ final class Engine implements Chat.Engine, AutoCloseable {
         socket.delete();
         gpuLayers = 0;
         lastWords = null;
-        List<String> c = new ArrayList<>(List.of(program.getPath(), "-m", model.file().getPath(), "--alias", model.id(), "--host", socket.getPath(), "--parallel", "1", "--cache-ram", "0", "--no-slots", "--no-ui", "--offline", "--jinja", "-c", "" + context, "-t", "" + threads));
+        // Android marks the libraries of an app as programs when it installs the app, but not those of an app that is part of the image. Its loader starts both.
+        List<String> c = new ArrayList<>(program.canExecute() ? List.of() : List.of("/system/bin/linker64"));
+        c.addAll(List.of(program.getPath(), "-m", model.file().getPath(), "--alias", model.id(), "--host", socket.getPath(), "--parallel", "1", "--cache-ram", "0", "--no-slots", "--no-ui", "--offline", "--jinja", "-c", "" + context, "-t", "" + threads));
         // The engine forgets a text only when it may also write one to a folder. Nothing in this app asks it to write.
         c.addAll(List.of("--slot-save-path", socket.getParent()));
         if (!withGpu) c.addAll(List.of("--device", "none"));
