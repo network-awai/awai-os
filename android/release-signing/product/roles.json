@@ -301,6 +301,18 @@
    "public": "MIIEQTCCAqmgAwIBAgIIPKxDd/hvhv4wDQYJKoZIhvcNAQELBQAwTzELMAkGA1UEBhMCSlAxFTATBgNVBAoTDEF3YWkgTmV0d29yazEpMCcGA1UEAxMgQXdhaSBPUyBQcm9kdWN0aW9uIFN0b3JlIFJlbGVhc2UwHhcNMjYxMTI3MDcwODA5WhcNMzYxMTI0MDcwODA5WjBPMQswCQYDVQQGEwJKUDEVMBMGA1UEChMMQXdhaSBOZXR3b3JrMSkwJwYDVQQDEyBBd2FpIE9TIFByb2R1Y3Rpb24gU3RvcmUgUmVsZWFzZTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBANlNB6pf9VVkv525j7lWqHHylVA5Me33grqM2sDwd7lMDsDIL/TsFgpSz0haE2ajQ42j6Nm2fZBG1DyWBsOif6Cxr3S4Q/CgbcdX1r4uAPsHgY75/gNqQKVEBwQmCDtB+SnLKjUVs6IyS67xMvsHPegk+Oc56WHKnt4DjuDef25xMfgdxsRqH486LgiN/cwCggsTFAwIQcDcwE4TAXqcJWHOfkt1SxRfbTeIVFWXyoe1RuPPOlCjSRE5Q1+ittByhwtI3OKf3wLiD1JcuspqVRJ+GlSWrEwWHgziMvBoKiSHTbDaze/foYKCC0z+TVEQB+QkAXAkIZw8bLdjVdJjvcDHO10C45WV/bWGvyzenEIouu5k4NFP4RuFZNa0VhE5wnVMyjD1pIVtxWolzXifleFUCHXeoOLDnZeJcamqatQQt27iDUjHWspp0t5AzDINsMN4ItKmizL9fNWvgVYjaj+toLKe2lqaNDCjSEoOEUFdRQU3+l6O2Bu6gCdiOalnlQIDAQABoyEwHzAdBgNVHQ4EFgQUee3o0DgJxubE94c7VQQ10ttO4Y8wDQYJKoZIhvcNAQELBQADggGBAJlX2nEfYehJb0rUuz1M+GG0mOSqZmvzV/59XVWAfvD/sBvqrApxGWaxvTwfa69ltZuf5PkDPsXBNYpxiBMJGDZ26F0MNNrFeUVV6E+qFCae75Y27gdH5dg8BCdFtb/WGyr04nHXBPhGyfDYBz+mn4toZqjfvXvlCw2NFDfI4nLEpd4g+UEPApsLVKiAjBikHyb1axu2F0QpuxACsclN/a0LW7GU9SBMKE9Ia/VOAdbQH9f8dySj/dgozKu/91sFE+lQspST1uM0ApTzGUwZeCPzx1AjW+vxwm2rFj18ZrdJjXBY8V/5pv5wJ+iNB377n+6uI+w3mifeRNTcN1RsxdLlCgJOVQnbKMPrTX2NzbMHV39/VGnTcHgOgesI9Pn6DFc0JlEoHf9N2lYGBzzID+S1aWlAq7TBbdNYuvbyNJPDxchvgCQ+7KK+b8hwAlMfWAgaNRSq/vXQg4vr0Mv5UvA33WFUL/yP+7n9YHo6w2wZUMUoshdWNkd1GAAPN1SXCw=="
   }
  },
+ "index": {
+  "fdroid-repository": {
+   "scope": "index",
+   "kind": "keystore",
+   "target": "7735hs",
+   "title": "Awai F-Droid Repository — 7735HS Production",
+   "passwordTitle": null,
+   "repository": "https://ota.awai.network/v1/pc/standard-apps/fdroid/repo",
+   "sha256": "c20608ffac16c5aacbdb014586b1b9f406c1ff29b2739c1d1f1085ea8f087e4c",
+   "public": null
+  }
+ },
  "os": {
   "agent-access": {
    "scope": "os",
