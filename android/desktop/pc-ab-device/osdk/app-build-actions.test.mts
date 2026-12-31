@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { X509Certificate } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { TAURI_APPS } from "./app-build-actions.mts";
 import { BUILD_ACTIONS } from "./build-ops.mts";
@@ -52,4 +54,9 @@ test("the decision on the device list of Murakumo Net recomputes", () => {
   assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
   assert.deepEqual(totals, d.expectedTotals);
   assert.equal(Object.entries(totals).sort((a, b) => b[1] - a[1])[0][0], d.expectedWinner);
+});
+
+test("Murakumo is built for the inference broker whose certificate is in the repository", () => {
+  const cert = new X509Certificate(readFileSync(new URL("../../../release-signing/delegated/inference-broker-apk.x509.pem", import.meta.url)));
+  assert.equal(TAURI_APPS.murakumo.env.AWAI_BROKER_SIGNER_SHA256, cert.fingerprint256.replaceAll(":", "").toLowerCase());
 });

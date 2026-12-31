@@ -20,6 +20,8 @@ interface TauriApp {
 const BOTH = ["arm64-v8a", "x86_64"];
 const TARGETS: Record<string, string> = { "arm64-v8a": "aarch64", x86_64: "x86_64" };
 const MURAKUMO = ["apps/murakumo", "packages", "otehon/shell/vendor", "android/client/assets"];
+/** The certificate of the inference broker, android/release-signing/delegated/inference-broker-apk.x509.pem. Murakumo trusts no other broker. */
+const BROKER_SIGNER = "9d2f70b6d26aa0fefbbbc30edd6165cdc60e1a1bbda514edef9c68bb80a6e009";
 /** One APK of an app serves the PC and the arm64 image, so it is signed once. The apps: repository, directory of the Tauri project, what git archive packs of it, package, processors, and the environment and extra steps its release build needs. */
 export const TAURI_APPS: Record<string, TauriApp> = {
   // app-hozon builds network.awai.hozon by default since #45; "legacy" is the Drive package of installed images. Older commits ignore it.
@@ -29,7 +31,7 @@ export const TAURI_APPS: Record<string, TauriApp> = {
   // A vendored source has a licence link that leads out of the repository.
   burauza: { repository: "network-awai/app-burauza", directory: ".", paths: [".", ":(exclude,glob)**/CHARTER-RIDER.md"], packageName: "network.awai.burauza", env: {}, initAndroid: false, abis: BOTH, pnpm: ["."] },
   kagitaba: { repository: "network-awai/app-kagitaba", directory: ".", paths: ["."], packageName: "network.awai.kagitaba", env: {}, initAndroid: false, abis: BOTH, pnpm: [".", "osdk"] },
-  murakumo: { repository: "network-awai/awai-os", directory: "apps/murakumo", paths: MURAKUMO, packageName: "network.awai.murakumo", env: {}, initAndroid: false, abis: BOTH,
+  murakumo: { repository: "network-awai/awai-os", directory: "apps/murakumo", paths: MURAKUMO, packageName: "network.awai.murakumo", env: { AWAI_BROKER_SIGNER_SHA256: BROKER_SIGNER }, initAndroid: false, abis: BOTH,
     engine: { directory: "src-tauri/gen/android/app/src/main/jniLibs", check: ["python3", "-I", "scripts/verify-native-pins.py"] } },
   "murakumo-net": { repository: "network-awai/awai-os", directory: "apps/murakumo-net", paths: ["apps/murakumo-net", ...MURAKUMO], packageName: "network.awai.murakumo.net", env: {}, initAndroid: false, abis: BOTH },
   // The public release build: the web page with the modules cleared for release, checked before it is packed and in the finished APK.
@@ -154,7 +156,7 @@ export function appBuildActions(prelude: string, host: (doc: string, required?: 
         app: { re: new RegExp(`^(${Object.keys(TAURI_APPS).join("|")})$`), required: true, doc: "app; its repository is read from the clone in ~/github" },
         commit: { re: /^[0-9a-f]{40}$/, required: true, doc: "source commit" },
         versionCode: { re: /^[1-9]\d{0,8}$/, required: true, doc: "versionCode the APK must have" },
-        engineApk: host("murakumo only: an earlier APK of the app, for the pinned engine libraries", false),
+        engineApk: host("murakumo only: an earlier APK of the app, or a zip with lib/<abi>/ from its build-native.py, for the pinned engine libraries", false),
         work: host("new directory for the source, caches and build output"), out: host("new unsigned release APK"), jobs: { re: /^([1-9]|1\d|2[0-4])$/, default: "8" },
       },
       impl: { kind: "hosted", step: prelude + BUILD_TAURI_APK_BODY, user: "gad", timeoutMs: 2 * 3600_000,
