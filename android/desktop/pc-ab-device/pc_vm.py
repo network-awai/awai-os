@@ -7,9 +7,10 @@ vm-arm64/vm.py, whose step language and commands this program takes over. What i
 a key made for this VM only, a disk that is written from a target-files archive, the graphics card at the one PCI address
 the vendor policy knows, pictures over VNC, and no way out of the VM: its network ends at gad's loopback.
 
-With `start --network recorded` the VM is in a network namespace with a false internet (vm_network_sink.py): every name has an
-address, a TLS connection is read for its server name and closed, and only Android's connectivity check goes to its real host.
-So the image believes that it is online, and DIR/net.jsonl has every name and address that it asked for.
+With `start --network recorded` the VM has a false internet (pc_vm_net.py): every name has an address, a TLS connection is
+read for its server name and closed, and only Android's connectivity check goes to its real host. So the image believes that it is
+online, and DIR/net.jsonl has every name that it asked for. Nothing here needs root.
+`--network linking` is the same, and carries relay.awai.network too: a device can be linked to an account, and nothing else gets out.
 `--clock 2027-02-01T03:00:00` starts the VM at that time (UTC).
 
   disk DIR --base FACTORY.raw --target-files ZIP --sha256 DIGEST --loader UNSIGNED.efi --loader-sha256 DIGEST --tools HOST
@@ -40,10 +41,15 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("awai_vm", HERE.parent / "vm-arm64/vm.py")
 vm = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vm)
+NET = HERE / "pc_vm_net.py"
+spec = importlib.util.spec_from_file_location("awai_pc_vm_net", NET)
+net = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(net)
 
 AGENT = Path(pwd.getpwnam("gad").pw_dir, "github/workspaces/codex/awai-3064-mainline-real-build/.agent-output")
 SWTPM = AGENT / "awai-3612-gbl-normal-backend.owgjkj2A/swtpm-deps/tools/usr"
 ENROLL = AGENT / "awai-3612-boot-console.fcHG9kae/same-profile-vm/tooling/tool/usr"
+MTOOLS = Path(pwd.getpwnam("gad").pw_dir, "github/workspaces/claude/awai-4098-vm-arm64/mtools/usr/bin")
 OVMF = Path("/usr/share/OVMF")
 OWNER = "1cb716c7-5bd2-4c57-893e-90c1432038ec"
 NAME = "awai-pc-vm"
@@ -54,76 +60,28 @@ ENV = {**os.environ, "PATH": f"{SWTPM}/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LD_L
 PORTS = [("rp1", "0x2.0x0,multifunction=on"), ("rp2", "0x2.0x1"), ("rp3", "0x2.0x2"), ("rp4", "0x8.0x0,multifunction=on"), ("rp5", "0x8.0x1")]
 
 
-CONNECTIVITY = "connectivitycheck.gstatic.com,www.google.com"  # as CONNECTIVITY_HOSTS in osdk/vm-network-step.mts
+CONNECTIVITY = "connectivitycheck.gstatic.com+www.google.com"  # as CONNECTIVITY_HOSTS in osdk/vm-network-step.mts
+CARRIED = {"recorded": CONNECTIVITY, "linking": CONNECTIVITY + "+relay.awai.network"}
 
 
-def namespace(directory):
-    return "awai-pc-" + hashlib.sha256(str(directory).encode()).hexdigest()[:8]
-
-
-def relay(directory):
-    """Outside the namespace: carries the connectivity check, and nothing else, to its real host. Ends with the VM."""
-    path = directory / "relay.sock"
-    path.unlink(missing_ok=True)
-    listener = socket.socket(socket.AF_UNIX)
-    listener.bind(str(path)); listener.listen(16); listener.settimeout(20)
-
-    def pump(source, target):
-        try:
-            for data in iter(lambda: source.recv(65536), b""):
-                target.sendall(data)
-            target.shutdown(socket.SHUT_WR)
-        except OSError:
-            pass
-
-    def one(client):
-        try:
-            name, _, rest = client.recv(65536).partition(b"\n")
-            if name.decode("latin-1") in CONNECTIVITY.split(","):
-                with socket.create_connection((name.decode(), 443), timeout=10) as server:
-                    server.settimeout(20); server.sendall(rest)
-                    threading.Thread(target=pump, args=(client, server), daemon=True).start()
-                    pump(server, client)
-        except OSError:
-            pass
-        finally:
-            client.close()
-
-    started = time.time()
-    while pid_of(directory) or time.time() - started < 60:
-        try:
-            threading.Thread(target=one, args=(listener.accept()[0],), daemon=True).start()
-        except TimeoutError:
-            pass
-
-
-def network(directory):
-    """The namespace, the false internet in it and the relay beside it. Returns how a program is started in there."""
-    name = namespace(directory)
-    close_network(directory)
-    run("ip", "netns", "add", name)
-    inside = ["ip", "netns", "exec", name]
-    run(*inside, "ip", "link", "set", "lo", "up")
-    run(*inside, "ip", "route", "add", "local", "0.0.0.0/0", "dev", "lo")
-    log = open(directory / "net.log", "a")
-    quiet = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "start_new_session": True, "cwd": directory}
-    subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve()), "relay", str(directory)], **quiet)
-    sink = subprocess.Popen([*inside, sys.executable, "-I", str(HERE / "vm_network_sink.py"), str(directory / "net.jsonl"), str(directory / "relay.sock"), CONNECTIVITY], **quiet)
-    (directory / "sink.pid").write_text(str(sink.pid))
-    return inside
-
-
-def close_network(directory):
-    name, pid = namespace(directory), directory / "sink.pid"
-    if pid.exists():
-        try:
-            if b"vm_network_sink.py" in Path(f"/proc/{int(pid.read_text())}/cmdline").read_bytes():
-                os.kill(int(pid.read_text()), 15)
-        except (OSError, ValueError):
-            pass
-        pid.unlink()
-    if Path("/run/netns", name).exists():
-        run("ip", "netns", "del", name)
+def network(directory, mode):
+    """QEMU's options for the network. It is closed (restrict=on): the recorded modes add only the two programs of pc_vm_net.py."""
+    if mode == "none":
+        return ["-netdev", "user,id=net0,restrict=on"]
+    program, hosts = f"/usr/bin/python3 -I {NET}", CARRIED[mode]
+    with open(directory / "net.log", "a") as log:
+        subprocess.Popen([*program.split(), "dns", str(directory)], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    limit = time.time() + 20
+    while not (directory / "net-back").exists():
+        if time.time() > limit:
+            raise RuntimeError("the DNS of the false internet did not start")
+        time.sleep(0.1)
+    front = "".join(f",guestfwd=tcp:{net.FRONT}:{port}-cmd:{program} conn {port} {directory} {hosts}" for port in (80, 443))
+    # The guest's packets pass the filters from the last to the first, those to the guest from the first to the last.
+    return ["-netdev", f"user,id=net0,restrict=on,ipv6=off,net={net.NET},dns={net.SERVER}{front}",
+            *(v for name in ("net-from", "net-on", "net-back") for v in ("-chardev", f"socket,id={name},path={directory}/{name}")),
+            "-object", "filter-redirector,id=on,netdev=net0,queue=rx,indev=net-on", "-object", "filter-redirector,id=from,netdev=net0,queue=rx,outdev=net-from",
+            "-object", "filter-redirector,id=back,netdev=net0,queue=tx,indev=net-back", "-object", "filter-dump,id=cap,netdev=net0,file=net.pcap"]
 
 
 def run(*argv, **options):
@@ -193,17 +151,11 @@ def make_disk(directory, base, archive, digest, loader, loader_digest, tools):
     run("sbsign", "--key", key, "--cert", certificate, "--output", signed, loader)
     run(ENROLL / "bin/virt-fw-vars", "--input", OVMF / "OVMF_VARS_4M.fd", "--output", directory / "vars.fd", "--set-pk", OWNER, certificate, "--add-kek", OWNER, certificate, "--add-db", OWNER, certificate, "--secure-boot",
         env={**os.environ, "PYTHONPATH": str(ENROLL / "lib/python3/dist-packages")})
-    first, size = places[next(n for n in places if n.lower() in ("esp", "efi", "awai_esp", "efi system partition"))]
-    mounted = tmp / "esp"
-    mounted.mkdir()
-    run("mount", "-o", f"loop,offset={first},sizelimit={size}", disk, mounted)
-    try:
-        for name in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI"):
-            if not (mounted / "EFI/BOOT" / name).exists():
-                raise ValueError(f"the base has no {name}")
-            shutil.copyfile(signed, mounted / "EFI/BOOT" / name)
-    finally:
-        run("umount", mounted)
+    first, _ = places[next(n for n in places if n.lower() in ("esp", "efi", "awai_esp", "efi system partition"))]
+    place = f"{disk}@@{first}"
+    for name in ("BOOTX64.EFI", "AWAI-NVME-V4.EFI"):
+        run(MTOOLS / "mdir", "-b", "-i", place, f"::/EFI/BOOT/{name}")  # fails if the base does not have it
+        run(MTOOLS / "mcopy", "-o", "-i", place, signed, f"::/EFI/BOOT/{name}")
     shutil.rmtree(tmp)
     return {"disk": str(disk), "bytesOnDisk": disk.stat().st_blocks * 512, "targetFilesSha256": digest, "loaderSha256": loader_digest}
 
@@ -217,7 +169,7 @@ def pid_of(directory):
         return None
 
 
-def start(directory, memory, cpus, recorded=False, clock=None):
+def start(directory, memory, cpus, mode="none", clock=None):
     if pid_of(directory):
         raise RuntimeError("this VM is already running")
     for name in ("qmp", "vnc", "tpm.sock", "adb-port"):
@@ -237,14 +189,12 @@ def start(directory, memory, cpus, recorded=False, clock=None):
         "-chardev", "socket,id=tpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-tis,tpmdev=tpm0", "-device", "virtio-rng-pci",
         *devices, "-device", f"virtio-vga-gl,bus=rp5,addr=0x0,xres={vm.WIDTH},yres={vm.HEIGHT}", "-display", "egl-headless,rendernode=/dev/dri/renderD128", "-vnc", "unix:vnc",
         "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
-        "-netdev", "user,id=net0,ipv6=off" if recorded else "user,id=net0,restrict=on", "-device", "virtio-net-pci,netdev=net0,romfile=",
-        *(["-object", "filter-dump,id=cap,netdev=net0,file=net.pcap"] if recorded else []), *(["-rtc", f"base={clock}"] if clock else []),
+        *network(directory, mode), "-device", "virtio-net-pci,netdev=net0,romfile=", *(["-rtc", f"base={clock}"] if clock else []),
         "-chardev", "file,id=serial,path=serial.log,append=on", "-serial", "chardev:serial", "-qmp", "unix:qmp,server=on,wait=off", "-pidfile", "pid", "-daemonize",
     ]
-    inside = network(directory) if recorded else []
     with open(directory / "qemu.log", "a") as out:
-        subprocess.run([*inside, *argv], cwd=directory, env=ENV, stdout=out, stderr=out, check=True)
-    return {"pid": pid_of(directory), "serialOffset": offset, "memoryMiB": memory, "cpus": cpus, "network": "recorded" if recorded else "none", "clock": clock}
+        subprocess.run(argv, cwd=directory, env=ENV, stdout=out, stderr=out, check=True)
+    return {"pid": pid_of(directory), "serialOffset": offset, "memoryMiB": memory, "cpus": cpus, "network": mode, "clock": clock}
 
 
 def picture(directory, target):
@@ -300,7 +250,7 @@ class Qmp(vm.Qmp):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("disk", "start", "do", "status", "stop", "cut", "relay"))
+    parser.add_argument("command", choices=("disk", "start", "do", "status", "stop", "cut"))
     parser.add_argument("directory", type=Path)
     parser.add_argument("steps", nargs="?", default="[]")
     for name in ("base", "target-files", "loader", "tools"):
@@ -309,29 +259,17 @@ def main():
         parser.add_argument(f"--{name}")
     parser.add_argument("--memory", type=int, default=6144)
     parser.add_argument("--cpus", type=int, default=4)
-    parser.add_argument("--network", choices=("none", "recorded"), default="none")
+    parser.add_argument("--network", choices=("none", *CARRIED), default="none")
     parser.add_argument("--clock", help="UTC, as 2027-02-01T03:00:00")
     args = parser.parse_args()
     directory, vm.pid_of, vm.Qmp, Qmp.directory = args.directory, pid_of, Qmp, args.directory
     # An ADB server and key of its own: the server at the usual port belongs to other people's devices.
     os.environ.update(ANDROID_ADB_SERVER_PORT="50537", HOME=str(directory))
-    name = namespace(directory)
-    if args.command in ("do", "stop") and Path("/run/netns", name).exists() and not os.environ.get("AWAI_VM_INSIDE"):
-        # ADB has to be where the VM's ports are. Its server there must not take a phone that is plugged into gad.
-        hide = "import os, subprocess, sys; subprocess.run(['mount', '-t', 'tmpfs', 'none', '/dev/bus/usb'], check=True); os.execv(sys.argv[1], sys.argv[1:])"
-        os.environ["AWAI_VM_INSIDE"] = name
-        done = subprocess.run(["ip", "netns", "exec", name, sys.executable, "-I", "-c", hide, sys.executable, "-I", *sys.argv])
-        if args.command == "stop" and done.returncode == 0:
-            close_network(directory)
-        return done.returncode
     try:
-        if args.command == "relay":
-            relay(directory)
-            return 0
         if args.command == "disk":
             result = make_disk(directory, args.base, args.target_files, args.sha256, args.loader, args.loader_sha256, args.tools)
         elif args.command == "start":
-            result = start(directory, args.memory, args.cpus, args.network == "recorded", args.clock)
+            result = start(directory, args.memory, args.cpus, args.network, args.clock)
         elif args.command == "do":
             result = vm.do(directory, json.loads(args.steps))
         elif args.command == "status":
@@ -344,8 +282,6 @@ def main():
             vm.wait_end(directory, 180 if args.command == "stop" else 20)
             if (directory / ".android").exists():
                 vm.adb("kill-server")
-            if not os.environ.get("AWAI_VM_INSIDE"):
-                close_network(directory)
             result = {"running": False}
         print(json.dumps({"ok": True, **result}))
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
