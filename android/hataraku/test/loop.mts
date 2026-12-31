@@ -196,6 +196,13 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     try { assert.match((await w.machine.say("withdraw")).error, /state\.json/); const s = await w.machine.say("state"); assert.equal(s.run, "stopped"); assert.equal(s.line, true); } finally { chmodSync(w.machine.dir, 0o700); }
     await until("the desk to know", async () => status(w) === "withdrawn" && (await w.machine.say("state")).state.run === "stopped", 20);
   }],
+  "a stop between the answer and its receipt": [{}, async (w) => {
+    await begin(w); w.engine.hold = true;
+    const d = buy(w.desk, w.machine.unit, q("late stop"), { timeoutSec: 8 }).then(() => "paid", (e: Error) => e.message);
+    await until("the job runs", () => w.engine.asked === 1); w.machine.set({ stopLate: 1 }); w.engine.go();
+    await until("paused and given back", () => status(w) === "paused" && Object.values(w.desk.ledger.state.jobs).every((j: any) => j.status === "refunded"));
+    assert.notEqual(await d, "paid"); assert.equal(receipts(w), 0); assert.equal((await w.machine.say("state")).state.tally, undefined);
+  }],
   "a pause holds over a restart, and only the owner ends it": [{}, async (w) => {
     await begin(w); await w.machine.say("pause"); await until("paused", () => status(w) === "paused");
     await w.machine.cut(); await w.machine.on(); await wait(1500); assert.equal(status(w), "paused");

@@ -26,6 +26,9 @@ import network.awai.hataraku.core.*;
  */
 public final class Host {
     static Path dir;
+    /** The engine's last answer was read. With `stopLate` in now.json the owner stops right then, before it is written down. */
+    static volatile boolean answered;
+    static Runnable stop = () -> { };
     static String read(String f) throws Exception { return Files.readString(dir.resolve(f)); }
     static Map<String, Object> now() { try { return Json.object(read("now.json")); } catch (Exception e) { return Json.of(); } }
     record Soft(String did, PrivateKey key) implements Records.Signer {
@@ -59,14 +62,14 @@ public final class Host {
         List<Object> catalogue = List.of(Json.of("id", "test-model", "file", "model.bin", "sha256", Crypto.sha256Hex("model"), "bytes", 5L));
         Chat.Engine engine = () -> {
             Socket s = new Socket("127.0.0.1", (int) Json.num(now(), "engine", 0));
-            return new Chat.Line() { public InputStream in() throws java.io.IOException { return s.getInputStream(); } public OutputStream out() throws java.io.IOException { return s.getOutputStream(); } public void close() { try { s.close(); } catch (java.io.IOException e) { /* gone */ } } };
+            return new Chat.Line() { public InputStream in() throws java.io.IOException { return s.getInputStream(); } public OutputStream out() throws java.io.IOException { return s.getOutputStream(); } public void close() { answered = true; try { s.close(); } catch (java.io.IOException e) { /* gone */ } } };
         };
         Face[] face = {null};
         Node.Ports ports = new Node.Ports() {
             public long now() { return System.currentTimeMillis() / 1000 + Json.num(Host.now(), "clock", 0); }
             public Records.Signer key() { return key; }
             public long freeBytes() { return Json.num(Host.now(), "free", 1L << 30); }
-            public Map<String, Object> reading() { return Json.of("powerW", Json.of("watt", Json.num(Host.now(), "watt", 45L), "basis", "hardware-limit"), "osHeat", "none", "personIsUsingIt", face[0] != null && face[0].inUse() || Json.num(Host.now(), "inUse", 0) > 0); }
+            public Map<String, Object> reading() { if (answered && Json.num(Host.now(), "stopLate", 0) > 0) { answered = false; stop.run(); } return Json.of("powerW", Json.of("watt", Json.num(Host.now(), "watt", 45L), "basis", "hardware-limit"), "osHeat", "none", "personIsUsingIt", face[0] != null && face[0].inUse() || Json.num(Host.now(), "inUse", 0) > 0); }
             public Model.Found model() { return models.find(catalogue, List.of(dir.toFile())); }
             public Chat.Engine engine() { return Json.num(Host.now(), "loading", 0) > 0 ? null : engine; }
             public void post(String t, String s, long until) throws java.io.IOException { mail.post(t, s, until); }
@@ -74,6 +77,7 @@ public final class Host {
         };
         var jobs = Runner.oneAtATime();
         Node node = new Node(store, ports, new Node.Net(Json.str(net, "loop"), Json.str(net, "desk"), Mail.Box.of(Json.map(net.get("box"))), buyers), jobs);
+        stop = () -> node.stop("pause");
         node.started();
         Runner runner = new Runner(node, mail, jobs);
         face[0] = new Face(new Face.Inside() { public Model.Found model() { return ports.model(); } public Chat.Engine engine() { return node.own.on() ? engine : null; } }, 0);
