@@ -1,0 +1,98 @@
+package network.awai.hataraku;
+
+import android.content.Context;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import java.io.File;
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+import java.security.KeyPairGenerator;
+import java.security.KeyStore;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.security.cert.Certificate;
+import java.security.spec.ECGenParameterSpec;
+import java.util.Arrays;
+import java.util.Map;
+import network.awai.hataraku.core.Consent;
+import network.awai.hataraku.core.Crypto;
+import network.awai.hataraku.core.Evm;
+import network.awai.hataraku.core.Json;
+import network.awai.hataraku.core.Records;
+import network.awai.hataraku.core.Store;
+
+/**
+ * Three keys that are never the same. The machine's key signs quotes and receipts by itself. The owner's key signs what only
+ * the owner may decide, and the key store lets it work only within {@link #PRESENT_SEC} after the screen lock was opened.
+ * The wallet gets what was earned. The first two never leave the key store.
+ */
+final class Keys {
+    private Keys() {}
+    private static final String STORE = "AndroidKeyStore", MACHINE = "machine", OWNER = "owner";
+    static final int PRESENT_SEC = 30;
+
+    private static KeyStore store() throws GeneralSecurityException {
+        KeyStore k = KeyStore.getInstance(STORE);
+        try { k.load(null); } catch (IOException e) { throw new GeneralSecurityException(e); }
+        return k;
+    }
+    private static PrivateKey make(String alias, KeyGenParameterSpec spec) throws GeneralSecurityException {
+        KeyPairGenerator g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, STORE);
+        g.initialize(spec);
+        return g.generateKeyPair().getPrivate();
+    }
+
+    /** Works before anybody has opened the screen lock, so the machine can go on by itself after a power cut. */
+    static Records.Signer machine() throws GeneralSecurityException {
+        if (!store().containsAlias(MACHINE)) make(MACHINE, new KeyGenParameterSpec.Builder(MACHINE, KeyProperties.PURPOSE_SIGN).setAlgorithmParameterSpec(new ECGenParameterSpec("ed25519")).setDigests(KeyProperties.DIGEST_NONE).build());
+        KeyStore k = store();
+        PrivateKey key = (PrivateKey) k.getKey(MACHINE, null);
+        Certificate c = k.getCertificate(MACHINE);
+        if (key == null || c == null) throw new GeneralSecurityException("no-machine-key");
+        return new Ed(Crypto.didOf(Crypto.ed25519Raw(c.getPublicKey())), key);
+    }
+    private record Ed(String did, PrivateKey key) implements Records.Signer {
+        @Override public String sign(byte[] payload) {
+            try { Signature s = Signature.getInstance("Ed25519"); s.initSign(key); s.update(payload); return Crypto.b64u(s.sign()); }
+            catch (GeneralSecurityException e) { throw new IllegalStateException("machine-key-does-not-sign", e); }
+        }
+    }
+
+    /**
+     * Throws UserNotAuthenticatedException on signing when the lock was not opened just now. That is what makes "present and
+     * verified" in {@link Consent#passkey} true.
+     *
+     * @param first only for a machine that has no owner yet: makes the key. When the key of an owner is gone, because the
+     *     screen lock was removed, a new one would be another owner, so none is made.
+     */
+    static Consent.OwnerKey owner(boolean first) throws GeneralSecurityException {
+        if (first) make(OWNER, new KeyGenParameterSpec.Builder(OWNER, KeyProperties.PURPOSE_SIGN).setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1")).setDigests(KeyProperties.DIGEST_SHA256)
+            .setUserAuthenticationRequired(true).setUserAuthenticationParameters(PRESENT_SEC, KeyProperties.AUTH_DEVICE_CREDENTIAL | KeyProperties.AUTH_BIOMETRIC_STRONG).build());
+        else if (!store().containsAlias(OWNER)) throw new GeneralSecurityException("no-owner-key");
+        KeyStore k = store();
+        PrivateKey key = (PrivateKey) k.getKey(OWNER, null);
+        byte[] spki = k.getCertificate(OWNER).getPublicKey().getEncoded(), point = Arrays.copyOfRange(spki, spki.length - 65, spki.length);
+        return new Consent.OwnerKey() {
+            @Override public byte[] point() { return point; }
+            @Override public byte[] sign(byte[] data) throws GeneralSecurityException { Signature s = Signature.getInstance("SHA256withECDSA"); s.initSign(key); s.update(data); return s.sign(); }
+        };
+    }
+
+    record Wallet(Records.Signer payee, String address) {
+        Map<String, Object> json() { return Json.of("payeeDid", payee.did(), "address", address); }
+    }
+    /**
+     * A wallet for the test ledger only. It lies in the storage that opens with the screen lock, not in a key store: Android
+     * has no key store for the curve of Ethereum. Nothing with a value may ever go to its address.
+     */
+    static Wallet testWallet(Context credentialStorage) throws GeneralSecurityException, IOException {
+        Store file = new Store(new File(credentialStorage.getFilesDir(), "test-wallet.json"));
+        if (Json.str(file.read(), "evm") == null) {
+            java.security.KeyPair p = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+            file.write(s -> { s.put("evm", Crypto.hex(Evm.secret())); s.put("payee", Crypto.b64u(p.getPrivate().getEncoded())); s.put("payeeDid", Crypto.didOf(Crypto.ed25519Raw(p.getPublic()))); });
+        }
+        Map<String, Object> s = file.read();
+        PrivateKey payee = java.security.KeyFactory.getInstance("Ed25519").generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(Crypto.unb64u(Json.str(s, "payee"))));
+        return new Wallet(new Ed(Json.str(s, "payeeDid"), payee), Evm.address(Crypto.unhex(Json.str(s, "evm"))));
+    }
+}

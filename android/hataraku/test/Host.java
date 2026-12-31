@@ -75,7 +75,7 @@ public final class Host {
         Node node = new Node(store, ports, new Node.Net(Json.str(net, "loop"), Json.str(net, "desk"), Mail.Box.of(Json.map(net.get("box"))), buyers), jobs);
         node.started();
         Runner runner = new Runner(node, mail, jobs);
-        face[0] = new Face(new Face.Inside() { public Model.Found model() { return ports.model(); } public Chat.Engine engine() { return node.ownUse() ? engine : null; } }, 0);
+        face[0] = new Face(new Face.Inside() { public Model.Found model() { return ports.model(); } public Chat.Engine engine() { return node.own.on() ? engine : null; } }, 0);
         System.out.println(Json.text(Json.of("ready", true, "unit", node.unit(), "door", face[0].port())));
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
         for (String l; (l = in.readLine()) != null; ) {
@@ -93,7 +93,7 @@ public final class Host {
                             "issuedAt", Consent.iso(now), "validUntil", Consent.iso(now + Consent.MAX_SEC), "server", terms);
                         node.agree(!Consent.accountOf(owner().point()).equals(node.state().get("account")) ? Records.claim(key, owner(), node.unit(), now) : null, Records.consent(owner(), node.unit(), d, proof));
                     }
-                    case "own" -> node.ownUse(w[1].equals("on"));
+                    case "own" -> node.own.set(w[1].equals("on"));
                     // Somebody else at the same machine, with a key of their own.
                     case "other" -> { Files.move(dir.resolve("owner"), dir.resolve("owner.0")); Files.move(dir.resolve("owner.point"), dir.resolve("owner.0.point")); }
                     case "back" -> { Files.move(dir.resolve("owner.0"), dir.resolve("owner"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); Files.move(dir.resolve("owner.0.point"), dir.resolve("owner.point"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
@@ -104,7 +104,7 @@ public final class Host {
                     case "crash" -> Runtime.getRuntime().halt(9);
                     default -> { }
                 }
-                back = Json.of("state", node.state(), "against", node.againstWork(), "problem", node.lastProblem, "working", (long) node.working(), "connected", runner.connected);
+                back = Json.of("state", node.state(), "against", node.againstWork(), "problem", node.lastProblem, "run", node.run(), "own", node.own.on(), "working", (long) node.working(), "connected", runner.connected);
             } catch (Exception e) { back = Json.of("error", String.valueOf(e.getMessage())); }
             System.out.println(Json.text(back));
         }

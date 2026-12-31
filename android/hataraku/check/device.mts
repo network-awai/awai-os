@@ -3,6 +3,7 @@
  * One Cuttlefish device of this task on gad: start it, stop it, talk to it (AWAI-4961). Virtual devices only.
  *
  *   node device.mts start --instance 4 --images <dir> --host <dir> [--memory 6144] [--cpus 4]
+ *   node device.mts cut   --instance 4            takes its power away in the middle of whatever it does, and starts it again
  *   node device.mts stop  --instance 4            stops this device and removes its files
  *   node device.mts adb   --instance 4 -- shell getprop ro.product.name
  *
@@ -10,8 +11,8 @@
  * carrier on its tap), and the files live in a folder of their own under /dev/shm. It keeps 35 GB of the disk and 12 GiB of
  * memory free.
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -20,11 +21,24 @@ const { values: a, positionals } = parseArgs({ allowPositionals: true, options: 
 const [verb, ...rest] = positionals, n = Number(a.instance);
 if (!Number.isInteger(n) || n < 2 || n > 10) throw new Error("--instance is 2 to 10; 1 belongs to somebody else");
 const run = `/dev/shm/awai-4961-cf-${n}`, note = join(run, "device.json"), port = 6519 + n, tap = `/sys/class/net/cvd-mtap-${String(n).padStart(2, "0")}/carrier`;
-const noted = (): { host: string } => JSON.parse(readFileSync(note, "utf8")) as { host: string };
+interface Note { host: string; images: string; memory?: string; cpus?: string }
+const noted = (): Note => JSON.parse(readFileSync(note, "utf8")) as Note;
 const env = (host: string, images?: string): NodeJS.ProcessEnv => ({ PATH: "/usr/bin:/bin", HOME: run, TMPDIR: join(run, "tmp"), ANDROID_HOST_OUT: host, ANDROID_ADB_SERVER_PORT: String(15000 + n), ...(images ? { ANDROID_PRODUCT_OUT: images } : {}) });
 const listens = (): Promise<boolean> => new Promise((ok) => { const s = connect(port, "127.0.0.1"); s.once("connect", () => { s.destroy(); ok(true); }); s.once("error", () => ok(false)); });
 const freeGB = (): number => { const f = statfsSync("/"); return (f.bavail * f.bsize) / 1e9; };
 const memGiB = (): number => Number(/MemAvailable:\s+(\d+)/.exec(readFileSync("/proc/meminfo", "utf8"))![1]) / 2 ** 20;
+
+/** With the disk of the last time when there is one. */
+const launch = (d: Note, stay = true): void => {
+  // Into a file: what stays running keeps the lines of its parent open, and a pipe would be waited for.
+  const from = Date.now(), log = openSync(join(run, "launch.log"), "w");
+  const how = ["--daemon", "--report_anonymous_usage_stats=n", "--vm_manager=crosvm", "--enable_sandbox=false", "--gpu_mode=gfxstream_guest_angle", "--x_res=1920", "--y_res=1080", "--dpi=160", `--cpus=${d.cpus ?? a.cpus}`, `--memory_mb=${d.memory ?? a.memory}`, `--base_instance_num=${n}`, `--system_image_dir=${d.images}`];
+  if (!stay) { spawn(join(d.host, "bin/launch_cvd"), how, { cwd: run, env: env(d.host, d.images), stdio: ["ignore", log, log], detached: true }).unref(); return; }
+  const r = spawnSync(join(d.host, "bin/launch_cvd"), how, { cwd: run, env: env(d.host, d.images), stdio: ["ignore", log, log], timeout: 240_000 });
+  console.log(JSON.stringify({ rc: r.status, seconds: Math.round((Date.now() - from) / 100) / 10, tail: r.status ? readFileSync(join(run, "launch.log"), "utf8").slice(-800) : "" }));
+};
+/** The process that is this device: its control socket lies in this task's own folder. */
+const machines = (): number[] => readdirSync("/proc").filter((p) => /^\d+$/.test(p)).filter((p) => { try { const c = readFileSync(`/proc/${p}/cmdline`, "utf8"); return /\/crosvm\0/.test(c.slice(0, 400)) && c.includes("\0run\0") && c.includes(`--socket=${run}/`) && c.includes(`/cvd-${n}/`); } catch { return false; } }).map(Number);
 
 if (verb === "start") {
   if (!a.images || !a.host) throw new Error("--images and --host are needed");
@@ -32,11 +46,14 @@ if (verb === "start") {
   if (existsSync(run) || carrier === "1" || await listens()) throw new Error(`instance ${n} is in use`);
   if (freeGB() < 35.5 || memGiB() < Number(a.memory) / 1024 + 12) throw new Error(`not enough room: ${freeGB().toFixed(1)} GB of disk, ${memGiB().toFixed(1)} GiB of memory`);
   mkdirSync(join(run, "tmp"), { recursive: true });
-  writeFileSync(note, JSON.stringify({ host: a.host, images: a.images, startedAt: new Date().toISOString() }));
-  const from = Date.now();
-  const r = spawnSync(join(a.host, "bin/launch_cvd"), ["--daemon", "--report_anonymous_usage_stats=n", "--vm_manager=crosvm", "--enable_sandbox=false", "--gpu_mode=gfxstream_guest_angle", "--x_res=1920", "--y_res=1080", "--dpi=160", `--cpus=${a.cpus}`, `--memory_mb=${a.memory}`, `--base_instance_num=${n}`, `--system_image_dir=${a.images}`], { cwd: run, env: env(a.host, a.images), encoding: "utf8", timeout: 240_000 });
-  writeFileSync(join(run, "launch.log"), `${r.stdout}\n${r.stderr}`);
-  console.log(JSON.stringify({ rc: r.status, seconds: Math.round((Date.now() - from) / 100) / 10, tail: r.status ? r.stderr.slice(-800) : "" }));
+  const d = { host: a.host, images: a.images, memory: a.memory!, cpus: a.cpus! };
+  writeFileSync(note, JSON.stringify({ ...d, startedAt: new Date().toISOString() }));
+  launch(d);
+} else if (verb === "cut") {
+  const d = noted(), all = machines();
+  if (all.length) for (const p of all) process.kill(p, "SIGKILL");
+  spawnSync(join(d.host, "bin/stop_cvd"), [], { env: env(d.host), stdio: "ignore", timeout: 60_000 });
+  launch(d, false);
 } else if (verb === "stop") {
   if (existsSync(note)) spawnSync(join(noted().host, "bin/stop_cvd"), [], { env: env(noted().host), encoding: "utf8", timeout: 120_000 });
   rmSync(run, { recursive: true, force: true });
@@ -46,4 +63,4 @@ if (verb === "start") {
   if (!existsSync(join(run, "connected"))) { execFileSync(join(host, "bin/adb"), ["connect", `127.0.0.1:${port}`], { env: env(host), stdio: "ignore" }); }
   const r = spawnSync(join(host, "bin/adb"), ["-s", `127.0.0.1:${port}`, ...rest], { env: env(host), stdio: "inherit", timeout: 600_000 });
   process.exitCode = r.status ?? 1;
-} else throw new Error("start, stop or adb");
+} else throw new Error("start, cut, stop or adb");

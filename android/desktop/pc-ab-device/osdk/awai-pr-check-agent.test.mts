@@ -342,3 +342,31 @@ test("the generated ontology does not go to the model", () => {
   assert.equal(r.left, 1);
   assert.doesNotMatch(r.text, /ontology\.json/);
 });
+
+test("seven red checks are all read, and their logs share the room", () => {
+  const red = Array.from({ length: 7 }, (_, i) => ({ job: `job-${i}`, step: "test", tail: `${"word ".repeat(2_000)}\nError: cause ${i}` })), files = changedLines(DIFF);
+  const asked = question("t", red, files)[1]!.content;
+  for (const [i] of red.entries()) assert.match(asked, new RegExp(`Error: cause ${i}`));
+  assert.ok(asked.length < 45_000, String(asked.length));
+  const answer = JSON.stringify({ checks: red.map((c) => ({ name: c.job, line: "x", reason: `It is ${c.job}.` })), places: [] });
+  assert.equal(readAnswer(answer, red, files)!.checks.length, 7);
+});
+
+test("a value whose name was cut off does not reach the model", () => {
+  const files = changedLines(DIFF), value = "plum-river-seven", line = `${["to", "ken"].join("")}=${value}`, end = "Error: the cause";
+  const sent = (tail: string, checks: number) => question("t", Array.from({ length: checks }, (_, i) => ({ job: `job-${i}`, step: null, tail })), files)[1]!.content;
+  // cut here: 7 checks have 5,714 characters each, and the cut falls behind the name
+  const room = Math.floor(40_000 / 7);
+  for (let into = 1; into <= line.length; into++) {
+    const rest = "a\n".repeat(room).slice(0, room - (line.length - into) - 1 - end.length - 1);
+    const asked = sent(`start\n${line}\n${rest}\n${end}`, 7);
+    assert.match(asked, /Error: the cause/);
+    assert.doesNotMatch(asked, /plum|river|seven/, `cut at ${into}`);
+  }
+  // cut on gad: the text begins in the middle of the value
+  const asked = sent(`river-seven\n${"a\n".repeat(3_990)}${end}`, 1);
+  assert.match(asked, /Error: the cause/);
+  assert.doesNotMatch(asked, /river|seven/);
+  const half = `river-seven Error: x\n${"a\n".repeat(3_990)}`;
+  assert.doesNotMatch(readAnswer(JSON.stringify({ checks: [{ name: "job", line: "river-seven Error: x", reason: "It is x." }], places: [] }), [{ job: "job", step: null, tail: half }], files)!.checks[0]!.line ?? "", /river|seven/);
+});
