@@ -162,7 +162,7 @@
     <string name="net_key_v">使うには鍵が必要です。鍵は、この次の画面に出ます。使わせたい人にだけ伝えてください。</string>
     <string name="net_far">インターネット</string>
     <string name="net_far_v">インターネットからは、鍵があっても使えません。</string>
-    <string name="net_stop_v">「閉じる」を 1 回押すと、すぐに使えなくなります。閉じるまでは、電源を入れ直しても使えます。</string>
+    <string name="net_stop_v">「閉じる」を 1 回押すと、すぐに使えなくなります。閉じるまでは、電源を入れ直しても、別のネットワークにつないでも、開いたままです。</string>
     <string name="net_plain">この接続は暗号化されません。</string>
     <string name="net_plain_body">同じネットワークの中で通信を盗み見できる人には、質問と鍵を読まれます。信頼できるネットワークだけで使ってください。</string>
     <string name="net_pin">画面ロックで本人だと確かめます。</string>

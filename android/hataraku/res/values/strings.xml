@@ -162,7 +162,7 @@
     <string name="net_key_v">They need a key. You see it on the next page. Give it only to people who may use this AI.</string>
     <string name="net_far">Internet</string>
     <string name="net_far_v">Nobody can use it from the internet, not even with the key.</string>
-    <string name="net_stop_v">Press “Close” once and it ends at once. Until then it also stays open after a restart.</string>
+    <string name="net_stop_v">Press “Close” once and it ends at once. Until then it stays open, also after a restart and in another network.</string>
     <string name="net_plain">This connection is not encrypted.</string>
     <string name="net_plain_body">Anyone who can listen in on the same network can read the questions and the key. Use it only in a network you trust.</string>
     <string name="net_pin">The screen lock confirms that it is you.</string>

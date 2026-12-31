@@ -179,6 +179,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         if (place == null) { System.out.println("SKIPPED the door to the network: this computer has no private address"); return; }
         // An engine that answers in two halves, the second one when the test says so.
         java.util.concurrent.Semaphore go = new java.util.concurrent.Semaphore(0, true), began = new java.util.concurrent.Semaphore(0);
+        java.util.concurrent.atomic.AtomicInteger ended = new java.util.concurrent.atomic.AtomicInteger();
         Chat.Engine engine = () -> new Chat.Line() {
             private final byte[] half = Crypto.utf8("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nhalf");
             private int part;
@@ -187,7 +188,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
                 public int read(byte[] b, int from, int n) { if (part++ == 0) { began.release(); System.arraycopy(half, 0, b, from, half.length); return half.length; } if (part > 2) return -1; go.acquireUninterruptibly(); b[from] = '!'; return 1; }
             }; }
             public java.io.OutputStream out() { return java.io.OutputStream.nullOutputStream(); }
-            public void close() { }
+            public void close() { ended.incrementAndGet(); }
         };
         Path f = Files.createTempFile("lan", ".json"); Files.delete(f);
         Lan lan = new Lan(new Store(f.toFile()));
@@ -204,6 +205,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             is("network, wrong key", 401, status(at, at, Lan.newKey()));
             is("network, a name that points here", 403, status(at, "ai.example:" + face.port(), key));
             is("network, key", 200, status(at, at, key));
+            long since = System.nanoTime();
+            try (java.net.Socket slow = to(at)) { slow.setSoTimeout(20_000); slow.getOutputStream().write(Crypto.utf8("GET /v1/models HTTP/1.1\r\nHost: ")); is("no key within the time", -1, slow.getInputStream().read()); }
+            is("and that is five seconds", true, System.nanoTime() - since < 9_000_000_000L);
             is("own programs need no key", 200, status(own, own, null));
             String card = (String) ask(to(at), at, key, "/.well-known/agent-card.json", null)[1];
             is("the card says where, and that a key is needed", true, card.contains("http://" + at + "/v1/") && card.contains("\"bearer\""));
@@ -233,7 +237,9 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
             go.drainPermits(); began.drainPermits();
             var last = all.submit(() -> ask(to(at), at, next, "/v1/chat/completions", q));
             began.acquire();
+            int before = ended.get();
             lan.close(); is("closed from the press on", null, lan.digest()); face.network(place, lan.digest());
+            is("the engine stops working for the one that was cut off", true, ended.get() > before);
             is("a question is cut off when the door closes", false, ((String) last.get()[1]).endsWith("half!"));
             is("network, closed again", -1, status(at, at, next)); is("where, when closed", null, face.networkAddress());
             is("own programs go on", 200, status(own, own, null));
