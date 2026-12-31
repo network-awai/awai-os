@@ -4,7 +4,7 @@
  *
  * Root for adb has to be switched on in the developer options once.
  *
- *   node android/hataraku/check/app.mts --apex <checkout of network-awai-apex> --adb "<command that runs adb>" --power "<command that cuts it>" --keys <folder of the desk> [--only text] [--out record.json]
+ *   node android/hataraku/check/app.mts --apex <checkout of network-awai-apex> --adb "<command that runs adb>" --power "<command that cuts it>" --keys <folder of the desk> [--only text] [--out record.json] [--pictures folder]
  *
  * The desk is a new one each time, so the app starts without the agreement of the last time.
  * The app is a --debug build with the network.json of that folder, and its model file is in place. The mailbox and the desk run
@@ -12,11 +12,11 @@
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, power: { type: "string" }, only: { type: "string" }, out: { type: "string" } } });
+const { values: a } = parseArgs({ options: { apex: { type: "string" }, adb: { type: "string" }, keys: { type: "string" }, power: { type: "string" }, only: { type: "string" }, out: { type: "string" }, pictures: { type: "string" } } });
 const apex = resolve(a.apex!), { Desk, buy } = await import(join(apex, "ontology/lib/agent-server-desk.mts")), { anvilChain, readKeys } = await import(join(apex, "ontology/scripts/agent-server-desk.mts")), { LOOP_POLICY } = await import(join(apex, "ontology/otehon/ai-server-loop.mts"));
 const { createMailbox, MAX_BODY } = await import("../../../deploy/awai-mailbox/mailbox.mts"), { serve } = await import("../../../deploy/topic-node/http.mts");
 const PORT = 18961, APP = "network.awai.hataraku", DATA = `/data/user_de/0/${APP}/files`, PIN = "4961", wait = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
@@ -45,6 +45,22 @@ const present = (): Promise<string> => sh(`input keyevent KEYCODE_SLEEP; sleep 1
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
 const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped"].includes(r.lending.run)) { await present(); r = await report("agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
 const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it." }], { maxTokens: tokens, timeoutSec: 240, ...more });
+
+// ---------------------------------------------------------------- the screen
+
+const texts = (dir: string): Record<string, string> => Object.fromEntries([...readFileSync(join(import.meta.dirname, "../res", dir, "strings.xml"), "utf8").matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1]!, m[2]!]));
+const JA = texts("values-ja"), EN = texts("values");
+interface Seen { readonly text: string; readonly on: boolean; readonly checked: boolean; readonly x: number; readonly y: number }
+const look = async (): Promise<Seen[]> => { const x = await sh("uiautomator dump /data/local/tmp/awai-4961-u.xml >/dev/null 2>&1; cat /data/local/tmp/awai-4961-u.xml; rm -f /data/local/tmp/awai-4961-u.xml"), of = (n: string, k: string): string => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ""; return [...x.matchAll(/<node [^>]*>/g)].map(([n]) => { const [l, t, r, b] = of(n, "bounds").match(/\d+/g)!.map(Number) as [number, number, number, number]; return { text: of(n, "text").replace(/&#10;/g, "\n").replace(/&amp;/g, "&"), on: of(n, "enabled") === "true", checked: of(n, "checked") === "true", x: (l + r) >> 1, y: (t + b) >> 1 }; }).filter((n) => n.text); };
+const shows = (text: string, sec = 20): Promise<Seen> => until(`"${text}" on the screen`, async () => (await look()).find((n) => n.text === text || n.text.includes(text) && text.length > 12), sec);
+const press = async (text: string): Promise<void> => { const n = await until(`"${text}" to press`, async () => (await look()).find((s) => s.text === text && s.on), 20); await sh(`input tap ${n.x} ${n.y}`); };
+const picture = async (name: string): Promise<void> => { if (!a.pictures) return; await wait(600); mkdirSync(a.pictures, { recursive: true }); const [p, ...r] = a.adb!.split(" "); writeFileSync(join(a.pictures, `${name}.png`), spawnSync(p!, [...r, "exec-out", "screencap", "-p"], { maxBuffer: 64 << 20, timeout: 60_000 }).stdout); };
+const show = async (lang = "ja"): Promise<void> => { await unlock(); await sh(`cmd locale set-app-locales ${APP} --user 0 --locales ${lang}; am start -n ${APP}/.MainActivity >/dev/null; sleep 2`); };
+/** The system asks for the PIN; this is the owner typing it. */
+const pin = (): Promise<string> => sh(`sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2`);
+/** Nothing agreed and nothing asked, as after the first power-on. */
+const fresh = async (): Promise<void> => { await sh(`am force-stop ${APP}; rm -f ${DATA}/state.json; pm revoke ${APP} android.permission.POST_NOTIFICATIONS 2>/dev/null; am start-foreground-service -n ${APP}/.ServerService`); await until("own use", async () => (await report())?.own.engine?.ready, 90); };
+const agreeOnScreen = async (): Promise<void> => { await press(JA.ask_yes!); await pin(); await until("the agreement", async () => (await report()).lending.run === "on", 20); if ((await look()).every((n) => n.text !== JA.s_lend)) { await sh("input keyevent KEYCODE_BACK"); await wait(800); } };
 
 const tests: Record<string, () => Promise<void>> = {
   "after the power comes on, its own programs are answered without a press and before the lock is opened": async () => {
@@ -111,6 +127,51 @@ const tests: Record<string, () => Promise<void>> = {
     await report("stop"); await until("the service to end", async () => (await report()) === null, 30); await cut(); await booted(); await wait(8000);
     assert.equal(await report(), null); assert.match(await ask(), / 000$/);
     await sh(`am start-foreground-service -n ${APP}/.ServerService; sleep 1`); await report("own", "on"); await until("own use again", async () => { await sh(`am start-foreground-service -n ${APP}/.ServerService`); return (await report())?.own.engine?.ready; }, 90);
+  },
+  "screen: the agreement, a choice of hours, and no lending without the lock": async () => {
+    await fresh(); await show(); await shows(JA.ask_title!); await picture("01-agreement-ja");
+    const read = new Set((await look()).map((n) => n.text)); await sh("input swipe 960 800 960 200 300; sleep 1"); (await look()).forEach((n) => read.add(n.text));
+    for (const k of ["ask_first", "ask_lead", "ask_point_idle", "ask_point_stop", "ask_point_income", "t_turn_v", "t_stop_v", "t_whom_v", "t_text_v", "t_read_v", "t_earn_v", "t_wallet_v", "ask_pin"]) assert.ok([...read].some((t) => t.includes(JA[k]!)), `${k} is not on the screen`);
+    assert.ok([...read].some((t) => t.includes("120 W")), "the power of this processor");
+    await sh("input swipe 960 200 960 800 300; sleep 1"); await press(JA.t_when_night!); await press(JA.ask_yes!); await wait(2500); await picture("02-lock"); await sh("input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1");
+    assert.equal((await report()).lending.run, "new", "nothing was agreed"); await show(); await shows(JA.ask_title!);
+    if (!(await look()).find((n) => n.text === JA.t_when_night)!.checked) await press(JA.t_when_night!);
+    await agreeOnScreen(); const r = await report(); assert.equal(r.lending.night, true); await shows(JA.s_lend!); await picture("03-night-ja");
+  },
+  "screen: take back, agree for the whole day, a job, stop, and go on": async () => {
+    await show(); if ((await report()).lending.run === "on") await press(JA.a_end!); await until("the end", async () => (await report()).lending.run !== "on", 10);
+    await shows(JA.a_look!); await picture("04-own-only-ja"); await press(JA.a_look!); await shows(JA.ask_title!); await press(JA.t_when_always!); await agreeOnScreen();
+    const r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); await shows(JA.c_waiting!);
+    await job(r.lending.unit, 300); await shows(JA.r_done!, 40); await picture("05-running-ja");
+    await press(JA.a_stop!); await until("the stop", async () => (await report()).lending.run === "paused", 10); await shows(JA.b_paused!); await picture("06-stopped-ja");
+    await press(JA.a_again!); await pin(); await until("jobs again", async () => serving(await report()), 60);
+  },
+  "screen: another wallet, only with the lock": async () => {
+    await show(); await lend(); const was = (await report()).lending.wallet; await press(JA.d_wallet_change!); await wait(1500); await sh("input keyevent KEYCODE_BACK; sleep 1; input keyevent KEYCODE_BACK; sleep 1"); assert.equal((await report()).lending.wallet, was);
+    await show(); await press(JA.d_wallet_change!); await pin(); const now = await until("the new wallet", async () => { const w = (await report()).lending; return !w.walletNext && w.wallet !== was && w.wallet; }, 60); await shows(now as string);
+    const { lending } = await report(); await job(lending.unit, 64); await until("the money at the new wallet", () => (desk.ledger.state.units[lending.unit]!.paidTo[now as string] ?? 0) > 0, 60);
+  },
+  "screen: seven days before the end it says so, on the page and as a notice": async () => {
+    await show(); await lend(); await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); const day = Number((await sh("date +%s")).trim());
+    try { await sh(`settings put global auto_time 0; date -s @${day + 84 * 86_400} >/dev/null`); await until("the notice", async () => (await sh("dumpsys notification --noredact")).includes(JA.p_soon!.split("%1$s")[1]!), 40); await show(); await shows(JA.p_soon_again!); await picture("07-ends-soon-ja"); }
+    finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); }
+  },
+  "screen: no model file, and one from a folder": async () => {
+    const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
+    try {
+      await show(); await shows(JA.p_no_model!, 60); await picture("08-no-model-ja"); await press(JA.p_model_pick!); await wait(3000); await picture("09-choose");
+      if (!(await look()).some((n) => n.text === f)) { await sh(`am force-stop com.android.documentsui`); throw new Error("the file is not offered"); }
+      await press(f); await until("the model in place", async () => { const x = await report(); return x.model.problem === null && x.own.engine?.ready; }, 120); await shows(JA.b_own!);
+    } finally { await sh(`[ -f ${DATA}/models/${f} ] || { cp /data/media/0/Download/${f} ${DATA}/models/${f}; chown $(stat -c %u:%g ${DATA}) ${DATA}/models/${f}; restorecon ${DATA}/models/${f}; }; rm -f /data/media/0/Download/${f}`); }
+  },
+  "screen: stop everything, and own use again": async () => {
+    await show(); await press(JA.a_all!); await until("everything to stop", async () => { const r = await report(); return !r || !r.own.on && r.lending.run !== "on"; }, 20); await shows(JA.a_own_start!); await picture("10-all-stopped-ja"); assert.match(await ask(), / 000$/);
+    await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.match(await ask(), /Tokyo.* 200$/s);
+  },
+  "screen: English, dark, and as narrow as a phone": async () => {
+    await fresh(); await show("en"); await shows(EN.ask_title!); await picture("11-agreement-en"); await press(EN.ask_no!); await shows(EN.a_look!); await picture("12-own-only-en");
+    try { await sh("cmd uimode night yes; sleep 2"); await picture("13-dark-en"); await sh("cmd uimode night no; wm size 822x1720; wm density 320; sleep 3"); await show(); await shows(JA.s_own!); await picture("14-phone-ja"); await press(JA.a_look!); await shows(JA.ask_title!); await picture("15-agreement-phone-ja"); }
+    finally { await sh("cmd uimode night no; wm size reset; wm density reset; sleep 2"); }
   },
 };
 
