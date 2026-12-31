@@ -245,6 +245,12 @@ const tests: Record<string, () => Promise<void>> = {
     assert.equal((await near(null))[0], 401, "somebody else in the network, without the key"); assert.equal((await near("0000-".repeat(7) + "0000"))[0], 401, "a wrong key"); assert.equal((await near(null, [], "/v1/models"))[0], 401); assert.equal((await near(null, [], "/health"))[0], 401);
     assert.equal((await near(key, ["-H", "Origin: https://example.com"]))[0], 403, "a web page"); assert.equal((await near(key, ["-H", "Host: ai.example:18900"]))[0], 403, "a name that points here");
     const [status, text] = await near(key); assert.equal(status, 200); assert.match(text, /Tokyo/); assert.match(await ask(), /Tokyo.* 200$/s);
+    // The engine says how much of a question it still knew. Another computer must not learn from that what was asked here, nor a program here what another computer asked.
+    const known = (o: string): number => Number(/"(?:cached_tokens|cache_n)":(\d+)/.exec(o)?.[1] ?? 0); await ask(); const alike = known(await ask()), theirs = known((await near(key))[1]), after = known(await ask());
+    assert.ok(alike > 5, `the engine does remember for own programs: ${alike}`); assert.deepEqual([theirs, after], [0, 0], "nothing is remembered from here to there, or back"); notes.remembered = { own: alike, theirs, after };
+    assert.equal((await near(key, ["-d", '{"messages":[{"role":"user","content":"x"}],"tools":[]}'], "/v1/chat/completions?"))[0], 400, "no tools");
+    // Four from another address that say nothing. They are the device itself here, and the one with the key is the other computer.
+    const silent = sh(`for i in 1 2 3 4 5 6; do (sleep 4 | nc ${await lan()} 18900 >/dev/null 2>&1) & done; wait`); await wait(1500); assert.equal((await near(key, [], "/v1/models"))[0], 200, "who is silent keeps nobody out"); await silent;
     await press(JA.net_renew!); await pin(); const next = await until("another key", async () => { const k = await keyOnScreen(); return k !== key && k; }, 20); assert.equal((await near(key))[0], 401, "the old key"); assert.equal((await near(next))[0], 200);
     await sh("input keyevent KEYCODE_HOME; sleep 2"); await show(); await shows(JA.net_show!); assert.ok(!(await look()).some((n) => n.text === next), "the key is not on the screen when somebody comes back");
     await cut(); await until("the open door after the power came back", async () => (await near(next))[0] === 200, 180); assert.equal((await sh("am get-started-user-state 0")).trim(), "RUNNING_LOCKED"); assert.equal((await near(null))[0], 401); await booted();
