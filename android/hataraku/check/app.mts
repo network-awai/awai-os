@@ -51,8 +51,9 @@ const cut = async (): Promise<void> => {
 };
 /** Types the PIN only into the lock. On an open screen its Enter would press the button that has the focus. */
 const unlock = (): Promise<string> => sh(`input keyevent KEYCODE_WAKEUP; sleep 1; if dumpsys window | grep -q isKeyguardShowing=true; then wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 2; fi`);
-/** Locks and opens again, because the owner's key works for 30 seconds after that only. */
-const present = (): Promise<string> => sh(`input keyevent KEYCODE_SLEEP; sleep 1; input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 1; input text ${PIN}; input keyevent KEYCODE_ENTER; sleep 1`);
+/** Locks and opens again, because the owner's key works for 30 seconds after that only. A busy host draws the lock late, and a PIN typed before it is there opens nothing. */
+const locked = async (yes: boolean): Promise<void> => { await until(`the lock to be ${yes ? "shut" : "open"}`, async () => (await sh("dumpsys window")).includes(`isKeyguardShowing=${yes}`), 20); };
+const present = async (): Promise<void> => { await sh("input keyevent KEYCODE_SLEEP"); await locked(true); await sh(`sleep 1; input keyevent KEYCODE_WAKEUP; sleep 1; wm dismiss-keyguard; sleep 2; input text ${PIN}; input keyevent KEYCODE_ENTER`); await locked(false); };
 const serving = (r: Report): boolean => Boolean(r && !r.lending.against.length && r.lending.line && desk.ledger.state.units[r.lending.unit]?.status === "serving" && desk.machines.get(r.lending.unit)?.offer);
 const lend = async (): Promise<string> => { let r = await report(); if (!serving(r)) { if (["new", "stopped"].includes(r.lending.run)) { await present(); r = await report("agree"); assert.equal(r.error, null, r.error); } r = await until("the machine to take jobs", async () => { const x = await report(); return serving(x) && x; }, 90); } return r.lending.unit; };
 const job = (unit: string, tokens = 48, more: object = {}): Promise<any> => buy(desk, unit, [{ role: "user", content: "Write a long story about a fisherman in ten chapters of ten long sentences each. Do not shorten it." }], { maxTokens: tokens, timeoutSec: 240, ...more });
