@@ -23,6 +23,8 @@ test("every text of the screen is there in both languages, with the same places 
   const read = (f: string): string => readFileSync(join(here, "..", f), "utf8"), texts = (dir: string): Map<string, string> => new Map([...read(`res/${dir}/strings.xml`).matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1]!, [...m[2]!.matchAll(/%\d\$[sd]/g)].map((x) => x[0]).sort().join()]));
   const en = texts("values"), used = [...read("src/network/awai/hataraku/core/Show.java").matchAll(/"([a-z]_[a-z_]+)"/g)].map((m) => m[1]!);
   assert.deepEqual([...en].sort(), [...texts("values-ja")].sort());
+  // How long the asker has to confirm stands in the text as a word. The fee is filled in from Records.
+  assert.equal((JSON.parse(read("test/vectors.json")) as { policy: { answerSec: number } }).policy.answerSec, 86_400); assert.match(read("res/values-ja/strings.xml"), /t_earn_v">[^<]*1 日以内/); assert.match(read("res/values/strings.xml"), /t_earn_v">[^<]*within a day/);
   assert.ok(used.length > 40); assert.deepEqual(used.filter((k) => !en.has(k)), []);
 });
 

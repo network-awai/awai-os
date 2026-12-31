@@ -48,7 +48,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import network.awai.hataraku.core.Consent;
 import network.awai.hataraku.core.Json;
-import network.awai.hataraku.core.Node;
+import network.awai.hataraku.core.Records;
 import network.awai.hataraku.core.Show;
 
 /**
@@ -72,6 +72,7 @@ public final class MainActivity extends Activity {
     /** Texts for the last press that did not work; 0 for none. */
     private int trouble, troubleBody;
     private LinearLayout main, foot;
+    private View edge;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -94,7 +95,7 @@ public final class MainActivity extends Activity {
         foot = wide() ? row(16) : column(8);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(dp(16), dp(12), dp(16), dp(12));
-        View edge = new View(this);
+        edge = new View(this);
         edge.setBackgroundColor(getColor(R.color.border));
         root.addView(head);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -102,6 +103,7 @@ public final class MainActivity extends Activity {
         root.addView(foot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.setOnApplyWindowInsetsListener((v, i) -> { android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); v.setPadding(s.left, s.top, s.right, s.bottom); return WindowInsets.CONSUMED; });
         main.addView(text(getString(R.string.s_starting), 16, R.color.muted, false));
+        shut();
         setContentView(root);
     }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("look", look); b.putBoolean("net", net); b.putBoolean("night", night); }
@@ -122,29 +124,32 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> { state = r; draw(); });
         } catch (IOException | RuntimeException e) { Log.w("hataraku", "the screen could not read the state", e); }
     }
-    /** Does what a press asks for, and shows at once what came of it. */
+    /** Does what a press asks for, and shows at once what came of it. One at a time: a second press starts nothing twice. */
     private void act(Work w) {
         if (back == null || busy) return;
         busy = true; trouble = 0;
-        back.execute(() -> {
-            int title = 0, body = 0;
-            try { w.run(); if (machine.wanted()) runOnUiThread(() -> { if (back != null) ServerService.start(this); }); }
-            catch (Exception e) {
-                Log.w("hataraku", "a press did not work", e);
-                boolean gone = e instanceof KeyPermanentlyInvalidatedException || e instanceof GeneralSecurityException && "no-owner-key".equals(e.getMessage());
-                title = gone ? R.string.p_owner_gone : R.string.p_failed; body = gone ? R.string.p_owner_gone_body : R.string.p_failed_body;
-            }
-            int t = title, u = body;
-            runOnUiThread(() -> { busy = false; trouble = t; troubleBody = u; });
-            read();
-        });
+        back.execute(() -> { attempt(w, () -> busy = false); read(); });
+    }
+    /** What stops or refuses waits for nothing, not even for another press that is worked on. */
+    private void atOnce(Work w) { trouble = 0; new Thread(() -> { attempt(w, () -> { }); read(); }, "stop").start(); }
+    private void attempt(Work w, Runnable done) {
+        int title = 0, body = 0;
+        try { w.run(); if (machine.wanted()) runOnUiThread(() -> { if (back != null) ServerService.start(this); }); }
+        catch (Exception e) {
+            Log.w("hataraku", "a press did not work", e);
+            boolean gone = e instanceof KeyPermanentlyInvalidatedException || e instanceof GeneralSecurityException && "no-owner-key".equals(e.getMessage());
+            // When a stop came in between, the person sees what they pressed last.
+            if (!Machine.stopped(e)) { title = gone ? R.string.p_owner_gone : R.string.p_failed; body = gone ? R.string.p_owner_gone_body : R.string.p_failed_body; }
+        }
+        int t = title, u = body;
+        runOnUiThread(() -> { done.run(); trouble = t; troubleBody = u; });
     }
     /** Asks for the screen lock. The owner's key works only right after it, so this is the lock itself and not only a picture of it. */
-    private void present(int title, Work then) {
+    private void present(int title, int notDone, Work then) {
         new BiometricPrompt.Builder(this).setTitle(getString(title)).setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG | Authenticators.DEVICE_CREDENTIAL).build()
             .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { act(then); }
-                @Override public void onAuthenticationError(int code, CharSequence why) { trouble = R.string.p_failed; troubleBody = R.string.p_failed_body; draw(); }
+                @Override public void onAuthenticationError(int code, CharSequence why) { trouble = notDone; troubleBody = 0; draw(); }
             });
     }
 
@@ -158,14 +163,15 @@ public final class MainActivity extends Activity {
         boolean canLend = lend.get("problem") == null && Boolean.TRUE.equals(state.get("server"));
         boolean agreement = canLend && (look || !Boolean.TRUE.equals(state.get("asked")) && "new".equals(Json.str(lend, "run")));
         // Drawing again takes the place of the reader away, so it happens only when something else is to be read.
-        String now = Json.text(Json.of("s", agreement ? Json.of("no", state.get("no"), "m", state.get("model"), "o", ownRuns()) : state, "a", agreement, "net", net, "key", key, "n", night, "t", (long) trouble));
+        String now = Json.text(Json.of("s", agreement ? Json.of("no", state.get("no"), "m", state.get("model"), "o", ownRuns(), "u", state.get("unsaved"), "d", date(ends())) : state, "a", agreement, "net", net, "key", key, "n", night, "t", (long) trouble));
         if (now.equals(drawn)) return;
         drawn = now;
         View had = getCurrentFocus();
         int focus = had == null ? View.NO_ID : had.getId();
         main.removeAllViews(); foot.removeAllViews();
-        if (trouble != 0) banner("warn", getString(trouble), getString(troubleBody), 0, null);
+        if (trouble != 0) banner("warn", getString(trouble), troubleBody == 0 ? null : getString(troubleBody), 0, null);
         if (agreement) agreement(); else if (net && Show.network(state) == null) others(); else running(Show.of(state, System.currentTimeMillis() / 1000), lend);
+        shut();
         View again = focus == View.NO_ID ? null : getWindow().getDecorView().findViewById(focus);
         if (again != null) again.requestFocus();
     }
@@ -188,7 +194,7 @@ public final class MainActivity extends Activity {
             if (checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) letIn(); else requestPermissions(new String[] {Manifest.permission.ACCESS_LOCAL_NETWORK}, NETWORK);
         }), 16);
     }
-    private void letIn() { present(R.string.net_pin_title, () -> { machine.openNetwork(); showKey(); }); }
+    private void letIn() { int pressed = machine.networkPressed(); present(R.string.net_pin_title, R.string.p_not_confirmed, () -> { machine.openNetwork(pressed); showKey(); }); }
     private void showKey() throws IOException { String k = machine.networkKey(); runOnUiThread(() -> { net = false; key = k; }); }
     @Override public void onRequestPermissionsResult(int request, String[] asked, int[] given) {
         super.onRequestPermissionsResult(request, asked, given);
@@ -202,13 +208,19 @@ public final class MainActivity extends Activity {
         if (at != null) { TextView t = text("http://" + at + "/v1", 16, R.color.text, false); t.setTextIsSelectable(true); add(c, t, 8); }
         if (key != null) { TextView t = text(key, 20, R.color.text, true); t.setTypeface(Typeface.MONOSPACE); t.setTextIsSelectable(true); add(c, text(getString(R.string.net_key), 14, R.color.muted, false), 8); add(c, t, 4); }
         add(c, text(getString(R.string.net_plain) + "\n" + getString(R.string.net_plain_body), 14, R.color.warning, false), 8);
-        Button renew = button(R.string.net_renew, "text", () -> present(R.string.net_pin_title, () -> { machine.openNetwork(); showKey(); })), close = button(R.string.net_close, "tonal", () -> { key = null; act(() -> machine.closeNetwork()); });
-        if (key != null) actions(c, close, renew); else actions(c, close, button(R.string.net_show, "text", () -> present(R.string.net_show_title, this::showKey)), renew);
+        Button renew = button(R.string.net_renew, "text", this::letIn), close = button(R.string.net_close, "tonal", () -> { key = null; atOnce(() -> machine.closeNetwork()); });
+        if (key != null) actions(c, close, renew); else actions(c, close, button(R.string.net_show, "text", () -> present(R.string.net_show_title, R.string.p_not_confirmed, this::showKey)), renew);
         return c;
     }
 
+    /** Without a button at the bottom there is no line and no empty band either. */
+    private void shut() { int v = foot.getChildCount() == 0 ? View.GONE : View.VISIBLE; foot.setVisibility(v); edge.setVisibility(v); }
+
+    /** An agreement signed now ends then. */
+    private static long ends() { return System.currentTimeMillis() / 1000 + Consent.MAX_SEC; }
     private void agreement() {
         List<?> no = (List<?>) state.get("no");
+        if (Boolean.TRUE.equals(state.get("unsaved"))) banner("warn", getString(R.string.p_unsaved), getString(R.string.p_unsaved_body), 0, null);
         if (no.contains("no-screen-lock")) banner("warn", getString(R.string.lock_title), getString(R.string.lock_body), R.string.lock_open, () -> startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)));
         modelBanner(no.contains("no-model-file") ? "p_no_model" : no.contains("wrong-model-file") ? "p_wrong_model" : null);
         heading(main, getString(R.string.ask_title), 24, 0);
@@ -222,31 +234,36 @@ public final class MainActivity extends Activity {
         }
         add(main, points, 16);
         Map<String, Object> m = machine.modelEntry();
-        String ends = date(System.currentTimeMillis() / 1000 + Consent.MAX_SEC);
+        // What stands on the page is what is signed, also when it changes while the owner types the PIN.
+        String shown = Json.str(m, "id");
+        long until = ends();
         LinearLayout table = column(0);
         if (m != null) fact(table, R.string.t_runs, getString(R.string.t_runs_v, Json.str(m, "label"), Formatter.formatShortFileSize(this, Json.num(m, "bytes", 0))), null);
-        fact(table, R.string.t_when, getString(R.string.t_when_v, ends), hours());
+        fact(table, R.string.t_when, getString(R.string.t_when_v, date(until)), hours());
         fact(table, R.string.t_turn, getString(R.string.t_turn_v), null);
         fact(table, R.string.t_stop, getString(R.string.t_stop_v), null);
         fact(table, R.string.t_power, machine.here.watt == null ? getString(R.string.t_power_unknown) : getString(R.string.t_power_v, machine.here.watt), null);
         fact(table, R.string.t_whom, getString(R.string.t_whom_v), null);
         fact(table, R.string.t_text, getString(R.string.t_text_v), null);
         fact(table, R.string.t_read, getString(R.string.t_read_v), null);
-        fact(table, R.string.t_earn, getString(R.string.t_earn_v), null);
+        fact(table, R.string.t_earn, getString(R.string.t_earn_v, Records.FEE_PERCENT), null);
         fact(table, R.string.t_wallet, getString(R.string.t_wallet_v), null);
-        fact(table, R.string.t_sent, getString(R.string.t_sent_v, Uri.parse(machine.origin).getHost()), null);
+        String relay = Uri.parse(machine.origin).getHost();
+        fact(table, R.string.t_sent, "127.0.0.1".equals(relay) ? getString(R.string.t_sent_test_v) : getString(R.string.t_sent_v, relay), null);
         add(main, table, 16);
         foot.addView(text(getString(R.string.ask_pin), 14, R.color.muted, false));
-        add(foot, button(R.string.ask_no, "tonal", () -> { look = false; act(() -> machine.setAsked()); allowNotices(); }), 16);
-        Button yes = button(R.string.ask_yes, "primary", () -> present(R.string.ask_pin_title, () -> {
-            machine.agree(night ? Machine.night() : null);
-            machine.setAsked();
-            runOnUiThread(() -> { look = false; allowNotices(); });
-        }));
+        add(foot, button(R.string.ask_no, "tonal", () -> { look = false; atOnce(() -> machine.decline()); allowNotices(); }), 16);
+        Button yes = button(R.string.ask_yes, "primary", () -> {
+            int pressed = machine.lendPressed();
+            Map<String, Object> hours = night ? Machine.night() : null;
+            present(R.string.ask_pin_title, notDone(), () -> { machine.agree(hours, shown, until, pressed); runOnUiThread(() -> { look = false; allowNotices(); }); });
+        });
         yes.setEnabled(no.isEmpty());
         yes.setAlpha(no.isEmpty() ? 1 : 0.4f);
         add(foot, yes, 16);
     }
+    /** When the lock was not opened. An agreement that is there goes on. */
+    private int notDone() { return "on".equals(Json.str(Json.map(state.get("lending")), "run")) ? R.string.p_not_confirmed : R.string.ask_not_done; }
     /** The page says that own use is running only while it is. */
     private boolean ownRuns() { Show.Part own = Show.of(state, System.currentTimeMillis() / 1000).own(); return own != null && "good".equals(own.tone()); }
     private View hours() {
@@ -279,14 +296,14 @@ public final class MainActivity extends Activity {
         Map<String, Object> engine = Json.map(own.get("engine"));
         if (mine && model != null) add(a, text(getString(R.string.d_model, Json.str(model, "label")) + (engine != null && Boolean.TRUE.equals(engine.get("ready")) ? " · " + getString(Json.num(engine, "gpuLayers", 0) > 0 ? R.string.d_gpu : R.string.d_cpu) : ""), 14, R.color.muted, false), 8);
         Show.Part let = Show.network(state);
-        if (mine && let == null) actions(a, button(R.string.a_own_stop, "tonal", () -> act(() -> machine.stopOwn())), button(R.string.net_look, "text", () -> { net = true; draw(); }));
-        else actions(a, mine ? button(R.string.a_own_stop, "tonal", () -> act(() -> machine.stopOwn())) : button(R.string.a_own_start, "primary", () -> act(() -> machine.ownUse(true))));
+        if (mine && let == null) actions(a, button(R.string.a_own_stop, "tonal", () -> atOnce(() -> machine.stopOwn())), button(R.string.net_look, "text", () -> { net = true; draw(); }));
+        else actions(a, mine ? button(R.string.a_own_stop, "tonal", () -> atOnce(() -> machine.stopOwn())) : button(R.string.a_own_start, "primary", () -> { int pressed = machine.ownPressed(); act(() -> machine.startOwn(pressed)); }));
         part(b, R.string.s_lend, p.lend());
         if (agreed) add(b, text(getString(Boolean.TRUE.equals(lend.get("night")) ? R.string.t_when_night : R.string.t_when_always) + " · " + getString(R.string.d_until, date(until)), 14, R.color.muted, false), 8);
-        Button end = button(R.string.a_end, "text", () -> act(() -> machine.stopLending("withdraw")));
+        Button end = button(R.string.a_end, "text", () -> atOnce(() -> machine.stopLending("withdraw")));
         if ("look".equals(p.lend().act())) actions(b, button(R.string.a_look, "primary", () -> { look = true; draw(); }));
-        if ("stop".equals(p.lend().act())) actions(b, button(R.string.a_stop, "tonal", () -> act(() -> machine.stopLending("pause"))), end);
-        if ("again".equals(p.lend().act())) actions(b, button(R.string.a_again, "primary", () -> present(R.string.a_again_pin_title, () -> machine.resume())), end);
+        if ("stop".equals(p.lend().act())) actions(b, button(R.string.a_stop, "tonal", () -> atOnce(() -> machine.stopLending("pause"))), end);
+        if ("again".equals(p.lend().act())) actions(b, button(R.string.a_again, "primary", () -> { int pressed = machine.lendPressed(); present(R.string.a_again_pin_title, notDone(), () -> machine.resume(pressed)); }), end);
         share(two, a, 1); share(two, b, 1);
         add(main, two, 0);
         if (mine && let != null) add(main, open(let), 16);
@@ -302,7 +319,7 @@ public final class MainActivity extends Activity {
         number(numbers, R.string.n_power, getString(R.string.n_not_measured));
         add(main, numbers, 16);
         if (worked) { LinearLayout more = wide() ? row(16) : column(16); share(more, recent((List<?>) lend.get("jobs"), n), 2); share(more, wallet(lend, account), 1); add(main, more, 16); }
-        if (mine || p.lend().act() != null && p.lend().act().equals("stop")) foot.addView(button(R.string.a_all, "text", () -> act(() -> machine.stopAll())));
+        if (mine || p.lend().act() != null && p.lend().act().equals("stop")) foot.addView(button(R.string.a_all, "text", () -> atOnce(() -> machine.stopAll())));
     }
     private void part(LinearLayout card, int title, Show.Part p) {
         // Beside the title there is no room for it on a phone.
@@ -340,7 +357,7 @@ public final class MainActivity extends Activity {
         add(c, at, 8);
         long seen = Consent.seconds(Json.str(account, "at"));
         add(c, text(Boolean.TRUE.equals(lend.get("walletNext")) ? getString(R.string.d_wallet_wait) : seen < 0 ? getString(R.string.d_ledger_never) : getString(R.string.d_ledger, time(seen)), 14, R.color.muted, false), 8);
-        if (!Boolean.TRUE.equals(lend.get("walletNext")) && Json.num(lend, "until", -1) > 0) actions(c, button(R.string.d_wallet_change, "text", () -> present(R.string.d_wallet_pin_title, () -> machine.newWallet())));
+        if (!Boolean.TRUE.equals(lend.get("walletNext")) && Json.num(lend, "until", -1) > 0) actions(c, button(R.string.d_wallet_change, "text", () -> present(R.string.d_wallet_pin_title, R.string.p_not_confirmed, () -> machine.newWallet())));
         return c;
     }
 

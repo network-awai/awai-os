@@ -27,7 +27,7 @@ import network.awai.hataraku.core.Model;
  */
 final class Engine implements Chat.Engine, AutoCloseable {
     private static final String TAG = "hataraku";
-    private static final int STOP = 19, CONT = 18, START_SEC = 240;
+    private static final int STOP = 19, CONT = 18, KILL = 9, START_SEC = 240;
     private static final Pattern LAYERS = Pattern.compile("offloaded (\\d+)/\\d+ layers to GPU"), PID = Pattern.compile("pid=(\\d+)");
     private static final Map<String, Object> QUESTION = Json.of("messages", List.of(Json.of("role", "user", "content", "What is 2+2? Answer with the number only.")), "temperature", 0L, "chat_template_kwargs", Json.of("enable_thinking", false));
 
@@ -59,7 +59,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
         t.setDaemon(true);
         t.start();
     }
-    boolean ready() { return ready; }
+    boolean ready() { return ready && !closed; }
+    boolean closed() { return closed; }
 
     private void keep() {
         for (long rest = 1000; !closed; rest = Math.min(rest * 2, 60_000)) {
@@ -82,6 +83,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
         gpuLayers = 0;
         lastWords = null;
         List<String> c = new ArrayList<>(List.of(program.getPath(), "-m", model.file().getPath(), "--alias", model.id(), "--host", socket.getPath(), "--parallel", "1", "--cache-ram", "0", "--no-slots", "--no-ui", "--offline", "--jinja", "-c", "" + context, "-t", "" + threads));
+        // The engine forgets a text only when it may also write one to a folder. Nothing in this app asks it to write.
+        if (name.equals("jobs")) c.addAll(List.of("--slot-save-path", socket.getParent()));
         if (!withGpu) c.addAll(List.of("--device", "none"));
         ProcessBuilder b = new ProcessBuilder(c).directory(program.getParentFile()).redirectErrorStream(true);
         b.environment().put("LD_LIBRARY_PATH", program.getParent());
@@ -117,7 +120,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
         Process p = process;
         process = null;
         if (p == null) return;
-        p.destroyForcibly();
+        // On Android destroyForcibly only asks (SIGTERM). In the middle of a job the engine took more than five seconds over it, and one that stands still does not hear it.
+        if (!signal(p, KILL)) p.destroyForcibly();
         try { p.waitFor(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         socket.delete();
     }
@@ -125,11 +129,14 @@ final class Engine implements Chat.Engine, AutoCloseable {
     /** Lets the processor go while the owner asks something. The work goes on afterwards where it was. */
     synchronized void hold(boolean yes) {
         held = yes;
-        Process p = process;
-        if (p == null || !p.isAlive()) return;
+        if (process != null) signal(process, yes ? STOP : CONT);
+    }
+    private static boolean signal(Process p, int number) {
         // Process.pid() is in the SDK but not in every system this app runs on. The number stands in the text everywhere.
         Matcher m = PID.matcher(p.toString());
-        if (m.find()) android.os.Process.sendSignal(Integer.parseInt(m.group(1)), yes ? STOP : CONT);
+        if (!p.isAlive() || !m.find()) return false;
+        android.os.Process.sendSignal(Integer.parseInt(m.group(1)), number);
+        return true;
     }
     @Override public Chat.Line open() throws IOException {
         LocalSocket s = new LocalSocket();

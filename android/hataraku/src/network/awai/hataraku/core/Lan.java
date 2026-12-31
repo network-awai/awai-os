@@ -34,14 +34,17 @@ public final class Lan {
 
     /** The digest of the key, or null while the door is closed to the network. */
     public String digest() { return halt.what() != null ? null : Json.str(store.read(), "lan"); }
-    public boolean unsettled() { return halt.what() != null; }
-    /** Opens the door for this key, and ends the one before. */
-    public synchronized void open(String key) throws IOException { int n = halt.count(); store.write(s -> s.put("lan", digest(key))); halt.written(n); }
+    /** Whether the disk would open it again. */
+    public boolean unsettled() { return halt.what() != null && store.read().get("lan") != null; }
+    /** Take it when the person presses, and hand it to {@link #open}. */
+    public int pressed() { return halt.count(); }
+    /** Opens the door for this key, and ends the one before. Not when it was closed after the press. */
+    public synchronized void open(String key, int pressed) throws IOException { halt.still(pressed); store.write(s -> s.put("lan", digest(key))); halt.written(pressed); }
     /** Holds at once. {@link #settle} writes it. */
     public void close() { halt.stop("off"); }
     /** Whether this is the key the door asks for. A key whose digest did not reach the disk is not. */
     public boolean opens(String key) { return key != null && Crypto.same(digest(key), digest()); }
-    public synchronized void settle() throws IOException { int n = halt.count(); if (halt.what() != null) { store.write(s -> s.remove("lan")); halt.written(n); } }
+    public synchronized void settle() throws IOException { int n = halt.count(); if (unsettled()) store.write(s -> s.remove("lan")); halt.written(n); }
 
     /** No i, l, o and u, so that nobody mixes them up when they type it. */
     private static final String LETTERS = "0123456789abcdefghjkmnpqrstvwxyz";

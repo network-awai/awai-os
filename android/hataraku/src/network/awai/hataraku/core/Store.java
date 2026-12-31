@@ -15,14 +15,14 @@ import java.util.Map;
  */
 public final class Store {
     private final File file;
-    private Map<String, Object> state;
+    private volatile Map<String, Object> state;
 
     public Store(File file) throws IOException {
         this.file = file;
         state = file.exists() ? Json.object(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)) : Json.of("schema", "awai.agent-server.state.v1");
     }
-    /** The state as of the last change that reached the disk. */
-    public synchronized Map<String, Object> read() { return Json.object(Json.canonical(state)); }
+    /** The state as of the last change that reached the disk. It does not wait for one that is being written. */
+    public Map<String, Object> read() { return Json.object(Json.canonical(state)); }
 
     public interface Change { void on(Map<String, Object> state); }
     /** Throws, and changes nothing, when the disk does not take it. */

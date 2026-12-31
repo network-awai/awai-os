@@ -22,9 +22,11 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 
 - The machine only calls out. A job comes sealed through the mailbox, from an asker on the list, with the desk's signed note that the price lies on the test ledger.
 - Every step is on the disk before anything follows from it. A receipt is made once; the same job again gets the same answer.
-- The text of a job stays in memory. The disk gets digests, and the answer sealed to the asker.
+- The text of a job stays in memory. The disk gets digests, and the answer sealed to the asker for about a day. After a stop, once nothing is open any more, these answers go at once.
+- After each job the engine is told to forget it (`Chat.forget`). It then cannot build on that text any more; the memory itself is not overwritten.
+- Jobs come only from askers that were on the list when the owner agreed and still are. A newer version with a longer list needs a new agreement for the new ones.
 - The key of the machine's own mailbox lies in the state file and does not change. Whoever has the disk and has also kept old letters from the mailbox can read them.
-- A stop holds from the press on, also while the disk is full and does not take it. If the power goes before there is room again, the computer comes back as it was before the press.
+- A stop holds from the press on (`core/Press`), also while the disk is slow or full, while the key store signs, and while the owner types the PIN for something they pressed before. What was pressed before a stop does not count after it. The page says so while a stop is not on the disk. If the power goes before there is room again, the computer comes back as it was before the press.
 - Android shows the notification with "Stop everything" only after `POST_NOTIFICATIONS` was granted. The screen asks for it. An image that brings the app along has to grant it, because the app runs before anybody opened the screen.
 - The own door listens on 127.0.0.1:18900 and refuses web pages.
 - **Other computers of the same network** come in only after the owner opened the door for them, with the screen lock (`core/Lan`, `Place`). Then the app also listens on the one address it has on the cable or on Wi-Fi, never on all addresses, a VPN or mobile data. It takes callers of the same IPv4 subnet only, and each request needs the key: 160 random bits. The app's open storage has only the key's SHA-256; the key itself lies in the storage that opens with the lock. Another key, one press on "Close" or "Stop everything" cuts off whoever is inside.
@@ -41,6 +43,7 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 - "Only at night" is signed with the time zone of that moment. Where the clocks change, it is an hour off until the owner agrees again.
 - The GPU is used when it gives a right answer, the CPU otherwise.
 - A model file is read in full once, and again when the engine gives no right answer. A file that spoiled is then named as the wrong one.
+- A person cannot set these limits yet: the share of the processor and the memory, the amount of data per month, and a temperature. The agreement therefore names none of them. The machine rests when Android gives a heat warning.
 - A machine whose processor is not in `machines.json` takes no jobs, because its power is not known.
 
 ## Build
@@ -59,4 +62,4 @@ node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's
 
 `test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the
-key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk and a wrong model file.
+key store and the model; `check/app.mts` checks those on a virtual device, with a hard power cut, a full disk, a key store that hangs and a wrong model file.

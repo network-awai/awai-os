@@ -106,6 +106,7 @@ public final class Face implements AutoCloseable {
     public boolean asking() { return asking.get() > 0; }
     /** The owner is using the machine, so jobs of others wait. */
     public boolean inUse() { return asking() || System.nanoTime() / 1_000_000 - askedAt < QUIET_MS; }
+    public boolean closed() { return door.isClosed(); }
     @Override public void close() { try (door) { network(null, null); } catch (IOException e) { /* closed is closed */ } callers.shutdownNow(); clock.shutdownNow(); }
 
     private synchronized void count(int by) { int n = asking.addAndGet(by); if (by > 0 ? n == 1 : n == 0) inside.busy(n > 0); }

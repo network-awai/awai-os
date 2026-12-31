@@ -4,11 +4,11 @@
     <string name="app_what">AI サーバー</string>
     <string name="test_only">テスト用 · 価値はありません</string>
 
-    <string name="ask_title">空いた時間に、外の仕事を受けますか</string>
+    <string name="ask_title">AI を使っていない時間に、外の仕事を受けますか</string>
     <string name="ask_lead">同意すると、頼まれた文章に AI が答え、テスト単位を受け取ります。</string>
     <string name="ask_yes">同意して始める</string>
     <string name="ask_no">受けない</string>
-    <string name="ask_point_idle">空いた時間だけ受けます</string>
+    <string name="ask_point_idle">AI を使っていない時間だけ受けます</string>
     <string name="ask_point_stop">1 回押せば止まります</string>
     <string name="ask_point_income">収入は約束しません</string>
     <string name="ask_pin">同意するときは、画面ロックで本人だと確かめます。</string>
@@ -21,26 +21,27 @@
     <string name="t_when">時間</string>
     <string name="t_when_v">電源が入っている間に受けます。同意は %1$sに切れます。</string>
     <string name="t_stop">止め方</string>
-    <string name="t_stop_v">「仕事を受けるのを止める」を 1 回押すと、すぐに止まります。電源を入れ直しても止まったままです。</string>
+    <string name="t_stop_v">「仕事を受けるのを止める」を 1 回押すと、すぐに止まります。電源を入れ直しても止まったままです。済んだ仕事の記録は、止めたあとも送ります。</string>
     <string name="t_power">電力と熱</string>
-    <string name="t_power_v">仕事中は電気を多く使います。CPU と GPU を合わせて最大 %1$d W です。コンセントの電力は測っていません。熱は Android の警告が出たら休みます。温度の数字では確かめていません。</string>
+    <string name="t_power_v">仕事中は電気を多く使います。CPU と GPU を合わせて、メーカーが示す上限は %1$d W です。コンセントの電力は測っていません。熱の警告が出たら、新しい仕事は休みます。</string>
     <string name="t_power_unknown">この機種が使う電力の上限がわかりません。わかるまで、ほかの人の仕事は受けません。</string>
     <string name="t_whom">だれのため</string>
-    <string name="t_whom_v">いまは Awai の AI ボットの仕事だけを受けます。</string>
+    <string name="t_whom_v">いまは Awai の AI ボットから届く仕事だけを受けます。</string>
     <string name="t_text">受ける文章</string>
     <string name="t_text_v">頼んだ側が「公開」と示した文章だけです。医療や個人の情報は受けない約束です。中身までは調べていません。</string>
     <string name="t_read">読めるもの</string>
     <string name="t_read_v">仕事中、このコンピューターは頼まれた文章と答えを読めます。文章は保存しません。答えは、頼んだ側だけが開ける形で 1 日ほど残します。</string>
     <string name="t_earn">受け取るもの</string>
-    <string name="t_earn_v">仕事ごとにテスト単位（EN）。お金に換えられません。仕事や収入があるとは約束していません。</string>
+    <string name="t_earn_v">仕事ごとにテスト単位（EN）を受け取ります。手数料 %1$d %% を引いた額です。断った仕事や、1 日以内に受け取りを確かめられない仕事では、受け取れません。お金には換えられません。</string>
     <string name="t_wallet">受け取り先</string>
     <string name="t_wallet_v">同意すると、テスト用ウォレットをこのコンピューターに作ります。あとで変えるには、画面ロックで確かめます。</string>
     <string name="t_sent">送るもの</string>
-    <string name="t_sent_v">動いている時刻、仕事の記録、答え、署名を、Awai の中継サーバー（%1$s）へ送ります。外から入る入口は開きません。</string>
+    <string name="t_sent_v">動いている時刻、機械の番号、使うモデル、受け取り先の番地、同意の記録、仕事の記録と答え、断った理由を、Awai の中継サーバー（%1$s）へ送ります。台帳の記録は、同意を取り消したあとも残ります。インターネットから入る入口は開きません。</string>
+    <string name="t_sent_test_v">動いている時刻、機械の番号、使うモデル、受け取り先の番地、同意の記録、仕事の記録と答え、断った理由を、試験用の中継サーバー（このコンピューターの中）へ送ります。台帳の記録は、同意を取り消したあとも残ります。インターネットから入る入口は開きません。</string>
     <string name="t_when_always">いつでも</string>
     <string name="t_when_night">夜だけ（22 時から 7 時）</string>
     <string name="t_turn">順番</string>
-    <string name="t_turn_v">このコンピューターの仕事が先です。外の仕事は、空いた時間だけ受けます。</string>
+    <string name="t_turn_v">このコンピューターや、使えるようにしたほかのコンピューターから AI に質問している間は、外の仕事を止めます。ほかのアプリを使っている間も、外の仕事は動きます。</string>
 
     <string name="lock_title">先に画面ロックを決めてください</string>
     <string name="lock_body">同意が本人のものだと確かめるために、PIN かパスワードが必要です。決めたら、この画面に戻ってください。</string>
@@ -58,13 +59,15 @@
     <string name="c_rest">休んでいます</string>
     <string name="c_on">動いています</string>
     <string name="c_not_lending">受けていません</string>
-    <string name="b_ready">空いた時間に仕事を受けています。この画面を閉じても続きます。</string>
+    <string name="b_ready">AI を使っていない時間に仕事を受けています。この画面を閉じても続きます。</string>
     <string name="b_starting">モデルを読み込んでいます。終わると、自動で動きます。</string>
     <string name="b_paused">外の仕事は受けていません。もう一度受けるまで、止まったままです。</string>
-    <string name="b_heat">熱くなったので休んでいます。冷めたら自動で続けます。</string>
-    <string name="b_in_use">このコンピューターの仕事を先にしています。</string>
-    <string name="b_own">このコンピューターのどのアプリも、鍵なしで使えます。ほかのコンピューターからは使えません。質問と答えは外へ送りません。</string>
-    <string name="b_not_lending">空いた時間に AI の仕事を受けて、テスト単位を受け取れます。内容を確かめて、同意してから始めます。</string>
+    <string name="b_heat">熱の警告が出たので、新しい仕事を休んでいます。冷めたら自動で続けます。</string>
+    <string name="b_in_use">AI に質問が届いているので、外の仕事を止めています。</string>
+    <string name="b_own">このコンピューターのどのアプリも、鍵なしで使えます。いまは、ほかのコンピューターからは使えません。質問と答えは外へ送りません。</string>
+    <string name="b_not_lending">AI を使っていない時間に外の仕事を受けて、テスト単位を受け取れます。内容を確かめて、同意してから始めます。</string>
+    <string name="b_sending">外の仕事は受けていません。残りの記録を、つながりしだい送ります。</string>
+    <string name="b_all_sent">同意は取り消し済みで、記録はすべて送りました。もう一度受けるには、内容を確かめて同意します。</string>
     <string name="b_night">22 時から 7 時の間に受けます。</string>
     <string name="b_wait">いまは受けていません。</string>
 
@@ -106,6 +109,7 @@
     <string name="r_done">受け取り済み</string>
     <string name="r_waiting">確認待ち</string>
     <string name="r_back">依頼者へ返金</string>
+    <string name="r_back_wait">返金を待っています</string>
     <string name="r_working">仕事中</string>
     <string name="p_no_model">モデルのファイルがありません</string>
     <string name="p_wrong_model">モデルのファイルが違います</string>
@@ -121,6 +125,10 @@
     <string name="p_refused_body">仕事は受けません。同意を取り消してから、もう一度始めてください。</string>
     <string name="p_sign_again">変更が届く前に期限が切れました</string>
     <string name="p_sign_again_body">変更する前の状態に戻しました。もう一度操作してください。</string>
+    <string name="p_not_taken">台帳が変更を受け付けませんでした</string>
+    <string name="p_not_confirmed">確かめられなかったので、何も変わっていません。</string>
+    <string name="p_unsaved">止めましたが、まだ記録できていません</string>
+    <string name="p_unsaved_body">電源を切ると、また動くことがあります。</string>
     <string name="p_ended">同意の期限が切れました</string>
     <string name="p_clock">時計が前に戻っています</string>
     <string name="p_clock_body">日付と時刻の設定を確かめてください。正しくなったら自動で続けます。</string>
