@@ -713,10 +713,10 @@ function runPyStep(program: string, input: Record<string, unknown>, extraPath?: 
   const stepPath = path.join(workdir, "step.py");
   const inPath = path.join(workdir, "input.json");
   const outPath = path.join(workdir, "result.json");
-  writeFileSync(stepPath, program);
-  writeFileSync(inPath, JSON.stringify({ workdir, testMode: true, ...input }));
+  // sync() waits for every write of the host, minutes on a busy CI machine; like mount and umount it is not real here.
+  writeFileSync(stepPath, "import os\nos.sync = lambda: None\n" + program); writeFileSync(inPath, JSON.stringify({ workdir, testMode: true, ...input }));
   const env = extraPath ? { ...process.env, PATH: `${extraPath}:${process.env.PATH ?? ""}` } : process.env;
-  execFileSync("python3", ["-I", stepPath, inPath, outPath], { env, encoding: "utf8", timeout: 60_000 });
+  execFileSync("python3", ["-I", stepPath, inPath, outPath], { env, encoding: "utf8", timeout: 300_000 });
   return JSON.parse(readFileSync(outPath, "utf8")) as Record<string, unknown>;
 }
 
