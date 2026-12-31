@@ -43,3 +43,43 @@ The source of 1796452017 is that of 1796452002: 1,259 projects, none differs fro
 | 20 | number and date 7, order 7, lists of files 4, OTA tool 1, build environment 1 |
 | 22 only in the new one | precompiled code of 7 system apps, 6 overlays with the Awai name, the start animation, the three new apps and their files |
 
+## In the virtual PC
+
+1796452017 and then 1796452020 on gad, in a VM with Secure Boot and a TPM, with the loader that trusts the test key.
+
+| Looked at | Seen |
+| --- | --- |
+| Start | verified boot `green`, `locked`, SELinux enforcing; a restart takes less than 45 s |
+| Apps | 21 in the list of apps, 20 open. The camera app is listed and closes without a word: the machine has no camera. The same on arm64 |
+| Japanese | Nyuryoku converts kana to kanji with a hardware keyboard and with the one on the screen |
+| Reading aloud | Yomiage is the default voice and its audio track runs; the VM has no sound card, so nobody heard it. Play in Settings stays grey |
+| Screen reader | TalkBack turns on and speaks. In Home 26 the keys did not move it and Home was read as one page; Home 51 repairs this |
+
+arm64 1796452022 on the Mac: `green`, 20 of 21 apps, restart works.
+
+## The rehearsal
+
+The owner's part and all later steps, for both products, with throw-away keys and a program in place of `op`.
+
+| Step | PC, s | arm64, s |
+| --- | ---: | ---: |
+| Public files and tests | 46 | – |
+| Signing the apps, layers | 158 | – |
+| Short build | 354 | 867 |
+| The older image | – | 637 |
+| Signing the archive | 300 | 466, and 521 for the older one |
+| Loader | – | about 180 |
+| Full package | 248 | 406 |
+| Incremental package | 429 | 236 |
+| Reading the signers | 115 | 114 |
+
+Every signer was the one of the table. A session whose publisher keys do not load ends after about 1 s without loading anything else, and the second try in the same tab took 13 s.
+
+## The update from 1796450147
+
+147 was signed again with the throw-away keys (493 s), started, and updated to 1796452020 with the incremental package.
+
+- The restart took less than 30 s; slot `_b`, `green`, all user data there. Itonami went from 1004 to 1006 and Home from 25 to 26.
+- The colour theme chosen in Itonami 1004 is not taken over.
+- Nyuryoku is installed, but the keyboard of 147 stays the default, and no voice is chosen. A PC set up fresh has both. Left as it is for 150.
+- The update screen of 147 names LineageOS.
