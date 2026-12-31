@@ -385,8 +385,7 @@ public final class KikenSaitoRpzPolicy {
         if (!HOST_CHARS.matcher(host).matches() || host.contains("..")) return null;
         if (IPV4.matcher(host).matches()) return null;
         if (host.equals("localhost") || host.endsWith(".local") || host.endsWith(".internal")
-                || host.endsWith(".invalid") || host.equals("gftd") || host.endsWith(".gftd")
-                || host.contains(".gftd.")) {
+                || host.endsWith(".invalid") || ExcludedHosts.contains(host, 1)) {
             // Only synthetic *.example.invalid test hosts are admitted from these suffixes.
             if (!host.endsWith(".example.invalid")) return null;
         }

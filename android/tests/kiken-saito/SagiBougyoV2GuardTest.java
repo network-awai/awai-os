@@ -61,6 +61,31 @@ public final class SagiBougyoV2GuardTest {
         System.out.println("SagiBougyoV2GuardTest: ALL CHECKS PASSED");
     }
 
+    /** The guard compares hashes: it has to answer as the two former name comparisons did, for every form of a host. */
+    private static void testExcludedHosts() {
+        java.util.regex.Pattern contacted = java.util.regex.Pattern.compile("(?i)(?:^|\\.)gftd(?:\\.|$)");
+        String[] labels = {"gftd", "GFTD", "Gftd", "gftdx", "xgftd", "gftd-a", "a-gftd", "gft", "ftdg", "gfte", "awai", "co", "jp", "example", "invalid", "\u0261ftd"};
+        int excluded = 0, total = 0;
+        for (String a : labels) for (String b : labels) for (String c : labels) for (String end : new String[] {"", ".", ".."}) {
+            for (String host : new String[] {a + end, a + "." + b + end, a + "." + b + "." + c + end}) {
+                total++;
+                boolean before = contacted.matcher(host).find();
+                if (before) excluded++;
+                check(ExcludedHosts.contains(host, 0) == before, "same answer for " + host);
+                if (!host.matches("[A-Za-z0-9.-]+")) continue;
+                check("SSRF_EXCLUDED_DOMAIN".equals(SagiBougyoGaibuShokai.validateSsrfSafeHttpsUrl("https://" + host + "/v1").code)
+                        == (before && !host.contains("..")) || host.endsWith(".."), "same refusal for " + host);
+                String plain = host.toLowerCase(java.util.Locale.ROOT).replaceFirst("\\.+$", "");
+                boolean listed = !plain.equals("gftd") && !plain.endsWith(".gftd") && !plain.contains(".gftd.")
+                        && !plain.endsWith(".invalid") && plain.indexOf('.') > 0
+                        || plain.endsWith(".example.invalid");
+                check((KikenSaitoRpzPolicy.normalizeCandidateHost(host) != null) == listed, "same list entry for " + host);
+            }
+        }
+        check(excluded > 1000 && total - excluded > 1000, "both answers occur: " + excluded + " of " + total);
+        check(!ExcludedHosts.contains("mygftd.example.jp", 0) && !ExcludedHosts.contains("gftd-news.example.jp", 0), "a name that only contains the word stays open");
+    }
+
     private static void testSsrfFailClosed() {
         String[] blockedUrls = new String[] {
                 "http://mb-api.abuse.ch/api/v1/",
@@ -89,6 +114,8 @@ public final class SagiBougyoV2GuardTest {
                     SagiBougyoGaibuShokai.validateSsrfSafeHttpsUrl(blockedUrls[i]);
             check(!r.ok, "SSRF must reject: " + blockedUrls[i] + " (got " + r.code + ")");
         }
+
+        testExcludedHosts();
 
         // Verify origin pinning rejects override to arbitrary host on fixed endpoint
         final AtomicInteger calls = new AtomicInteger(0);

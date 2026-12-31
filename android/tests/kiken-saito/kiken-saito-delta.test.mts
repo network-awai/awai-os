@@ -28,6 +28,7 @@ const DELTA_JAVA_SOURCES = [
   "KikenSaitoDeltaStore.java",
   "KikenSaitoDeltaPuller.java",
   "KikenSaitoRpzPolicy.java",
+  "ExcludedHosts.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
 
 // The single class allowed to open a connection for the pull path (AWAI-4497, kiken-saito-latest/v1).
@@ -165,7 +166,7 @@ test("3. Zero-egress static audit on kiken-saito-delta/v1 Java sources", () => {
     for (const { label, regex } of prohibited) {
       assert.ok(!regex.test(code), `Zero-egress violation: '${label}' in ${path.relative(REPO_ROOT, file)}`);
     }
-    assert.ok(!/gftd\.[a-z]/.test(code.replace(/"\.gftd\."|"gftd"|"\.gftd"/g, "")), "no *.gftd.* hosts");
+    assert.ok(!/gftd/i.test(code), "excluded names are kept as hashes only");
     assert.ok(!/\b8788\b/.test(code), "port 8788 must not be referenced");
   }
 });

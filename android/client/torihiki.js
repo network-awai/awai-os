@@ -72,7 +72,7 @@ export const TX_URL = `${TORIHIKI_NODE}/tx`;
 // apps/murakumo/client/download-contract.js, AWAI-3842). The recipient is the
 // operator that decides what the data is used for, not the host that carries
 // the request (AGENTS.md, AWAI-3883): the node is Awai's own Worker
-// (network-awai/app-itonami-torihiki) and Cloudflare is its processor.
+// and Cloudflare is its processor.
 // The operator is a Delaware LLC, so no country code is written until its
 // foreign-information page exists (AWAI-3886).
 const NODE_DISCLOSURE = { recipient: 'Awai Network LLC (devnet node)', country: null, countryStatus: 'pending',
