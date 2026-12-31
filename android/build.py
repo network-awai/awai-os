@@ -430,7 +430,7 @@ def validate_itonami_qa_args(ap, args):
 
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'));ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--yotei-apk',type=pathlib.Path,default=None,help='network.awai.yotei APK from network-awai/app-yotei');ap.add_argument('--yotei-handover-apk',type=pathlib.Path,default=None,help='final network.itonami.yotei handover APK from network-awai/app-yotei (AWAI_PACKAGE_ROLE=legacy)');ap.add_argument('--in-repo-yotei',action='store_true',help='development only: bundle the in-repo android/yotei build instead of the app-yotei APKs');ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
+    ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=store_keychain.default_java());ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--yotei-apk',type=pathlib.Path,default=None,help='network.awai.yotei APK from network-awai/app-yotei');ap.add_argument('--yotei-handover-apk',type=pathlib.Path,default=None,help='final network.itonami.yotei handover APK from network-awai/app-yotei (AWAI_PACKAGE_ROLE=legacy)');ap.add_argument('--in-repo-yotei',action='store_true',help='development only: bundle the in-repo android/yotei build instead of the app-yotei APKs');ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
     ap.add_argument('--fdroid-update-config', type=pathlib.Path,
                     help='Public Awai Store HTTPS repository and Android installer trust pins')
     ap.add_argument('--age-classes', type=pathlib.Path, help='Table of approved age classes for a debuggable Home with a throwaway key list')
@@ -450,7 +450,7 @@ def main():
     ap.add_argument('--unsigned-store-update', type=pathlib.Path,
                     help='prepare an unsigned Store update using the trusted assets from this signed base Store APK')
     ap.add_argument('--refresh-catalog-keychain', action='store_true',
-                    help='with --unsigned-store-update, re-sign a renewed catalog (revision=max(base+1,version), +30d) using the sequence-3 keychain catalog key')
+                    help='with --unsigned-store-update, re-sign a renewed catalog (revision=max(base+1,version), +30d) using the sequence-3 keychain catalog key'); ap.add_argument('--catalog-expires-at', type=int, metavar='UNIX_SECONDS', help='with --refresh-catalog-keychain, the end of the catalog instead of +30d; not after the end of the key list (AWAI-4412)')
     ap.add_argument('--store-base-sha256')
     ap.add_argument('--store-base-signer-sha256')
     ap.add_argument('--dapp-distribution', type=pathlib.Path)
@@ -531,8 +531,8 @@ def main():
             ap.error('--unsigned-store-update requires an empty output directory')
     elif args.store_base_sha256 or args.store_base_signer_sha256:
         ap.error('base Store pins require --unsigned-store-update')
-    elif args.refresh_catalog_keychain:
-        ap.error('--refresh-catalog-keychain requires --unsigned-store-update')
+    elif args.refresh_catalog_keychain: ap.error('--refresh-catalog-keychain requires --unsigned-store-update')
+    if args.catalog_expires_at is not None and not args.refresh_catalog_keychain: ap.error('--catalog-expires-at requires --refresh-catalog-keychain')
     unsigned_output = args.unsigned_home or args.unsigned_store_update is not None
     if bool(args.agent_trace_apk) != bool(args.agent_trace_sha256):
         ap.error('--agent-trace-apk and --agent-trace-sha256 must be supplied together')
@@ -879,7 +879,7 @@ def main():
             if base_catalog.get('schema') != 'itonami.store.bundled.v1' or not base_catalog.get('apps'):
                 raise SystemExit('base Store catalog is invalid or empty')
             new_rev = max(int(base_catalog['revision']) + 1, args.version)
-            new_exp = int(time.time()) + 30 * 86400
+            new_exp = store_keychain.catalog_end(int(time.time()), args.catalog_expires_at, verified_kl['expiresAt'])
             refreshed = {
                 'schema': 'itonami.store.bundled.v1',
                 'revision': new_rev,
