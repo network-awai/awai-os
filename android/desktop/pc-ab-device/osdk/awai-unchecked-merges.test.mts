@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import type { World } from "./awai-pr-check-agent.mts";
-import { endOf, lackOf, pass, readGitHub, readState, say, stateAt, tell, type State } from "./awai-unchecked-merges.mts";
+import { chatOf, daily, endOf, lackOf, pass, readGitHub, readState, say, stateAt, tell, type State } from "./awai-unchecked-merges.mts";
 
 const REPO = "cloud-itonami/itonami", NOW = Date.parse("2027-01-01T00:00:00Z"), MERGED = "2026-12-31T23:30:00Z";
 const sha = (c: string) => c.repeat(40);
@@ -30,7 +30,7 @@ function world(t: TestContext, prs: Pr[], more: Partial<World> & { main?: string
       if (commit) return { ok: true, text: JSON.stringify([(log.history[commit] ?? []).map((s) => ({ context: s.context, state: s.state, created_at: s.createdAt }))]) };
       return { ok: true, text: JSON.stringify({ data: { repository: {
         defaultBranchRef: { name: "main", branchProtectionRule: more.required ? { requiredStatusCheckContexts: more.required } : null, target: { oid: log.main, status: log.mainStatuses.length ? up(log.mainStatuses) : null, file: { object: { text: more.mainSpec ?? SPEC } } } },
-        pullRequests: { nodes: prs.map((p) => ({ number: p.number, mergedAt: p.mergedAt ?? MERGED, baseRefName: p.base ?? "main", headRefOid: p.head, mergeCommit: { oid: sha("8") }, commits: { nodes: [{ commit: { oid: p.last ?? p.head, status: p.statuses?.length ? up(p.statuses) : null } }] } })) },
+        pullRequests: { nodes: prs.map((p) => ({ number: p.number, title: `Change ${p.number}`, headRefName: `feat/part-${p.number}`, mergedAt: p.mergedAt ?? MERGED, baseRefName: p.base ?? "main", headRefOid: p.head, mergeCommit: { oid: sha("8") }, commits: { nodes: [{ commit: { oid: p.last ?? p.head, status: p.statuses?.length ? up(p.statuses) : null } }] } })) },
       } } }) };
     },
     spec: async (_repo, commit) => ({ text: more.specs?.[commit] ?? SPEC }),
@@ -169,18 +169,61 @@ test("look starts nothing", async (t) => {
   assert.equal(log.started.length, 0);
 });
 
-test("a message is sent once, and again when it did not go out", async (t) => {
-  const { w, log, state } = world(t, [{ number: 1, head: sha("a") }]);
-  await pass(w, state, [REPO], true);
-  const sent: string[] = [], send = (s: string) => (sent.push(s), true);
-  assert.equal(tell(state, () => false), false);
-  assert.equal(tell(state, send), true);
+test("only a red default branch is told: what is red, since when, which merges, and from which chat", async (t) => {
+  const prs: Pr[] = [{ number: 1, head: sha("a"), mergedAt: "2026-12-31T22:00:00Z" }];
+  const { w, log, state } = world(t, prs);
+  const sent: Array<[string, string]> = [], send = (s: string, b: string) => (sent.push([s, b]), true);
+  let hour = 0;
+  const round = async (main: string, results: S[]) => {
+    log.main = main; log.history[main] = results; log.live.clear();
+    w.now = () => NOW + ++hour * 3600_000;
+    await pass(w, state, [REPO], true); // starts
+    log.live.clear();
+    await pass(w, state, [REPO], true); // reads
+  };
+  await round(sha("9"), [...GREEN, st("slow")]);
+  assert.equal(tell(state, send), null); // green goes to the record only
+  prs.push({ number: 2, head: sha("b"), mergedAt: "2027-01-01T01:10:00Z" }, { number: 3, head: sha("c"), mergedAt: "2027-01-01T01:20:00Z", statuses: GREEN });
+  await round(sha("7"), [st("web", "failure"), st("rust"), st("slow")]);
+  assert.equal(tell(state, () => false), false); // it did not go out, so it is tried again
+  assert.equal(tell(state, send, (b) => (b === "feat/part-2" ? "Part two" : null)), true);
   assert.equal(tell(state, send), null);
-  log.live.clear();
-  log.history[sha("9")] = [st("web", "failure"), st("rust"), st("slow")];
-  await pass(w, state, [REPO], true);
-  tell(state, send);
-  assert.deepEqual(sent, ["1 merged without all official checks", `Default branch not green: ${REPO}`]);
+  assert.deepEqual(sent, [[`Default branch red: ${REPO} (web)`, [
+    `${REPO} at ${sha("7")}`, "Red: web", `Last green commit: ${sha("9")}. Merged after it:`,
+    '#2 Change 2 | branch feat/part-2 | without all checks | probably from the chat "Part two"',
+    "#3 Change 3 | branch feat/part-3 | with all checks | chat not known",
+  ].join("\n")]]);
+  // still red with the same check: no second message; a new red one is told
+  prs.push({ number: 4, head: sha("d"), mergedAt: "2027-01-01T02:10:00Z" });
+  await round(sha("6"), [st("web", "failure"), st("rust"), st("slow")]);
+  assert.equal(tell(state, send), null);
+  prs.push({ number: 5, head: sha("e"), mergedAt: "2027-01-01T03:10:00Z" });
+  await round(sha("5"), [st("web", "failure"), st("rust", "failure"), st("slow")]);
+  assert.equal(tell(state, send), true);
+  assert.equal(sent.length, 2);
+  assert.match(sent[1]![1], /Red: web, rust\nLast green commit: 9{40}/);
+});
+
+test("a chat is named only when its folder is the branch's, or when it is the only one", () => {
+  const hits = (...h: unknown[]) => JSON.stringify({ result: { hits: h } });
+  assert.equal(chatOf(hits({ title: "Talks about it", cwd: "/w/other" }, { title: "Works\non it", cwd: "/w/part-2" }), "feat/part-2"), "Works on it");
+  assert.equal(chatOf(hits({ title: "A", cwd: "/w/x" }, { title: "B", cwd: "/w/y" }), "feat/part-2"), null);
+  assert.equal(chatOf(hits({ title: "A", cwd: "/w/x" }), "feat/part-2"), "A");
+  assert.equal(chatOf("", "feat/part-2"), null);
+});
+
+test("the daily lines never call a branch green that had an unchecked merge after its check", () => {
+  const f = (repo: string, pr: number, mergedAt: string) => ({ repo, pr, mergedAt, merge: "", missing: ["web"], running: [], red: [] });
+  const c = (repo: string, at: string, end?: string) => ({ repo, sha: sha("9"), at, starts: 1, pids: [], end });
+  const state: State = { since: "2026-12-30T00:00:00Z", fine: [],
+    found: [f("a/green", 1, "2026-12-31T20:00:00Z"), f("a/later", 1, "2026-12-30T20:00:00Z"), f("a/later", 2, "2026-12-31T22:00:00Z"), f("a/never", 1, "2026-12-31T22:00:00Z")],
+    checks: [c("a/green", "2026-12-31T21:00:00Z", "green"), c("a/later", "2026-12-31T21:00:00Z", "green"), c("a/later", "2026-12-31T23:00:00Z")] };
+  assert.deepEqual(daily(state, ["a/green", "a/later", "a/never", "a/quiet"], NOW).split("\n").slice(2), [
+    "- a/green: 1 merged without all checks. Default branch: green at 9999999999; every merge after it had its checks.",
+    "- a/later: 1 merged without all checks. Default branch: not known: green at 9999999999, then 1 merged without all checks, its checks run or wait.",
+    "- a/never: 1 merged without all checks. Default branch: not known: 1 merged without all checks.",
+    "- a/quiet: 0 merged without all checks. Default branch: not checked: no merge without checks was seen.",
+  ]);
 });
 
 test("a broken memory stops the program instead of starting everything again", () => {

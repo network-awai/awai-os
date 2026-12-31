@@ -5,12 +5,14 @@
  *
  *   node awai-unchecked-merges.mts look [--only org/repo]    # what is there now; starts, writes and sends nothing
  *   node awai-unchecked-merges.mts pass [--only org/repo] [--tell <address> --as <address>]
+ *   node awai-unchecked-merges.mts daily [--issue KEY]       # the last 24 hours in some lines; with --issue as a comment there
  *   node awai-unchecked-merges.mts status                    # what was found, and whether it is on
  *   node awai-unchecked-merges.mts off | on
  *
  * It asks GitHub once per repository for the newest merges and compares the results each merged commit had at the time of its
  * merge with the checks that commit names. When one is missing, it starts the checks on the newest commit of the default
- * branch, which holds every merge before it. One such check runs at a time. `--tell` sends what is new through Orca.
+ * branch, which holds every merge before it. One such check runs at a time. `--tell` sends a message through Orca when a
+ * default branch ends red, with the merges that can be the cause; everything else goes to the record only.
  *
  * It finds merges of pull requests. A commit pushed straight to the default branch has none and is not found.
  * Nothing here sets a commit status, blocks a merge or takes one back. Like awai-pr-check-agent.mts it is started by the
@@ -35,11 +37,11 @@ const KEEP_MS = 14 * 24 * 3600_000;
 const WAIT_MIN = 180, PREFIX = "awai-vm/", SHA = /^[0-9a-f]{40}$/;
 
 export interface Status { context: string; state: string; createdAt: string }
-export interface Merge { number: number; mergedAt: string; head: string; merge: string; statuses: Status[] }
+export interface Merge { number: number; mergedAt: string; head: string; merge: string; title: string; branch: string; statuses: Status[] }
 export interface Answer { head: string; headStatuses: Status[]; spec: string | null; required: string[]; merges: Merge[] }
 
 /** One request per repository; GitHub counts it as one point. */
-const QUERY = `query($o:String!,$n:String!){repository(owner:$o,name:$n){defaultBranchRef{name branchProtectionRule{requiredStatusCheckContexts} target{oid ...on Commit{status{contexts{context state createdAt}} file(path:".awai/ci.json"){object{...on Blob{text}}}}}} pullRequests(states:MERGED,first:50,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number mergedAt baseRefName headRefOid mergeCommit{oid} commits(last:1){nodes{commit{oid status{contexts{context state createdAt}}}}}}}}}`;
+const QUERY = `query($o:String!,$n:String!){repository(owner:$o,name:$n){defaultBranchRef{name branchProtectionRule{requiredStatusCheckContexts} target{oid ...on Commit{status{contexts{context state createdAt}} file(path:".awai/ci.json"){object{...on Blob{text}}}}}} pullRequests(states:MERGED,first:50,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title headRefName mergedAt baseRefName headRefOid mergeCommit{oid} commits(last:1){nodes{commit{oid status{contexts{context state createdAt}}}}}}}}}`;
 
 const json = <T,>(text: string): T | null => {
   try {
@@ -57,7 +59,7 @@ export function readGitHub(text: string): Answer | null {
   const merges = repo.pullRequests.nodes.filter((p: any) => p.baseRefName === branch.name && p.mergedAt && SHA.test(p.headRefOid)).map((p: any): Merge => {
     const last = p.commits?.nodes?.[0]?.commit;
     // results of another commit than the merged one say nothing about it
-    return { number: p.number, mergedAt: p.mergedAt, head: p.headRefOid, merge: p.mergeCommit?.oid ?? "", statuses: last?.oid === p.headRefOid ? list(last.status) : [] };
+    return { number: p.number, mergedAt: p.mergedAt, head: p.headRefOid, merge: p.mergeCommit?.oid ?? "", title: String(p.title ?? ""), branch: String(p.headRefName ?? ""), statuses: last?.oid === p.headRefOid ? list(last.status) : [] };
   });
   return { head: target.oid, headStatuses: list(target.status), spec: target.file?.object?.text ?? null, required: branch.branchProtectionRule?.requiredStatusCheckContexts ?? [], merges };
 }
@@ -86,8 +88,10 @@ export function lackOf(ids: string[], statuses: Status[], at: string): Lack | nu
 }
 
 export interface Found extends Lack { repo: string; pr: number; mergedAt: string; merge: string; /** the commit of the default branch whose checks answer for it */ main?: string; told?: boolean }
-export interface MainCheck { repo: string; sha: string; at: string; starts: number; pids: number[]; end?: string; told?: boolean }
-export interface State { since: string; found: Found[]; fine: string[]; checks: MainCheck[] }
+export interface Cause { pr: number; title: string; branch: string; mergedAt: string }
+/** `at` is when its commit was the newest one: every merge up to then is in it. */
+export interface MainCheck { repo: string; sha: string; at: string; starts: number; pids: number[]; end?: string; red?: string[]; causes?: Cause[]; green?: string | null; told?: boolean }
+export interface State { since: string; found: Found[]; fine: string[]; checks: MainCheck[]; daily?: string }
 
 export function say(f: Found): string {
   const parts = [f.missing.length ? `no result yet: ${f.missing.join(", ")}` : "", f.running.length ? `still running: ${f.running.join(", ")}` : "", f.red.length ? `red: ${f.red.join(", ")}` : ""].filter(Boolean);
@@ -96,12 +100,23 @@ export function say(f: Found): string {
 const sayMain = (c: MainCheck): string => `${c.repo} default branch at ${c.sha.slice(0, 10)}: ${c.end}`;
 
 /** The end of the checks on a commit of the default branch, or the names that still have no result. */
-export function endOf(ids: string[], statuses: Status[]): { end: string } | { open: string[] } {
+export function endOf(ids: string[], statuses: Status[]): { end: string; red: string[] } | { open: string[] } {
   const now = (id: string) => statuses.filter((s) => s.context === PREFIX + id).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0]?.state;
   const open = ids.filter((id) => !["success", "failure"].includes(now(id) ?? ""));
   if (open.length) return { open };
   const red = ids.filter((id) => now(id) === "failure");
-  return { end: red.length ? `red (${red.join(", ")})` : "green" };
+  return { end: red.length ? `red (${red.join(", ")})` : "green", red };
+}
+
+const lastEnd = (state: State, repo: string, but?: MainCheck, end?: string): MainCheck | undefined => state.checks.filter((c) => c !== but && c.repo === repo && c.end && (!end || c.end === end)).at(-1);
+
+/** Writes down how a check ended, and for a red one which merges came after the last green commit. */
+function close(state: State, check: MainCheck, end: string, red: string[], merges: Merge[]): void {
+  Object.assign(check, { end, red });
+  if (!red.length) return;
+  const green = lastEnd(state, check.repo, check, "green"), from = Date.parse(green?.at ?? state.since);
+  check.green = green?.sha ?? null;
+  check.causes = merges.filter((m) => Date.parse(m.mergedAt) > from && Date.parse(m.mergedAt) <= Date.parse(check.at)).map((m) => ({ pr: m.number, title: m.title, branch: m.branch, mergedAt: m.mergedAt }));
 }
 
 /** Every status of a commit. Null when GitHub does not answer, so that nothing is concluded from half of a list. */
@@ -159,8 +174,8 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
       const names = "text" in spec ? namesOf(spec.text, "default-branch") : null;
       if (!names || !all) { report.notes.push(`GitHub did not answer for the default branch of ${repo}`); continue; }
       const e = endOf(names, all);
-      if ("end" in e) check.end = e.end;
-      else if (check.starts >= MAX_STARTS) check.end = `no result after ${MAX_STARTS} starts (${e.open.join(", ")})`;
+      if ("end" in e) close(state, check, e.end, e.red, a.merges);
+      else if (check.starts >= MAX_STARTS) close(state, check, `no result after ${MAX_STARTS} starts (${e.open.join(", ")})`, [], a.merges);
       else { wanted.push({ check, jobs: e.open.length === names.length ? null : e.open, fresh: false }); continue; }
       report.ended.push(check);
     }
@@ -173,7 +188,7 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
     const e = endOf(ids, a.headStatuses);
     if ("end" in e || waits(repo, a.head)) {
       // somebody has checked this commit, or does it now
-      if ("end" in e) report.ended.push(Object.assign(check, { end: e.end }));
+      if ("end" in e) { close(state, check, e.end, e.red, a.merges); report.ended.push(check); }
       state.checks.push(check);
       for (const f of open) f.main = a.head;
     } else wanted.push({ check, jobs: e.open.length === ids.length ? null : e.open, fresh: true });
@@ -204,16 +219,52 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
   return report;
 }
 
-/** What has not been said yet, in one message. Marked as said only when it was sent. */
-export function tell(state: State, send: (subject: string, body: string) => boolean): boolean | null {
-  const found = state.found.filter((f) => !f.told), ended = state.checks.filter((c) => c.end && !c.told);
-  if (!found.length && !ended.length) return null;
-  const red = ended.filter((c) => c.end !== "green");
-  const lines = [...ended.map(sayMain), ...found.slice(0, 20).map(say), ...(found.length > 20 ? [`and ${found.length - 20} more; see "status"`] : [])];
-  const subject = red.length ? `Default branch not green: ${red.map((c) => c.repo).join(", ")}` : found.length ? `${found.length} merged without all official checks` : "Default branch green again after merges without checks";
-  if (!send(subject, lines.join("\n"))) return false;
-  for (const x of [...found, ...ended]) x.told = true;
-  return true;
+/**
+ * One message for each default branch that ended red. A branch that stays red with the same checks is not said again.
+ * `who` gives the chat that worked on a branch, when it can be told. Marked as said only when it was sent.
+ */
+export function tell(state: State, send: (subject: string, body: string) => boolean, who: (branch: string) => string | null = () => null): boolean | null {
+  let all: boolean | null = null;
+  state.checks.forEach((c, n) => {
+    if (!c.end || c.told) return;
+    const before = state.checks.slice(0, n).filter((x) => x.repo === c.repo && x.end).at(-1);
+    const news = (c.red ?? []).filter((id) => !before?.red?.includes(id));
+    if (!news.length) return void (c.told = true);
+    const causes = c.causes ?? [], shown = causes.slice(0, 12);
+    const lines = [
+      `${c.repo} at ${c.sha}`, `Red: ${c.red!.join(", ")}`,
+      c.green ? `Last green commit: ${c.green}. Merged after it:` : `No green commit is known since ${state.since}. Merged since then:`,
+      ...shown.map((m) => {
+        const bad = state.found.find((f) => f.repo === c.repo && f.pr === m.pr), chat = who(m.branch);
+        return `#${m.pr} ${m.title} | branch ${m.branch} | ${bad ? "without all checks" : "with all checks"} | ${chat ? `probably from the chat "${chat}"` : "chat not known"}`;
+      }),
+      ...(causes.length > shown.length ? [`and ${causes.length - shown.length} more`] : causes.length ? [] : ["none is listed by GitHub"]),
+    ];
+    all = send(`Default branch red: ${c.repo} (${c.red!.join(", ")})`, lines.join("\n")) && all !== false;
+    if (all) c.told = true;
+  });
+  return all;
+}
+
+/** The title of the chat for a branch, from the answer of `orca search`. A chat that worked in the branch's own folder goes first. */
+export function chatOf(text: string, branch: string): string | null {
+  const hits = json<{ result?: { hits?: Array<{ title?: string; cwd?: string }> } }>(text)?.result?.hits ?? [], leaf = branch.split("/").at(-1)!;
+  const hit = hits.find((h) => h.cwd?.split("/").includes(leaf)) ?? (hits.length === 1 ? hits[0] : undefined);
+  return hit?.title ? hit.title.replace(/\s+/g, " ").slice(0, 100) : null;
+}
+
+/** The last 24 hours: merges without checks per repository, and whether the default branch is green now. */
+export function daily(state: State, repos: string[], now: number): string {
+  const lines = repos.map((repo) => {
+    const mine = state.found.filter((f) => f.repo === repo), count = mine.filter((f) => Date.parse(f.mergedAt) > now - 24 * 3600_000).length;
+    const last = lastEnd(state, repo), after = mine.filter((f) => !last || Date.parse(f.mergedAt) > Date.parse(last.at)).length;
+    const runs = state.checks.some((c) => c.repo === repo && !c.end) ? ", its checks run or wait" : "";
+    const is = last && !after ? `${last.end} at ${last.sha.slice(0, 10)}${last.end === "green" ? "; every merge after it had its checks" : ""}`
+      : last ? `not known: ${last.end} at ${last.sha.slice(0, 10)}, then ${after} merged without all checks`
+      : after ? `not known: ${after} merged without all checks` : "not checked: no merge without checks was seen";
+    return `- ${repo}: ${count} merged without all checks. Default branch: ${is}${runs}.`;
+  });
+  return [`Merges without all official checks in the 24 hours before ${new Date(now).toISOString()}:`, "", ...lines].join("\n");
 }
 
 export function readState(text: string | null, now: number): State {
@@ -246,27 +297,48 @@ async function main(): Promise<number> {
     console.log([existsSync(off) ? "It is off." : "It is on.", ...s.checks.map((c) => sayMain({ ...c, end: c.end ?? "runs, or is read next" })), ...s.found.map(say)].join("\n"));
     return 0;
   }
-  const to = flag("--tell"), as = flag("--as");
-  if ((cmd !== "look" && cmd !== "pass") || Boolean(to) !== Boolean(as)) {
-    console.error(`usage: ${NAME}.mts look|pass [--only org/repo] [--tell <address> --as <address>] | status | off | on`);
-    return 2;
-  }
   const list = validateWatchList(JSON.parse(readFileSync(new URL("./awai-repo-ci-watch.json", import.meta.url), "utf8")));
   if (!list.ok) throw new Error(list.errors.join("; "));
   const only = flag("--only"), repos = [...new Set([...FIRST, ...list.list.repos])].filter((r) => only === undefined || r === only);
   if (!repos.length) throw new Error("--only names no repository with official checks");
+  const alive = (pid: number) => commandOf(pid).includes(`${NAME}.mts`);
+  const keep = (state: State) => {
+    writeFileSync(`${file}.new`, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+    renameSync(`${file}.new`, file);
+  };
+  if (cmd === "daily") {
+    const issue = flag("--issue"), text = daily(read(), repos, Date.now());
+    if (!issue) return console.log(text), 0;
+    if (!/^[A-Z]+-\d+$/.test(issue)) throw new Error("--issue must be a key like ABC-1");
+    if (existsSync(off)) return console.log("it is switched off"), 1;
+    const day = new Date().toISOString().slice(0, 10);
+    const post = locked(w.dir, alive, async () => {
+      const state = read();
+      if (state.daily === day) return "the comment of today is written already";
+      const r = spawnSync("orca", ["linear", "comment", "add", issue, "--body-file", "-"], { input: text, encoding: "utf8", timeout: 60_000 });
+      if (r.status !== 0) return "the comment was not written";
+      keep({ ...state, daily: day });
+      return "the comment is written";
+    });
+    if (!post) return console.log("a pass is at work; ask again in some minutes"), 1;
+    console.log(await post);
+    return 1; // for Orca: no agent has to be started
+  }
+  const to = flag("--tell"), as = flag("--as");
+  if ((cmd !== "look" && cmd !== "pass") || Boolean(to) !== Boolean(as)) {
+    console.error(`usage: ${NAME}.mts look|pass [--only org/repo] [--tell <address> --as <address>] | daily [--issue KEY] | status | off | on`);
+    return 2;
+  }
   const print = (r: Report) => console.log([...r.found.map(say), ...r.ended.map(sayMain), ...r.started.map((s) => `started: ${s}`), ...r.notes].join("\n") || "nothing new");
   if (cmd === "look") return print(await pass(w, read(), repos, false)), 0;
   if (existsSync(off)) return console.log("it is switched off"), 1;
-  const work = locked(w.dir, (pid) => commandOf(pid).includes(`${NAME}.mts`), async () => {
-    const state = read(), save = () => {
-      writeFileSync(`${file}.new`, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-      renameSync(`${file}.new`, file);
-    };
-    const r = await pass(w, state, repos, true);
-    save(); // before the message: a start must never be forgotten
-    if (to && as && tell(state, (subject, body) => spawnSync("orca", ["orchestration", "send", "--from", as, "--to", to, "--type", "handoff", "--subject", subject, "--body", body], { timeout: 60_000 }).status === 0) === false) r.notes.push("the message was not sent; the next pass tries again");
-    save();
+  const work = locked(w.dir, alive, async () => {
+    const state = read(), r = await pass(w, state, repos, true);
+    keep(state); // before the message: a start must never be forgotten
+    const send = (subject: string, body: string) => spawnSync("orca", ["orchestration", "send", "--from", as!, "--to", to!, "--type", "handoff", "--subject", subject, "--body", body], { timeout: 60_000 }).status === 0;
+    const who = (branch: string) => chatOf(spawnSync("orca", ["search", branch.split("/").at(-1)!, "--limit", "20", "--json"], { encoding: "utf8", timeout: 20_000, maxBuffer: 16 * 1024 * 1024 }).stdout ?? "", branch);
+    if (to && tell(state, send, who) === false) r.notes.push("the message was not sent; the next pass tries again");
+    keep(state);
     return r;
   });
   if (!work) return console.log("another pass is still at work"), 1;
