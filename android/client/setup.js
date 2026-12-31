@@ -103,14 +103,14 @@ export function createSetup({host,domain,root,button,el,icon,notify,render}) {
         const message=identity.account?tr('署名を確認しました。この端末にアカウントを連携できます。','Signature verified. Link this device to your account.'):state.status==='waiting'?tr('ブラウザで承認し、Awai Home に戻ってください。','Approve in your browser, then return to Awai Home.'):state.status==='asking'?tr('中継への接続を確認しています。','Waiting for connection approval.'):['expired','unavailable','denied-or-unavailable','storage-error'].includes(state.status)?tr('連携を完了できませんでした。接続を確認して、もう一度お試しください。','Linking did not complete. Check your connection and retry.'):tr('この端末でアカウント連携を始めます。','Link your account on this device.');
         const p=el('p','',message);p.role='status';panel.append(p);
         if(state.status==='waiting'){
-          panel.append(button(tr('この端末のブラウザで承認','Approve in this device’s browser'),()=>identity.continueHere(),'button'));
+          if(s.browserApproval===true)panel.append(button(tr('この端末のブラウザで承認','Approve in this device’s browser'),()=>identity.continueHere(),'button'));
           if(state.browserFailed)panel.append(el('p','muted',tr('ブラウザを開けませんでした。操作の承認を確認してください。','The browser did not open. Check operation approval.')));
           const alternate=button(tr('別端末で QR を使う','Use a QR code on another device'),()=>{
             useQr=!useQr;render();root.querySelector('#account-qr-toggle')?.focus();
           },'button text');
           alternate.id='account-qr-toggle';
-          alternate.setAttribute('aria-expanded',String(useQr));panel.append(alternate);
-          if(useQr){
+          alternate.setAttribute('aria-expanded',String(useQr));if(s.browserApproval===true)panel.append(alternate);
+          if(useQr||s.browserApproval!==true){
             const qr=el('img','setup-qr');qr.src=state.qr;qr.alt=tr('スマートフォン連携用 QR コード','QR code for phone approval');qr.width=256;qr.height=256;
             panel.append(qr,el('p','',tr('端末間で確認コードを照合：','Compare the code on both devices: ')+state.code));
           }

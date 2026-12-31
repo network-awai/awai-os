@@ -53,14 +53,48 @@ test("the system's bar asks the same rule, and only the platform and the recents
 
 test("a person without an account is led to the account step of the setup", () => {
   assert.match(read("../../client/client.js"), /window\.awaiLinkAccount=\(\)=>\{if\(mode!=='home'\|\|!setup\.canLinkAccount\(\)\)return false;setup\.openAccountLink\(\);return true;\};/);
-  assert.match(read(home + "HomeActivity.java"), /evaluateJavascript\("window\.awaiLinkAccount\?\.\(\)"/);
+  assert.match(read(home + "HomeActivity.java"), /evaluateJavascript\("window\.awaiRefresh\?\.\(\);window\.awaiLinkAccount\?\.\(\)"/);
 });
 
 test("each closed app is explained in one sentence, in Japanese and English", () => {
   const names = [...read(home + "ClosedApp.java").matchAll(/"(home_closed_\w+)"/g)].map((m) => m[1]);
-  assert.equal(new Set(names).size, 9);
+  assert.equal(new Set(names).size, 13);
   for (const values of ["values", "values-ja"]) {
     const xml = read(`../../home/res/${values}/strings.xml`);
     for (const name of names) assert.match(xml, new RegExp(`<string name="${name}">[^<]+</string>`), `${values} ${name}`);
   }
+});
+
+test("the age group during a slow, an overtaken and a failed read, and after the end of a link", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "launch-age-"));
+  const stubs = file("java/launch-age/");
+  try {
+    execFileSync("javac", ["--release", "17", "-encoding", "UTF-8", "-d", dir, "-sourcepath", stubs, file(shared + "LaunchRule.java"), file(home + "LaunchAge.java"),
+      path.join(stubs, "network", "awai", "home", "LaunchAgeCases.java")]);
+    assert.equal(execFileSync("java", ["-cp", dir, "network.awai.home.LaunchAgeCases"], { encoding: "utf8", timeout: 60_000 }).trim(), "OK");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a tap during the first read says that Home is reading, and opens the app only through the rule", () => {
+  const provider = read(home + "LaunchRuleProvider.java");
+  assert.match(provider, /reading \? ClosedApp\.READING : ClosedApp\.sentence\(context, why\)/);
+  const late = provider.slice(provider.indexOf("void open(Context context)"));
+  assert.ok(late.indexOf("AccountGate.launch(context, id)") > 0 && late.indexOf("AccountGate.launch(context, id)") < late.indexOf("startActivity("));
+  assert.match(late, /LATE_LIMIT_MS \|\| !HostAccountProvider\.unlocked\(context\)\) return;/);
+  assert.match(provider, /new IntentFilter\(Intent\.ACTION_USER_PRESENT\), Context\.RECEIVER_NOT_EXPORTED/);
+});
+
+test("a person waits longer for the account than an app may, and a failed check keeps the choices", () => {
+  const host = read(home + "HostAccountProvider.java");
+  assert.match(host, /CALLER_WAIT_SECONDS = 5, PATIENT_WAIT_SECONDS = 20/);
+  const preferences = read(home + "AccountPreferences.java");
+  assert.equal(preferences.split("HostAccountProvider.patientProfileKey(activity)").length - 1, 2);
+  assert.doesNotMatch(preferences, /HostAccountProvider\.profileKey/);
+  assert.match(preferences, /status\.setText\(t\(Text\.CHECK_FAILED\)\);\s*enable\.accept\(true\);/);
+});
+
+test("linking in the setup of a PC asks for the age group at once", () => {
+  assert.match(read(shared + "HostActivity.java"), /moved && \("link-after-setup"\.equals\(action\) \|\| \(pc && "linked"\.equals\(action\)\)\)\)[^\n]*\s*runOnUiThread\(\(\) -> showAccountPreferences\(null\)\);/);
 });

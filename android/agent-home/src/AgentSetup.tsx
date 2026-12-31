@@ -242,6 +242,8 @@ export function AgentSetup({
   const stepIndex = Math.max(0, order.indexOf(step));
   const idState = identity?.state ?? { status: "ready" };
   const hasLinkedAccount = Boolean(identity?.account);
+  // A PC whose own browser is still closed offers the QR code only, and shows it at once (AWAI-181).
+  const browserApproval = !isPC || s.browserApproval === true;
 
   const accountMessage = hasLinkedAccount
     ? copy.accountVerified
@@ -415,10 +417,8 @@ export function AgentSetup({
           )}
           {idState.status === "waiting" && (
             <>
-              {idState.browserFailed && (
-                <p className="ah-muted ah-small">{copy.browserFailed}</p>
-              )}
-              <button
+              {idState.browserFailed && <p className="ah-muted ah-small">{copy.browserFailed}</p>}
+              {browserApproval && <button
                 ref={qrToggleRef}
                 id="account-qr-toggle"
                 type="button"
@@ -430,8 +430,8 @@ export function AgentSetup({
                 }}
               >
                 {copy.useQrOtherDevice}
-              </button>
-              {ui.useQr && idState.qr && (
+              </button>}
+              {(ui.useQr || !browserApproval) && idState.qr && (
                 <div className="ah-setup-qr-box">
                   <img
                     className="ah-setup-qr"
@@ -624,7 +624,7 @@ export function AgentSetup({
       }
       return (
         <>
-          {idState.status === "waiting" && (
+          {idState.status === "waiting" && browserApproval && (
             <button
               type="button"
               className="ah-button ah-primary ah-setup-full"

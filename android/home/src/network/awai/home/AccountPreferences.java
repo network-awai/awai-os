@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.app.KeyguardManager;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -45,6 +47,9 @@ final class AccountPreferences {
                 "年齢区分を削除すると、このアカウントの分だけが消えます。Android のユーザーやプロファイルを削除すると、その範囲の端末内設定が消去されます。"),
         UNAVAILABLE("Unlock your device and check your account link, then try again.",
                 "ロックを解除し、アカウントの連携を確認してから再試行してください。"),
+        READING("Reading your account settings…", "アカウント設定を読み込んでいます…"),
+        CHECK_FAILED("Nothing was saved: Home couldn’t check your account in time. Keep the device unlocked, wait a moment, then press Save again.",
+                "まだ保存していません。アカウントの確認が時間内に終わりませんでした。画面ロックを解除したまま少し待ってから、もう一度「保存」を押してください。"),
         SAVE_FAILED("Couldn’t save. Close and reopen account settings to try again.",
                 "保存できませんでした。画面を閉じ、アカウント設定を開き直してください。"),
         RETRY("Try again", "再試行"), CLOSE("Close", "閉じる"), CANCEL("Cancel", "キャンセル"), SAVE("Save", "保存"),
@@ -79,11 +84,17 @@ final class AccountPreferences {
     void open(Runnable setupComplete) {
         if (active || activity.isFinishing()) return;
         active = true;
+        AlertDialog busy = new AlertDialog.Builder(activity).setTitle(t(Text.TITLE)).setMessage(t(Text.READING)).setCancelable(false).create();
+        Handler main = new Handler(Looper.getMainLooper());
+        Runnable slow = () -> { if (!gone()) showPrivate(busy); };
+        main.postDelayed(slow, 500);
+        Runnable ready = () -> { main.removeCallbacks(slow); if (busy.isShowing()) busy.dismiss(); };
         new Thread(() -> {
             try {
-                String key = HostAccountProvider.profileKey(activity);
+                String key = HostAccountProvider.patientProfileKey(activity);
                 AccountProfile profile = AccountProfile.load(activity, key);
                 activity.runOnUiThread(() -> {
+                    ready.run();
                     if (gone()) return;
                     if (setupComplete != null && profile.complete()) {
                         active = false;
@@ -93,7 +104,7 @@ final class AccountPreferences {
                     }
                 });
             } catch (Exception unavailable) {
-                activity.runOnUiThread(() -> showUnavailable(setupComplete));
+                activity.runOnUiThread(() -> { ready.run(); showUnavailable(setupComplete); });
             }
         }, "awai-account-preferences").start();
     }
@@ -212,18 +223,24 @@ final class AccountPreferences {
             status.setText(t(Text.SAVING));
             status.setVisibility(View.VISIBLE);
             new Thread(() -> {
-                boolean saved = false;
+                boolean saved = false, checked = false;
                 LaunchAge.forget(); // from here on the old age group opens nothing
                 try {
-                    saved = Objects.equals(key, HostAccountProvider.profileKey(activity)) && change.apply();
+                    String current = HostAccountProvider.patientProfileKey(activity);
+                    checked = true;
+                    saved = Objects.equals(key, current) && change.apply();
                 } catch (Exception unavailable) { /* Present the fixed refusal below. */ }
                 LaunchAge.read(activity, null);
-                boolean committed = saved;
+                boolean committed = saved, again = !checked;
                 activity.runOnUiThread(() -> {
                     if (gone() || !dialog.isShowing()) return;
                     if (committed) {
                         dialog.dismiss();
                         if (setupComplete != null) setupComplete.run();
+                    } else if (again) {
+                        // The record was not touched, so the choices on the screen are still right.
+                        status.setText(t(Text.CHECK_FAILED));
+                        enable.accept(true);
                     } else {
                         // Reopening reads the record again; nothing is retried on an old view of it.
                         status.setText(t(Text.SAVE_FAILED));
