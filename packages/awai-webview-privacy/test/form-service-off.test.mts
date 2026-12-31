@@ -1,7 +1,7 @@
 // Needs a JDK (JAVA_HOME or PATH). No device, no network.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -79,4 +79,23 @@ test("every app built on HostActivity carries the rule and its library", () => {
     "print([p.name for p in b.host_libraries()], len(b.host_libraries(True)))",
   ].join("\n")], { cwd: root, encoding: "utf8" });
   assert.equal(names.trim(), "['webkit-1.14.0-classes.jar'] 5");
+});
+
+// The next Home reaches images through these files. Home 26 was in them before the device check existed.
+const HOME_BEFORE_CHECK = "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4";
+type Checked = { id?: string; sha256?: string; complete?: boolean; webLog?: unknown[]; network?: { expected?: string; packetsLeft?: number | null } };
+const quiet = (apps: Checked[], sha256: string) => apps.some((a) => a.id === "network.awai.home/contacts-nobody" && a.sha256 === sha256 && a.complete === true
+  && !!a.webLog?.length && a.network?.expected === "none" && a.network.packetsLeft === 0);
+
+test("a Home that goes into an image was seen on a device to contact nobody", () => {
+  for (const lock of ["lock-7735hs.json", "lock-vm-arm64.json"]) {
+    const { sha256 } = JSON.parse(readFileSync(join(root, "android/desktop/mainline-standard-apps", lock), "utf8")).home as { sha256: string };
+    if (sha256 === HOME_BEFORE_CHECK) continue;
+    const record = `docs/evidence/home-contacts-nobody/${sha256}.json`;
+    assert.ok(existsSync(join(root, record)), `${lock}: run home-check-plan.json for this AwaiHome.apk with cuttlefish-app-check and commit its results.json as ${record}`);
+    assert.ok(quiet(JSON.parse(readFileSync(join(root, record), "utf8")).apps, sha256), `${record}: no passing result for this APK`);
+  }
+  const good: Checked = { id: "network.awai.home/contacts-nobody", sha256: "a", complete: true, webLog: [{}], network: { expected: "none", packetsLeft: 0 } };
+  assert.equal(quiet([good], "a"), true);
+  for (const bad of [{ sha256: "b" }, { complete: false }, { webLog: [] }, { network: { expected: "none", packetsLeft: 2 } }, { network: { expected: "none", packetsLeft: null } }]) assert.equal(quiet([{ ...good, ...bad }], "a"), false, JSON.stringify(bad));
 });
