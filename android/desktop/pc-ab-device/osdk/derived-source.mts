@@ -1,0 +1,133 @@
+// AWAI-4953: the source commit of an image that was not built from an empty output directory: the archive of a full build with other
+// apps, or a short build on top of it.
+//
+// Such an image shows a commit only when code finds a reason for every difference to the full build it goes back to. `derived` in
+// android/desktop/manifest/builds/<target>-<build>.json holds the comparison; derivedReasons reads both commits and explains it again.
+// One file without a reason, or one changed input that is not named, and the image stays "not shown".
+//
+//   node derived-source.mts record --target T --build B --commit C --from FULL-BUILD --comparison FILE [--inputs FILE]    prints the build source
+//
+// FILE is the result of compare-target-files with the full build as the reference.
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { repoBuildSource, repoHistory, sourceInputs, type BuildSource, type SourceHistory } from "./build-source.mts";
+
+export type Difference = { path: string; causes: { cause: string; shown: string[] }[]; /** the file of this image */ sha256?: string; /** the changed lines of a list */ lines?: string[] };
+/** An input that is no app and is not the same at both commits. `was` and `is` pin the two versions this explanation is for. */
+export type ChangedInput = { input: string; was: string; is: string; /** the file of the image that shows it, or null when it has no effect in this image */ image: string | null; why: string };
+export type Derived = { from: string; referenceSha256: string; equal: number; differences: Difference[]; inputs: ChangedInput[] };
+export type Comparison = {
+  schema: string; reference: { sha256: string }; candidate: { sha256: string }; equal: number; onlyInReference: string[];
+  onlyInCandidate: string[]; onlyInCandidateSha256?: Record<string, string>;
+  different: { path: string; causes: { cause: string; shown: string[] }[]; sha256?: string[]; detail: string[] }[];
+};
+type Source = (target: string, build: string) => BuildSource | undefined;
+
+const APP = /^SYSTEM\/product\/(?:priv-)?app\/([A-Za-z0-9]+)\/\1\.apk$/;
+const APP_INPUT = /^projects\/device\/mainline\/generic\/files\/awai-standard-apps\/(?:[A-Za-z0-9]+\.apk|Android\.bp|product\.mk|receipt\.json|SHA256SUMS)$/;
+const NUMBER = "build number or date", MADE = "made from other files compared here", SAME = "order or comments only";
+/** Files that a build makes from the others. The kernel, boot.img and init_boot.img are not among them: they have to be equal. */
+const FROM_OTHERS = new Set(["META/care_map.pb", "META/vbmeta_digest.txt", ...["system", "system_dlkm", "vbmeta", "vendor", "vendor_boot", "vendor_dlkm"].map((n) => `IMAGES/${n}.img`)]);
+/** vendor_boot.img has the first ramdisk and the kernel modules in it, so nothing but its AVB footer may differ. */
+const FOOTER = "only the AVB footer";
+const LISTS = new Set(["META/apkcerts.txt", "META/filesystem_config.txt"]);
+const BUILDER = /^[-+] ro\.build\.(?:host|user)=[a-z]+$/;
+
+const digest = (v: unknown): string => createHash("sha256").update(JSON.stringify(v) ?? "").digest("hex");
+
+/** Everything a target is built from at one commit: name -> digest. The apps have the digest of their file. */
+export function inputsAt(target: string, commit: string, git: SourceHistory): Map<string, string> {
+  type Part = { files?: { path?: string; source?: string; sha256?: string }[]; patches?: { patch: string }[] };
+  const { notUsed: _notUsed, projects, directories, ...rest } = JSON.parse(git.text(commit, `android/desktop/manifest/source-record-${target}.json`)) as { notUsed?: unknown; projects: Record<string, Part>; directories?: Record<string, Part> };
+  const out = new Map<string, string>(), sources = new Set(["android/desktop/manifest/pinned-manifest.xml", "android/desktop/mainline-generic/ab/kernel-manifest.xml"]);
+  for (const [k, v] of Object.entries(rest)) out.set(`record/${k}`, digest(v));
+  for (const [kind, parts] of [["projects", projects], ["directories", directories ?? {}]] as const) {
+    for (const [name, { files, patches, ...other }] of Object.entries(parts)) {
+      out.set(`${kind}/${name}`, digest(other));
+      // The order of patches counts, so they are one input.
+      if (patches) { out.set(`${kind}/${name}/patches`, digest(patches)); for (const p of patches) sources.add(p.patch); }
+      for (const f of files ?? []) {
+        const key = `${kind}/${name}/files/${f.path ?? f.source}`;
+        if (out.has(key)) throw new Error(`${key} is named twice`);
+        out.set(key, APP_INPUT.test(key) && f.sha256 ? f.sha256 : digest(f));
+        if (f.source) sources.add(f.source);
+      }
+    }
+  }
+  const blobs = git.blobs(commit, [...sources]);
+  for (const s of sources) out.set(s, blobs.get(s) ?? "none");
+  return out;
+}
+export function changedInputs(target: string, from: string, to: string, git: SourceHistory): { input: string; was: string; is: string }[] {
+  const a = inputsAt(target, from, git), b = inputsAt(target, to, git);
+  return [...new Set([...a.keys(), ...b.keys()])].sort().filter((k) => a.get(k) !== b.get(k)).map((input) => ({ input, was: a.get(input) ?? "none", is: b.get(input) ?? "none" }));
+}
+
+/** Why the differences to the full build do not show the commit; an empty list when they do. */
+export function derivedReasons(s: BuildSource, source: Source, git: SourceHistory): string[] {
+  const d = s.derived!, full = source(s.target, d.from), out: string[] = [], no = (t: string) => { out.push(`${s.target}: ${t}`); };
+  if (!full?.awaiOs || full.derived) return [`${s.target}: ${d.from} is no full build with a shown commit`];
+  if (sourceInputs(s.target, full.awaiOs, git) !== full.inputsSha256) return [`${s.target}: ${full.awaiOs.slice(0, 8)} does not hold the source that build ${d.from} was made from`];
+  if (!full.targetFilesSha256 || d.referenceSha256 !== full.targetFilesSha256) no(`the comparison is not with the archive of ${d.from}`);
+  if (!s.targetFilesSha256) no("no digest of its own archive");
+  if (!git.isAncestor(full.awaiOs, s.awaiOs!)) no(`${s.awaiOs!.slice(0, 8)} does not come after ${full.awaiOs.slice(0, 8)}`);
+
+  const changed = changedInputs(s.target, full.awaiOs, s.awaiOs!, git), now = inputsAt(s.target, s.awaiOs!, git), byPath = new Map(d.differences.map((x) => [x.path, x]));
+  if (byPath.size !== d.differences.length) no("a file is named twice");
+  const shownBy = new Set<string>(), apps = new Set<string>();
+  for (const c of changed) {
+    const app = /\/awai-standard-apps\/([A-Za-z0-9]+)\.apk$/.exec(c.input);
+    if (APP_INPUT.test(c.input)) { if (app) apps.add(app[1]); continue; }
+    const told = d.inputs.find((i) => i.input === c.input && i.was === c.was && i.is === c.is);
+    if (!told || told.why.length < 20) no(`${c.input} changed since ${d.from} and the record does not say what that does`);
+    else if (told.image !== null) { shownBy.add(told.image); if (!byPath.has(told.image)) no(`${c.input} should show in ${told.image}, which is unchanged`); }
+  }
+  const there = new Set([...byPath.keys()].map((p) => APP.exec(p)?.[1]));
+  for (const a of apps) if (!there.has(a)) no(`${a}.apk changed in the source and not in the image`);
+  // A line of a list may only say that an app of this image is there.
+  const added = (line: string): boolean => {
+    const m = /^\+ (?:name="([A-Za-z0-9]+)\.apk" certificate="PRESIGNED" private_key="" partition="(?:system|product)"|system\/product\/app\/([A-Za-z0-9]+)(?: 0 0 755|\/\2\.apk 0 0 644) capabilities=0x0)$/.exec(line);
+    return !!m && apps.has(m[1] ?? m[2]) && there.has(m[1] ?? m[2]);
+  };
+  for (const x of d.differences) {
+    const app = APP.exec(x.path)?.[1], only = (...c: string[]) => x.causes.length > 0 && x.causes.every((k) => c.includes(k.cause));
+    const explained = app ? apps.has(app) && !!x.sha256 && x.sha256 === now.get(`projects/device/mainline/generic/files/awai-standard-apps/${app}.apk`)
+      : x.path.endsWith("/build.prop") ? x.causes.length > 0 && x.causes.every((k) => k.cause === NUMBER || (k.shown.length > 0 && k.shown.every((l) => BUILDER.test(l))))
+      : LISTS.has(x.path) ? !!x.lines?.length && x.lines.every(added)
+      : x.path === "IMAGES/vendor_boot.img" ? only(MADE) && x.causes.every((k) => k.shown.join() === FOOTER)
+      : FROM_OTHERS.has(x.path) ? only(MADE)
+      : shownBy.has(x.path) && only(SAME);
+    if (!explained) no(`nothing explains the difference in ${x.path}`);
+  }
+  return out;
+}
+
+/** The build source of such an image, from the comparison. It is checked before it is given out. */
+export function derivedSource(target: string, build: string, commit: string, from: string, c: Comparison, inputs: ChangedInput[], evidence: string | undefined, source: Source, git: SourceHistory): BuildSource {
+  if (c.schema !== "awai.target-files-comparison.v1") throw new Error("not a comparison of target-files");
+  const s: BuildSource = { schema: "awai.build-source.v1", target, build, awaiOs: commit, targetFilesSha256: c.candidate.sha256, inputsSha256: sourceInputs(target, commit, git), ...(evidence ? { evidence } : {}),
+    derived: { from, referenceSha256: c.reference.sha256, equal: c.equal, inputs, differences: [
+      ...c.onlyInReference.map((path) => ({ path, causes: [{ cause: "only in the full build", shown: [] }] })),
+      ...c.onlyInCandidate.map((path) => ({ path, causes: [{ cause: "only in this image", shown: [] }], sha256: c.onlyInCandidateSha256?.[path] })),
+      ...c.different.map((x) => APP.test(x.path) ? { path: x.path, causes: [{ cause: "another app", shown: [] }], sha256: x.sha256?.[1] }
+        : { path: x.path, causes: x.causes, ...(LISTS.has(x.path) ? { lines: x.detail } : {}) }),
+    ] } };
+  const reasons = derivedReasons(s, source, git);
+  if (reasons.length) throw new Error(reasons.join("\n"));
+  return s;
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const flag = (name: string) => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
+  const read = (f: string) => JSON.parse(readFileSync(f, "utf8"));
+  const [target, build, commit, from, comparison] = ["--target", "--build", "--commit", "--from", "--comparison"].map(flag);
+  if (process.argv[2] === "record" && target && build && commit && from && comparison) {
+    try { console.log(JSON.stringify(derivedSource(target, build, commit, from, read(comparison), flag("--inputs") ? read(flag("--inputs")!) : [], flag("--evidence"), repoBuildSource, repoHistory()), null, 2)); }
+    catch (error) { console.error((error as Error).message); process.exitCode = 1; }
+  } else if (process.argv[2] === "inputs" && target && commit && from) {
+    const full = repoBuildSource(target, from);
+    if (!full?.awaiOs) { console.error(`${from} shows no commit`); process.exitCode = 1; }
+    else console.log(JSON.stringify(changedInputs(target, full.awaiOs, commit, repoHistory()).filter((c) => !APP_INPUT.test(c.input)), null, 2));
+  } else { console.error("usage: derived-source.mts inputs --target T --commit C --from FULL-BUILD | record --target T --build B --commit C --from FULL-BUILD --comparison FILE [--inputs FILE] [--evidence PATH]"); process.exitCode = 2; }
+}
