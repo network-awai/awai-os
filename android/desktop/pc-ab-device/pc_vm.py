@@ -10,6 +10,7 @@ the vendor policy knows, pictures over VNC, and no way out of the VM: its networ
 With `start --network recorded` the VM is in a network namespace with a false internet (vm_network_sink.py): every name has an
 address, a TLS connection is read for its server name and closed, and only Android's connectivity check goes to its real host.
 So the image believes that it is online, and DIR/net.jsonl has every name and address that it asked for.
+`--network linking` is the same, and carries relay.awai.network too: a device can be linked to an account, and nothing else gets out.
 `--clock 2027-02-01T03:00:00` starts the VM at that time (UTC).
 
   disk DIR --base FACTORY.raw --target-files ZIP --sha256 DIGEST --loader UNSIGNED.efi --loader-sha256 DIGEST --tools HOST
@@ -55,14 +56,15 @@ PORTS = [("rp1", "0x2.0x0,multifunction=on"), ("rp2", "0x2.0x1"), ("rp3", "0x2.0
 
 
 CONNECTIVITY = "connectivitycheck.gstatic.com,www.google.com"  # as CONNECTIVITY_HOSTS in osdk/vm-network-step.mts
+CARRIED = {"recorded": CONNECTIVITY, "linking": CONNECTIVITY + ",relay.awai.network"}
 
 
 def namespace(directory):
     return "awai-pc-" + hashlib.sha256(str(directory).encode()).hexdigest()[:8]
 
 
-def relay(directory):
-    """Outside the namespace: carries the connectivity check, and nothing else, to its real host. Ends with the VM."""
+def relay(directory, mode):
+    """Outside the namespace: carries the hosts of the mode, and nothing else, to their real address. Ends with the VM."""
     path = directory / "relay.sock"
     path.unlink(missing_ok=True)
     listener = socket.socket(socket.AF_UNIX)
@@ -79,9 +81,9 @@ def relay(directory):
     def one(client):
         try:
             name, _, rest = client.recv(65536).partition(b"\n")
-            if name.decode("latin-1") in CONNECTIVITY.split(","):
+            if name.decode("latin-1") in CARRIED[mode].split(","):
                 with socket.create_connection((name.decode(), 443), timeout=10) as server:
-                    server.settimeout(20); server.sendall(rest)
+                    server.settimeout(90); client.settimeout(90); server.sendall(rest)
                     threading.Thread(target=pump, args=(client, server), daemon=True).start()
                     pump(server, client)
         except OSError:
@@ -97,7 +99,7 @@ def relay(directory):
             pass
 
 
-def network(directory):
+def network(directory, mode):
     """The namespace, the false internet in it and the relay beside it. Returns how a program is started in there."""
     name = namespace(directory)
     close_network(directory)
@@ -107,8 +109,8 @@ def network(directory):
     run(*inside, "ip", "route", "add", "local", "0.0.0.0/0", "dev", "lo")
     log = open(directory / "net.log", "a")
     quiet = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log, "start_new_session": True, "cwd": directory}
-    subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve()), "relay", str(directory)], **quiet)
-    sink = subprocess.Popen([*inside, sys.executable, "-I", str(HERE / "vm_network_sink.py"), str(directory / "net.jsonl"), str(directory / "relay.sock"), CONNECTIVITY], **quiet)
+    subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve()), "relay", str(directory), "--network", mode], **quiet)
+    sink = subprocess.Popen([*inside, sys.executable, "-I", str(HERE / "vm_network_sink.py"), str(directory / "net.jsonl"), str(directory / "relay.sock"), CARRIED[mode]], **quiet)
     (directory / "sink.pid").write_text(str(sink.pid))
     return inside
 
@@ -217,7 +219,7 @@ def pid_of(directory):
         return None
 
 
-def start(directory, memory, cpus, recorded=False, clock=None):
+def start(directory, memory, cpus, mode="none", clock=None):
     if pid_of(directory):
         raise RuntimeError("this VM is already running")
     for name in ("qmp", "vnc", "tpm.sock", "adb-port"):
@@ -237,14 +239,14 @@ def start(directory, memory, cpus, recorded=False, clock=None):
         "-chardev", "socket,id=tpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-tis,tpmdev=tpm0", "-device", "virtio-rng-pci",
         *devices, "-device", f"virtio-vga-gl,bus=rp5,addr=0x0,xres={vm.WIDTH},yres={vm.HEIGHT}", "-display", "egl-headless,rendernode=/dev/dri/renderD128", "-vnc", "unix:vnc",
         "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
-        "-netdev", "user,id=net0,ipv6=off" if recorded else "user,id=net0,restrict=on", "-device", "virtio-net-pci,netdev=net0,romfile=",
-        *(["-object", "filter-dump,id=cap,netdev=net0,file=net.pcap"] if recorded else []), *(["-rtc", f"base={clock}"] if clock else []),
+        "-netdev", "user,id=net0,ipv6=off" if mode != "none" else "user,id=net0,restrict=on", "-device", "virtio-net-pci,netdev=net0,romfile=",
+        *(["-object", "filter-dump,id=cap,netdev=net0,file=net.pcap"] if mode != "none" else []), *(["-rtc", f"base={clock}"] if clock else []),
         "-chardev", "file,id=serial,path=serial.log,append=on", "-serial", "chardev:serial", "-qmp", "unix:qmp,server=on,wait=off", "-pidfile", "pid", "-daemonize",
     ]
-    inside = network(directory) if recorded else []
+    inside = network(directory, mode) if mode != "none" else []
     with open(directory / "qemu.log", "a") as out:
         subprocess.run([*inside, *argv], cwd=directory, env=ENV, stdout=out, stderr=out, check=True)
-    return {"pid": pid_of(directory), "serialOffset": offset, "memoryMiB": memory, "cpus": cpus, "network": "recorded" if recorded else "none", "clock": clock}
+    return {"pid": pid_of(directory), "serialOffset": offset, "memoryMiB": memory, "cpus": cpus, "network": mode, "clock": clock}
 
 
 def picture(directory, target):
@@ -309,7 +311,7 @@ def main():
         parser.add_argument(f"--{name}")
     parser.add_argument("--memory", type=int, default=6144)
     parser.add_argument("--cpus", type=int, default=4)
-    parser.add_argument("--network", choices=("none", "recorded"), default="none")
+    parser.add_argument("--network", choices=("none", *CARRIED), default="none")
     parser.add_argument("--clock", help="UTC, as 2027-02-01T03:00:00")
     args = parser.parse_args()
     directory, vm.pid_of, vm.Qmp, Qmp.directory = args.directory, pid_of, Qmp, args.directory
@@ -326,12 +328,12 @@ def main():
         return done.returncode
     try:
         if args.command == "relay":
-            relay(directory)
+            relay(directory, args.network)
             return 0
         if args.command == "disk":
             result = make_disk(directory, args.base, args.target_files, args.sha256, args.loader, args.loader_sha256, args.tools)
         elif args.command == "start":
-            result = start(directory, args.memory, args.cpus, args.network == "recorded", args.clock)
+            result = start(directory, args.memory, args.cpus, args.network, args.clock)
         elif args.command == "do":
             result = vm.do(directory, json.loads(args.steps))
         elif args.command == "status":
