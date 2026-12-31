@@ -55,3 +55,16 @@ A check of the source tree after a repair must run `git rev-parse HEAD` in every
 - signing with release keys: the package is signed with test-keys;
 - A/B and an OTA a device can install: this device has `AB_OTA_UPDATER := false` and no recovery;
 - a boot of the images in this package.
+
+## What a finished image contains (AWAI-5001)
+
+[`content-check.mts`](content-check.mts) opens every partition of a target-files zip before it is signed, with the APK, APEX,
+ramdisks, kernel and app pages inside, and looks for what the rules name. It runs where the image is and sends nothing. The
+rules are private and come on stdin; the report gives rule, place and count, never the text it found.
+
+```sh
+<rules> | ssh gad nice -n19 node content-check.mts --rules - --host-bin <out>/host/linux-x86/bin --work <empty folder> <target-files.zip>
+```
+
+The end code is 1 when something was found or could not be opened. `--only` and `--skip` check a large image in parts:
+`--only '^IMAGES/system\.img$'`. It needs `fsck.erofs` and `debugfs_static` of the build, `unzip`, `xz`, `lz4` and `zstd`.
