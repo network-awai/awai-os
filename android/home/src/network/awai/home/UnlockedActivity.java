@@ -9,7 +9,7 @@ import android.os.Bundle;
 /**
  * Shows nothing and ends at once. The bar of the system launcher decides whether to stand beside an open screen, and looks
  * again only when the order of the open tasks changes. An unlock changes none, so the bar stayed over Home and over every
- * app with what it had seen behind the lock screen (AWAI-4953). Starting this is such a change.
+ * app with what it had seen behind the lock screen (AWAI-5088). Starting this is such a change.
  */
 public final class UnlockedActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
