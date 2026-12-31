@@ -39,6 +39,7 @@ public final class LaunchRuleProvider extends ContentProvider {
         app.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 if (LaunchAge.unread(app)) LaunchAge.read(app, null);
+                UnlockedActivity.show(app);
             }
         }, new IntentFilter(Intent.ACTION_USER_PRESENT), Context.RECEIVER_NOT_EXPORTED);
         return true;
