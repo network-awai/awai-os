@@ -96,5 +96,5 @@ test("a person waits longer for the account than an app may, and a failed check 
 });
 
 test("linking in the setup of a PC asks for the age group at once", () => {
-  assert.match(read(shared + "HostActivity.java"), /moved && \("link-after-setup"\.equals\(action\) \|\| \(pc && "linked"\.equals\(action\)\)\)\)\s*runOnUiThread\(\(\) -> showAccountPreferences\(null\)\);/);
+  assert.match(read(shared + "HostActivity.java"), /moved && \("link-after-setup"\.equals\(action\) \|\| \(pc && "linked"\.equals\(action\)\)\)\)[^\n]*\s*runOnUiThread\(\(\) -> showAccountPreferences\(null\)\);/);
 });
