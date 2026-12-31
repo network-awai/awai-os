@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Awai Server</string>
+    <string name="app_name">Hataraku</string>
+    <string name="app_what">AI server</string>
     <string name="test_only">Test only · no value</string>
 
     <string name="ask_title">Take jobs from outside in idle time?</string>
-    <string name="ask_lead">If you agree, the AI answers text that others send, and you get test units. To use it only yourselves, no agreement is needed.</string>
+    <string name="ask_lead">If you agree, the AI answers text that others send, and you get test units.</string>
     <string name="ask_yes">Agree and start</string>
-    <string name="ask_no">Use it only ourselves</string>
+    <string name="ask_no">Do not take jobs</string>
+    <string name="ask_point_idle">Only in idle time</string>
+    <string name="ask_point_stop">One press stops it</string>
+    <string name="ask_point_income">No income is promised</string>
     <string name="ask_pin">When you agree, your screen lock confirms that it is you.</string>
     <string name="ask_pin_title">Take jobs from outside</string>
     <string name="ask_not_done">It was not confirmed, so no jobs are taken from outside.</string>
-    <string name="ask_first">Nothing runs until you choose one of the two.</string>
+    <string name="ask_first">The AI for this computer is already running.</string>
 
     <string name="t_runs">What runs</string>
     <string name="t_runs_v">The language model %1$s (%2$s). It reads text and answers with text.</string>
@@ -130,6 +134,6 @@
     <string name="p_soon">The agreement ends on %1$s</string>
     <string name="p_soon_body">Agree again to go on. You can still use it yourselves after it ends.</string>
     <string name="p_soon_again">Agree again</string>
-    <string name="note_title">Awai Server is running</string>
+    <string name="note_title">Hataraku is running</string>
     <string name="note_channel">Running</string>
 </resources>

@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Awai Server</string>
+    <string name="app_name">Hataraku</string>
+    <string name="app_what">AI サーバー</string>
     <string name="test_only">テスト用 · 価値はありません</string>
 
     <string name="ask_title">空いた時間に、外の仕事を受けますか</string>
-    <string name="ask_lead">同意すると、頼まれた文章に AI が答え、テスト単位を受け取ります。自分たちだけで使うなら、同意は要りません。</string>
+    <string name="ask_lead">同意すると、頼まれた文章に AI が答え、テスト単位を受け取ります。</string>
     <string name="ask_yes">同意して始める</string>
-    <string name="ask_no">自分たちだけで使う</string>
+    <string name="ask_no">受けない</string>
+    <string name="ask_point_idle">空いた時間だけ受けます</string>
+    <string name="ask_point_stop">1 回押せば止まります</string>
+    <string name="ask_point_income">収入は約束しません</string>
     <string name="ask_pin">同意するときは、画面ロックで本人だと確かめます。</string>
     <string name="ask_pin_title">外の仕事を受けます</string>
     <string name="ask_not_done">確かめられなかったので、外の仕事は受けていません。</string>
-    <string name="ask_first">選ぶまで何も動きません。</string>
+    <string name="ask_first">このコンピューターで使う AI は、もう動いています。</string>
 
     <string name="t_runs">動かすもの</string>
     <string name="t_runs_v">言語モデル %1$s（%2$s）。文章を読み、文章で答えます。</string>
@@ -130,6 +134,6 @@
     <string name="p_soon">同意は %1$sに切れます</string>
     <string name="p_soon_body">続けるには、もう一度同意してください。切れたあとも、自分たちでは使えます。</string>
     <string name="p_soon_again">もう一度同意する</string>
-    <string name="note_title">Awai Server が動いています</string>
+    <string name="note_title">Hataraku が動いています</string>
     <string name="note_channel">稼働の表示</string>
 </resources>

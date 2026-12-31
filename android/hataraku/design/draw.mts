@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Draws the states of the Awai Server screen as one HTML page, with the texts and colours of `res/` (AWAI-4961). It is the
+ * Draws the states of the Hataraku screen as one HTML page, with the texts and colours of `res/` (AWAI-4961). It is the
  * drawing the screen is built from while the Figma account has no edit seat; the step in Figma is open.
  *
- *   node android/agent-server/design/draw.mts --out <file.html> [--only 01]
+ *   node android/hataraku/design/draw.mts --out <file.html> [--only 01]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,14 +21,14 @@ const END = { ja: "2027年3月31日", en: "31 March 2027" }, MODEL = "Qwen3 · 0
 type Tone = "good" | "info" | "warn" | "bad" | "off";
 const chip = (t: Tone, s: string): string => `<span class="chip ${t}">${s}</span>`, button = (kind: string, s: string): string => `<span class="button ${kind}">${s}</span>`;
 const banner = (t: Tone, title: string, body: string, action = ""): string => `<div class="banner ${t}"><b>${title}</b><p>${body}</p>${action}</div>`;
-const frame = (name: string, l: Lang, wide: boolean, body: string, actions: string): string => `<section><h6>${name}</h6><div class="screen ${wide ? "wide" : "phone"}" id="${name.split(" ")[0]}"><header><h1>${say(l, "app_name")}</h1>${chip("warn", say(l, "test_only"))}</header><main>${body}</main><footer>${actions}</footer></div></section>`;
+const frame = (name: string, l: Lang, wide: boolean, body: string, actions: string): string => `<section><h6>${name}</h6><div class="screen ${wide ? "wide" : "phone"}" id="${name.split(" ")[0]}"><header><h1>${say(l, "app_name")}<small>${say(l, "app_what")}</small></h1>${chip("warn", say(l, "test_only"))}</header><main>${body}</main><footer>${actions}</footer></div></section>`;
 
 /** Beside every number that is made up for the drawing. It is not part of the app. */
 const EX = '<i class="ex">例</i>';
-const agreement = (name: string, l: Lang, o: { wide?: boolean; top?: string; off?: boolean; later?: boolean } = {}): string => {
+const agreement = (name: string, l: Lang, o: { wide?: boolean; top?: string; off?: boolean } = {}): string => {
   const hours = `<div class="choice"><span class="radio on">${say(l, "t_when_always")}</span><span class="radio">${say(l, "t_when_night")}</span></div>`;
   const rows = ([["runs", MODEL, "640 MB"], ["when", END[l]], ["turn"], ["stop"], ["power", 54], ["whom"], ["text"], ["read"], ["earn"], ["wallet"], ["sent", "mailbox.awai.network"]] as (string | number)[][]).map(([k, ...v]) => `<dt>${say(l, `t_${k}`)}</dt><dd>${k === "when" ? hours : ""}${say(l, `t_${k}_v`, ...v)}</dd>`).join("");
-  return frame(name, l, o.wide ?? true, `${o.top ?? ""}<h2>${say(l, "ask_title")}</h2><p>${say(l, "ask_lead")}${o.later ? "" : (l === "en" ? " " : "") + say(l, "ask_first")}</p><dl>${rows}</dl>`, `<small>${say(l, "ask_pin")}</small>${button("tonal", say(l, "ask_no"))}${button(o.off ? "primary disabled" : "primary", say(l, "ask_yes"))}`);
+  return frame(name, l, o.wide ?? true, `${o.top ?? ""}<h2>${say(l, "ask_title")}</h2><p>${say(l, "ask_first")}${l === "en" ? " " : ""}${say(l, "ask_lead")}</p><ul>${["idle", "stop", "income"].map((k) => `<li>${say(l, `ask_point_${k}`)}</li>`).join("")}</ul><dl>${rows}</dl>`, `<small>${say(l, "ask_pin")}</small>${button("tonal", say(l, "ask_no"))}${button(o.off ? "primary disabled" : "primary", say(l, "ask_yes"))}`);
 };
 interface Part { readonly tone: Tone; readonly chip: string; readonly body: string }
 interface State { readonly own?: Part; readonly lend?: Part & { readonly act: "stop" | "again" | "look" }; readonly top?: (l: Lang) => string; readonly wide?: boolean }
@@ -45,7 +45,7 @@ const running = (name: string, l: Lang, o: State = {}): string => {
   const wallet = `<div class="card"><h4>${say(l, "d_wallet")}</h4><p class="mono">0x7e5f4552091a69125d5dfcb7b8c2659029395bdf${EX}</p><small>${say(l, "d_ledger", "14:03")}${EX}</small>${button("text", say(l, "d_wallet_change"))}</div>`;
   return frame(name, l, wide, `${o.top?.(l) ?? ""}<div class="two">${cards}</div>
   <div class="numbers">${first}${idle ? "" : number("n_jobs", `128${EX}`) + number("n_units", `29,568 EN${EX}`)}${number("n_power", say(l, "n_not_measured"))}</div>
-  ${idle ? "" : `<div class="two">${jobs}${wallet}</div>`}`, button("text", say(l, idle || lend.act === "again" ? "a_own_stop" : "a_all")));
+  ${idle ? "" : `<div class="two">${jobs}${wallet}</div>`}`, button("text", say(l, "a_all")));
 };
 const soon = (l: Lang): string => banner("warn", say(l, "p_soon", END[l]), say(l, "p_soon_body"), button("tonal", say(l, "p_soon_again")));
 const lending = (chip: string, tone: Tone, body = "b_wait"): State["lend"] => ({ tone, chip, body, act: "stop" });
@@ -63,19 +63,18 @@ const page = [
   agreement("12 agreement-phone", "ja", { wide: false }), running("13 running-phone", "ja", { wide: false }),
   running("14 own-only", "ja", { lend: { tone: "off", chip: "c_not_lending", body: "b_not_lending", act: "look" } }),
   running("15 ends-soon", "ja", { top: soon }), running("16 own-work-first", "ja", { lend: lending("c_rest", "info", "b_in_use") }),
-  agreement("17 agreement-later", "ja", { later: true }),
 ];
 const shown = page.filter((s) => !a.only || s.includes(`<h6>${a.only}`));
 if (!shown.length) throw new Error(`no screen ${a.only}`);
-writeFileSync(a.out, `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Awai Server</title><style>
+writeFileSync(a.out, `<!doctype html><html lang="ja"><meta charset="utf-8"><title>Hataraku</title><style>
 :root{${css}}*{box-sizing:border-box;margin:0}body{background:#888;font:16px/1.5 "Noto Sans JP","Hiragino Sans",sans-serif;color:var(--text);padding:32px}
 section{margin-bottom:48px}h6{font-size:14px;color:#fff;margin-bottom:8px}.screen{background:var(--background);display:flex;flex-direction:column}.wide{width:1920px;height:1080px}.phone{width:411px}
 header{display:flex;align-items:center;gap:16px;padding:16px 32px}main{flex:1;width:1184px;max-width:100%;margin:0 auto;padding:16px 32px;display:flex;flex-direction:column;gap:16px}footer{display:flex;justify-content:center;align-items:center;gap:16px;padding:16px 32px;border-top:1px solid var(--border);flex-wrap:wrap}
-h1{font-size:20px}h2{font-size:24px;font-weight:600}h3{font-size:24px;font-weight:600}h4{font-size:16px;font-weight:600}small{font-size:14px;color:var(--muted)}.ex{font:12px/1.4 sans-serif;margin-left:8px;padding:1px 6px;border:1px dashed var(--muted);border-radius:4px;color:var(--muted);font-weight:400;white-space:nowrap}.choice{display:flex;gap:24px;flex-wrap:wrap}.radio{display:inline-flex;align-items:center;gap:8px;min-height:32px}.radio::before{content:"";box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:2px solid var(--muted)}.radio.on::before{border-color:var(--primary);background:radial-gradient(circle,var(--primary) 5px,transparent 5.5px)}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:14px;font-weight:400;color:var(--muted);padding:4px 0}td{padding:10px 0;border-top:1px solid var(--border)}.push{margin-top:auto}.two .wider{flex:2}.card>.text{margin-left:-8px}.phone .line{flex-wrap:wrap}dl{display:grid;grid-template-columns:160px 1fr}dt,dd{padding:10px 0;border-bottom:1px solid var(--border)}dt{color:var(--muted);font-size:14px;line-height:24px}
+h1{font-size:20px}h1 small{margin-left:8px;font-weight:400}ul{list-style:none;padding:0;display:flex;gap:16px}li{flex:1;font-size:20px;font-weight:600;padding:12px 16px;border-radius:12px;background:var(--surface)}h2{font-size:24px;font-weight:600}h3{font-size:24px;font-weight:600}h4{font-size:16px;font-weight:600}small{font-size:14px;color:var(--muted)}.ex{font:12px/1.4 sans-serif;margin-left:8px;padding:1px 6px;border:1px dashed var(--muted);border-radius:4px;color:var(--muted);font-weight:400;white-space:nowrap}.choice{display:flex;gap:24px;flex-wrap:wrap}.radio{display:inline-flex;align-items:center;gap:8px;min-height:32px}.radio::before{content:"";box-sizing:border-box;width:20px;height:20px;border-radius:50%;border:2px solid var(--muted)}.radio.on::before{border-color:var(--primary);background:radial-gradient(circle,var(--primary) 5px,transparent 5.5px)}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:14px;font-weight:400;color:var(--muted);padding:4px 0}td{padding:10px 0;border-top:1px solid var(--border)}.push{margin-top:auto}.two .wider{flex:2}.card>.text{margin-left:-8px}.phone .line{flex-wrap:wrap}dl{display:grid;grid-template-columns:160px 1fr}dt,dd{padding:10px 0;border-bottom:1px solid var(--border)}dt{color:var(--muted);font-size:14px;line-height:24px}
 .card{background:var(--surface);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.two .card{flex:1;min-width:0}.line{display:flex;gap:16px;align-items:center}.numbers,.two{display:flex;gap:16px}.numbers>div{flex:1;border:1px solid var(--border);border-radius:12px;padding:16px}
 .mono{overflow-wrap:anywhere}.chip{font-size:14px;padding:4px 12px;border-radius:999px;background:var(--container)}.chip.good{color:var(--good)}.chip.warn{background:var(--warning-container);color:var(--warning)}.chip.bad{background:var(--error-container);color:var(--error)}
 .banner{border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:var(--container)}.banner.warn{background:var(--warning-container)}.banner.bad{background:var(--error-container)}
 .button{min-height:48px;padding:0 24px;border-radius:999px;display:inline-flex;align-items:center;font-weight:600}.primary{background:var(--primary);color:var(--on-primary)}.text{color:var(--primary);padding:0 8px}.tonal{background:var(--background);color:var(--primary);border:1px solid var(--border)}.disabled{opacity:.4}
-.phone header,.phone main,.phone footer{padding:16px}.phone dl{grid-template-columns:1fr}.phone dt{border:0;padding-bottom:0}.phone dd{padding-top:0}.phone .numbers,.phone .two{flex-direction:column}
+.phone header,.phone main,.phone footer{padding:16px}.phone dl{grid-template-columns:1fr}.phone dt{border:0;padding-bottom:0}.phone dd{padding-top:0}.phone ul,.phone .numbers,.phone .two{flex-direction:column}
 ${a.only ? "body{padding:0}h6{display:none}section{margin:0}" : ""}
 </style>${shown.join("\n")}</html>\n`);
