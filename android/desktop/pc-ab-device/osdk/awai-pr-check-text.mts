@@ -10,7 +10,8 @@ import { redact } from "./awai-pr-ci.mts";
 
 export const MARKER = "<!-- awai-pr-check-agent -->";
 export const MAX_PLACES = 3;
-const MAX_CHECKS = 5, MAX_DIFF_CHARS = 60_000, MAX_TEXT = 400, MAX_LINE = 300;
+/** A repository may have more checks than the seven of today; their logs share the room. */
+const MAX_CHECKS = 12, MAX_LOG_CHARS = 40_000, MAX_DIFF_CHARS = 60_000, MAX_TEXT = 400, MAX_LINE = 300;
 
 const HIDDEN = "[hidden]";
 /** A name that says that its value is a secret. */
@@ -141,11 +142,11 @@ Name at most ${MAX_PLACES} places, and only places in the change that cause a fa
 
 /** What the model is asked. Everything in it is masked here. */
 export function question(title: string, red: RedCheck[], files: Map<string, ChangedFile>, words: readonly string[] = []): Array<{ role: "system" | "user"; content: string }> {
-  const diff = readableDiff(files);
+  const diff = readableDiff(files), shown = red.slice(0, MAX_CHECKS), room = Math.floor(MAX_LOG_CHARS / Math.max(1, shown.length));
   const fence = (name: string, text: string) => `BEGIN ${name}\n${mask(plain(text), words)}\nEND ${name}`;
   const content = [
     fence("TITLE", cut(oneLine(title), 200)),
-    ...red.slice(0, MAX_CHECKS).map((c) => fence(`LOG of check "${c.job}"${c.step ? `, step "${c.step}"` : ""}`, c.tail)),
+    ...shown.map((c) => fence(`LOG of check "${c.job}"${c.step ? `, step "${c.step}"` : ""}`, c.tail.slice(-room))),
     fence("CHANGE", diff.text),
     ...(diff.left ? [`${diff.left} generated or long files of the change are not shown.`] : []),
   ].join("\n\n");

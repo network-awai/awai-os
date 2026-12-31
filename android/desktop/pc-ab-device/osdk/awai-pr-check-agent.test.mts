@@ -342,3 +342,12 @@ test("the generated ontology does not go to the model", () => {
   assert.equal(r.left, 1);
   assert.doesNotMatch(r.text, /ontology\.json/);
 });
+
+test("seven red checks are all read, and their logs share the room", () => {
+  const red = Array.from({ length: 7 }, (_, i) => ({ job: `job-${i}`, step: "test", tail: `${"word ".repeat(2_000)}\nError: cause ${i}` })), files = changedLines(DIFF);
+  const asked = question("t", red, files)[1]!.content;
+  for (const [i] of red.entries()) assert.match(asked, new RegExp(`Error: cause ${i}`));
+  assert.ok(asked.length < 45_000, String(asked.length));
+  const answer = JSON.stringify({ checks: red.map((c) => ({ name: c.job, line: "x", reason: `It is ${c.job}.` })), places: [] });
+  assert.equal(readAnswer(answer, red, files)!.checks.length, 7);
+});
