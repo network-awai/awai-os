@@ -575,6 +575,16 @@ class SignerCheck(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "the same key"):
             signer_check.Roles(table, "vm-arm64")
 
+    def test_every_publisher_and_both_images_name_the_same_signer(self):
+        products = json.loads((HERE.parents[1] / "desktop/products.json").read_text())
+        module = {a["package"]: a["module"] + ".apk" for a in products["apps"]}
+        table = json.loads((HERE / "roles.json").read_text())
+        rows = [(p, r["sha256"]) for r in table["publishers"].values() for p in r["packages"]]
+        self.assertEqual(len(rows), len({p for p, _ in rows}), "a package with two publishers")
+        for package, signer in rows:
+            for name, target in table["targets"].items():
+                self.assertEqual(target["presigned"].get(module[package]), signer, f"{package} in {name}")
+
     def test_two_images(self):
         roles, a, b = signer_check.Roles(self.table, "7735hs"), self.reading(), self.reading()
         b["apk"]["SYSTEM/app/New/New.apk"] = b["apk"]["SYSTEM/app/X/X.apk"]
