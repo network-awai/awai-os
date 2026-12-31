@@ -15,6 +15,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
 const { values: a } = parseArgs({ options: { apex: { type: "string" }, classes: { type: "string" }, only: { type: "string" }, java: { type: "string", default: "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java" } } });
+if (process.getuid?.() === 0) throw new Error("run this as an ordinary user: root also writes into a closed folder, and one scenario needs a disk that takes nothing");
 const apex = resolve(a.apex!), { Desk, buy } = await import(join(apex, "ontology/lib/agent-server-desk.mts")), { anvilChain, makeKeys, readKeys } = await import(join(apex, "ontology/scripts/agent-server-desk.mts"));
 const { newParty, newSeal, boxOf, seal, signBy } = await import(join(apex, "ontology/lib/agent-server-mail.mts")), { LOOP_POLICY } = await import(join(apex, "ontology/otehon/ai-server-loop.mts"));
 const { canonicalJson } = await import(join(apex, "ontology/otehon/app-maturity.mts"));
@@ -114,7 +115,7 @@ const tests: Record<string, [object, (w: World) => Promise<void>]> = {
     assert.equal(w.engine.asked, 1); assert.equal((await w.machine.say("state")).state.tally.jobs, 1);
     const again = await w.desk.take({ kind: "receipt", receipt: { ...d.receipt, checker: null } }), other = await w.desk.settle(d.job);
     assert.ok(again.includes("job-not-taken") || again.length === 0 && jobOf(w, d.job).status === "settled", String(again)); assert.ok(other.includes("job-not-accepted"));
-    await assert.rejects(w.chain.settle(d.job, "11".repeat(32), 0), /NotHeld|refused|revert/i, "the chain refuses it too");
+    await assert.rejects(w.chain.settle(d.job, "11".repeat(32), 0), (e: Error & { stdout?: string }) => /NotHeld|0x845eadf1/.test(`${e.message} ${e.stdout ?? ""}`), "the chain refuses it too: NotHeld"); // newer versions of cast say it on stdout
   }],
   "a receipt after the money went back": [{ deliverSec: 6 }, async (w) => {
     await begin(w); w.engine.hold = true;
