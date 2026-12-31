@@ -3696,7 +3696,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       acceptMissingRepairs: { re: /^(yes|no)$/, default: "no", doc: "yes: stage although a system app was built without a repair of SOURCE_REPAIRS; the receipt names it" },
     },
     impl: {
-      kind: "hosted", step: STAGE_TARGET_FILES_STEP, user: "root", timeoutMs: 2 * 3600_000,
+      kind: "hosted", step: STAGE_TARGET_FILES_STEP, user: "gad", timeoutMs: 2 * 3600_000,
       input: (p) => ({
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
