@@ -102,7 +102,7 @@
     <string name="r_units">Units received</string>
     <string name="r_state">State</string>
     <string name="r_tokens">%1$d tokens</string>
-    <string name="r_none">None yet</string>
+    <string name="r_none">None in the last 24 hours</string>
     <string name="r_done">Received</string>
     <string name="r_waiting">Being checked</string>
     <string name="r_back">Returned to the asker</string>
@@ -132,7 +132,7 @@
     <string name="p_owner_gone">The screen lock has changed, so it cannot confirm that it is you</string>
     <string name="p_owner_gone_body">You can still stop it and take back the agreement.</string>
     <string name="p_soon">The agreement ends on %1$s</string>
-    <string name="p_soon_body">Agree again to go on. You can still use it yourselves after it ends.</string>
+    <string name="p_soon_body">Agree again to go on. This computer can still use the AI after it ends.</string>
     <string name="p_soon_again">Agree again</string>
     <string name="note_title">Hataraku is running</string>
     <string name="note_channel">Running</string>

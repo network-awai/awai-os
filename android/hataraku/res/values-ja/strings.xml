@@ -102,7 +102,7 @@
     <string name="r_units">受け取った単位</string>
     <string name="r_state">状態</string>
     <string name="r_tokens">%1$d トークン</string>
-    <string name="r_none">まだありません</string>
+    <string name="r_none">この 24 時間は、まだありません</string>
     <string name="r_done">受け取り済み</string>
     <string name="r_waiting">確認待ち</string>
     <string name="r_back">依頼者へ返金</string>
@@ -132,7 +132,7 @@
     <string name="p_owner_gone">画面ロックが変わり、本人を確かめられません</string>
     <string name="p_owner_gone_body">止めることと、同意の取り消しはできます。</string>
     <string name="p_soon">同意は %1$sに切れます</string>
-    <string name="p_soon_body">続けるには、もう一度同意してください。切れたあとも、自分たちでは使えます。</string>
+    <string name="p_soon_body">続けるには、もう一度同意してください。切れたあとも、このコンピューターでは使えます。</string>
     <string name="p_soon_again">もう一度同意する</string>
     <string name="note_title">Hataraku が動いています</string>
     <string name="note_channel">稼働の表示</string>
