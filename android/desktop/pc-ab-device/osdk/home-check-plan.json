@@ -1,0 +1,83 @@
+{
+ "schema": "awai.app-check-plan.v1",
+ "note": "Home contacts nobody when it is opened, asked a question and left (AWAI-4999). Steps use the Japanese labels.",
+ "apps": [
+  {
+   "id": "network.awai.home/contacts-nobody",
+   "package": "network.awai.home",
+   "sha256": "2acedb046636df4537621d48cfc7eb32011485bc0884642ffa9fa0117eb45eae",
+   "source": "Test build of AWAI-4999 signed with the public AOSP test key. For another build of Home, put its SHA-256 here, and into `over` the Murakumo and Itonami whose publishers it accepts.",
+   "network": "none",
+   "netLog": true,
+   "over": [
+    {
+     "package": "network.awai.murakumo",
+     "sha256": "4a75c698ba273148a1fd34eacdb9e4d90a0f7faf684571ff94b23fc8819c40d0"
+    },
+    {
+     "package": "network.itonami.app",
+     "sha256": "c49759a4c36bdb7ee77ed0641602ec82d992d9037e2416823968eabe3653cda5"
+    }
+   ],
+   "steps": [
+    {
+     "wait": 5
+    },
+    {
+     "tap": "Awai をひらく",
+     "optional": true,
+     "secs": 4
+    },
+    {
+     "tap": "あとで設定",
+     "optional": true,
+     "secs": 4
+    },
+    {
+     "shot": "open"
+    },
+    {
+     "type": "zebra question 4999",
+     "into": "メッセージ",
+     "pick": "last"
+    },
+    {
+     "wait": 5
+    },
+    {
+     "shot": "typed"
+    },
+    {
+     "tap": "送信",
+     "pick": "last"
+    },
+    {
+     "see": "~Manimani に渡しますか",
+     "secs": 15
+    },
+    {
+     "shot": "review"
+    },
+    {
+     "tap": "今回のみ",
+     "secs": 6
+    },
+    {
+     "wait": 10
+    },
+    {
+     "shot": "sent"
+    },
+    {
+     "key": "home"
+    },
+    {
+     "wait": 4
+    },
+    {
+     "shot": "left"
+    }
+   ]
+  }
+ ]
+}
