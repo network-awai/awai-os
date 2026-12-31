@@ -27,9 +27,56 @@ test("the source compiles against the androidx.webkit library that the Store shi
   execFileSync(bin("javac"), ["--release", "8", "-Xlint:-options", "-cp", join(root, "android/store/http-libs/webkit-1.14.0-classes.jar"), "-d", out, source], { stdio: "pipe" });
 }));
 
-test("the online Store applies the rule before its page is created", () => {
-  const app = readFileSync(join(root, "android/store/online-src/network/awai/platform/StoreOnlineApplication.java"), "utf8");
-  assert.match(app, /onActivityPreCreated\([^)]*\) \{\s*if \(activity instanceof HostActivity\) FormServiceOff\.apply\(\);/);
+// Files with a WebView that need no rule, and why. A new one is added here only with a reason.
+const NO_RULE: Record<string, string> = {
+  "android/shirohan/src/network/itonami/shirohan/ShirohanActivity.java": "its manifest asks for no INTERNET permission",
+  "android/desktop/pc-ab-device/osdk/web-check-shell/src/network/awai/webcheck/Main.java": "a test shell for virtual devices; it reports what a page asks for",
+};
+
+test("every WebView that an app in this repository creates comes after the rule", () => {
+  const files = execFileSync("git", ["ls-files", "android", "apps", "dapps", "otehon", "packages"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 })
+    .split("\n").filter((f) => /\.(java|kt)$/.test(f) && !/\/tests?\//.test(f));
+  const seen = new Set<string>();
+  for (const f of files) {
+    const code = readFileSync(join(root, f), "utf8");
+    // Java: new WebView(...). Kotlin: = WebView(...).
+    const at = code.search(/\bnew WebView\(|[=(,]\s*WebView\(/);
+    if (at < 0) continue;
+    seen.add(f);
+    if (NO_RULE[f]) continue;
+    const rule = code.lastIndexOf("FormServiceOff.apply();", at);
+    assert.ok(rule >= 0 && !code.slice(rule, at).includes("\n    }\n"), `${f}: call FormServiceOff.apply() right before its WebView, or give a reason in NO_RULE`);
+  }
+  for (const f of Object.keys(NO_RULE)) assert.ok(seen.has(f), `${f}: no WebView there any more`);
+  assert.ok(seen.has("android/shared/src/network/awai/platform/HostActivity.java"));
+  assert.doesNotMatch(readFileSync(join(root, "android/shirohan/AndroidManifest.xml"), "utf8"), /permission\.INTERNET/);
+});
+
+test("every Tauri app in this repository with INTERNET sets the rule before Tauri creates the WebView", () => {
+  // Tauri creates the WebView in the onCreate of its own activity, in generated code.
+  const mains = execFileSync("git", ["ls-files", "apps", "dapps", "otehon"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 })
+    .split("\n").filter((f) => f.endsWith("/src/main/AndroidManifest.xml") && /permission\.INTERNET"(?![^>]*tools:node="remove")/.test(readFileSync(join(root, f), "utf8")));
+  assert.ok(mains.length >= 3, mains.join());
+  for (const m of mains) {
+    const app = m.slice(0, -"/src/main/AndroidManifest.xml".length);
+    const kt = execFileSync("git", ["ls-files", `${app}/src/main/java`], { cwd: root, encoding: "utf8" }).split("\n").find((f) => f.endsWith("/MainActivity.kt"));
+    assert.ok(kt, `${app}: no MainActivity.kt`);
+    const code = readFileSync(join(root, kt), "utf8"), gradle = readFileSync(join(root, app, "build.gradle.kts"), "utf8");
+    const rule = code.indexOf("FormServiceOff.apply()"), create = code.indexOf("super.onCreate(");
+    assert.ok(rule >= 0 && create > rule, `${kt}: call FormServiceOff.apply() before super.onCreate()`);
+    assert.match(gradle, /java\.srcDir\("[./]*\/packages\/awai-webview-privacy\/android"\)/, app);
+    assert.match(gradle, /implementation\("androidx\.webkit:webkit:/, app);
+  }
+});
+
+test("every app built on HostActivity carries the rule and its library", () => {
   const build = readFileSync(join(root, "android/build.py"), "utf8");
-  assert.match(build, /if online_store:\n(?: {12}.*\n)*? {12}.*packages\/awai-webview-privacy\/android/);
+  assert.match(build, /\n {8}libraries = host_libraries\(online_store\)\n {8}sources \+= .*packages\/awai-webview-privacy\/android/);
+  const names = execFileSync("python3", ["-c", [
+    "import importlib.util",
+    "spec=importlib.util.spec_from_file_location('build','android/build.py')",
+    "b=importlib.util.module_from_spec(spec); spec.loader.exec_module(b)",
+    "print([p.name for p in b.host_libraries()], len(b.host_libraries(True)))",
+  ].join("\n")], { cwd: root, encoding: "utf8" });
+  assert.equal(names.trim(), "['webkit-1.14.0-classes.jar'] 5");
 });

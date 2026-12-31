@@ -180,13 +180,15 @@ def store_query_packages(pins=None):
     for i in ids:
         if not re.fullmatch(r'[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+', i): raise SystemExit(f'not a package id for <queries>: {i}')
     return sorted(ids)
-def store_http_libraries():
+def host_libraries(online_store=False):
+    """The pinned libraries of an app: AndroidX WebKit for every HostActivity app, the HTTP libraries only for the online Store."""
     vendor = ROOT / 'android/store/http-libs'
     pins = json.loads((vendor / 'SHA256.json').read_text(encoding='utf-8'))
-    jars = [vendor / filename for filename in pins]
+    jars = [vendor / filename for filename in pins if online_store or filename.startswith('webkit-')]
+    if not jars: raise SystemExit('the pinned AndroidX WebKit library is missing')
     for library in jars:
         if not library.is_file() or digest(library) != pins[library.name]:
-            raise SystemExit(f'online Store HTTP library missing or changed: {library.name}')
+            raise SystemExit(f'pinned library missing or changed: {library.name}')
     return jars
 
 def write_closed_qa_network_config(resources, tls_ca):
@@ -815,11 +817,11 @@ def main():
         sources=list((ROOT/'android/shared/src').rglob('*.java'))+list((ROOT/'android'/kind/'src').rglob('*.java'))+list((ROOT/'packages/awai-system-bars/android').rglob('*.java'))+list(gen.rglob('*.java'))
         if kind == 'store':
             sources.append(fdroid/'installer/src/network/awai/installer/FdroidUpdateProof.java')
-        libraries = []
+        # HostActivity turns WebView's form service off, so every app built on it carries that rule and its library.
+        libraries = host_libraries(online_store)
+        sources += list((ROOT/'packages/awai-webview-privacy/android').rglob('*.java'))
         if online_store:
-            libraries = store_http_libraries()
             sources += list((ROOT/'android/store/online-src').rglob('*.java'))
-            sources += list((ROOT/'packages/awai-webview-privacy/android').rglob('*.java'))
         classpath = os.pathsep.join(str(entry) for entry in [jar, *libraries])
         run([args.java/'javac','--release','8','-encoding','UTF-8','-cp',classpath,'-d',classes,*sources])
         run([tools/'d8','--min-api','33','--lib',jar,'--output',dex,*classes.rglob('*.class'),*libraries])
@@ -829,7 +831,7 @@ def main():
             if libraries:
                 vendor = ROOT/'android/store/http-libs'
                 for name in ('LICENSE', 'NOTICE'):
-                    z.write(vendor/name, f'assets/licenses/store-http/{name}')
+                    z.write(vendor/name, f'assets/licenses/{"store-http" if online_store else "webkit"}/{name}')
                 for library in libraries:
                     with zipfile.ZipFile(library) as source:
                         for entry in source.namelist():
