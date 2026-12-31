@@ -991,7 +991,7 @@ export const SPECS: Record<ActionName, Spec> = {
       if (syntax.status !== 0) reasons.push("deploy-gate:worker-syntax");
       if (tests.status !== 0) reasons.push("deploy-gate:worker-tests");
       const keys = pilotKeysBetween(ctx.sys, ctx.repo, since, head);
-      if (since && !keys.length && !customerChange) reasons.push("no-pilot-index-change-since-last-deploy");
+      if (since && !keys.length && !customerChange && !workerChange) reasons.push("no-pilot-index-change-since-last-deploy");
       const off = keys.filter((k) => !isPilotKey(k));
       if (off.length) reasons.push(`index-keys-not-pilot:${off.join(",")}`);
       let customerKeys: string[] = [];
