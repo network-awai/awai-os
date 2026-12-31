@@ -293,7 +293,7 @@ test("Android jobs sign with one debug key, so two builds of a commit are the sa
   const args = (image: string) => buildRepoCiDockerArgs({ name: "n", workDir: "/w", image, workdir: "/w", network: "none", command: "build" });
   const android = args("awai-ci-android:20261224");
   assert.ok(android.includes(`${DEBUG_KEYSTORE}:/awai-debug.keystore:ro`));
-  assert.match(android.at(-1)!, /^mkdir -p "\$ANDROID_USER_HOME" && cp \/awai-debug.keystore .*\nbuild$/);
+  assert.match(android.at(-1)!, /\nmkdir -p "\$ANDROID_USER_HOME" && cp \/awai-debug.keystore .*\nbuild$/);
   assert.equal(args("awai-ci-node24:20261216").at(-1), "build");
   assert.ok(debugKeyCommand("i").startsWith(`test -s '${DEBUG_KEYSTORE}' || `));
 });

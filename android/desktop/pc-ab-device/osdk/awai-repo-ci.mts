@@ -53,7 +53,7 @@ import {
 import { JOB_MEMORY_MIB, MIN_JOB_MEMORY_MIB, QUEUE_DIR, type CiRequest, type QueueGate, type Reserve } from "./awai-repo-ci-gad.mts";
 import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } from "./awai-repo-ci-paths.mts";
 import { ALLOWED_IMAGE_RE, DEBUG_KEYSTORE, IMAGE_BUILD_CONTEXTS, debugKeyCommand, isAndroidImage, jobImage, runImages } from "./awai-repo-ci-images.mts";
-import { egressArgs, netDir, withForwarder, withRegistries } from "./awai-repo-ci-egress.mts";
+import { egressArgs, egressCommand, netDir, withRegistries, type PhaseNetwork } from "./awai-repo-ci-egress.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
@@ -231,7 +231,7 @@ export function buildRepoCiDockerArgs(input: {
   workDir: string;
   image: string;
   workdir: string;
-  network: "none" | "registries";
+  network: PhaseNetwork;
   env?: Record<string, string>;
   command: string;
   /** Slot of the run, and whether old clients must count it (awai-repo-ci-gad.mts, queueGates). */
@@ -246,7 +246,7 @@ export function buildRepoCiDockerArgs(input: {
     "--label", `awai.repo-ci-slot=${input.slot ?? 0}`,
     "--label", `awai.network_policy=${input.network === "none" ? "egress-off" : "reviewed-egress"}`,
     "--user", GAD_HOST.user,
-    ...(input.network === "none" ? ["--network", "none"] : egressArgs(netDir(input.name))),
+    ...egressArgs(input.network, input.name, input.image),
     "--cap-drop", "ALL",
     "--security-opt", "no-new-privileges",
     "--memory", `${input.memoryMiB ?? JOB_MEMORY_MIB}m`,
@@ -276,7 +276,7 @@ export function buildRepoCiDockerArgs(input: {
     args.push("--volume", `${DEBUG_KEYSTORE}:/awai-debug.keystore:ro`);
     command = `mkdir -p "$ANDROID_USER_HOME" && cp /awai-debug.keystore "$ANDROID_USER_HOME/debug.keystore"\n${command}`;
   }
-  args.push(input.image, "bash", "-e", "-c", input.network === "none" ? command : withForwarder(command));
+  args.push(input.image, "bash", "-e", "-c", egressCommand(input.network, input.image, command));
   return args;
 }
 
@@ -829,7 +829,7 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
         const key = gad(debugKeyCommand(image), undefined, 120_000);
         if (key.status !== 0) throw new Error(`no debug key on gad: ${key.stderr.trim().slice(-200)}`);
       }
-      const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: "none" | "registries"; env?: Record<string, string>; timeoutSec: number; parallel?: boolean }> = [
+      const phases: Array<{ id: string; phase: "install" | "step"; run: string; workdir: string; network: PhaseNetwork; env?: Record<string, string>; timeoutSec: number; parallel?: boolean }> = [
         ...(job.install ?? []).map((run, i) => ({ id: `install-${i + 1}`, phase: "install" as const, run, workdir: joinWorkdir(job.workdir, undefined), network: "registries" as const, timeoutSec: DEFAULT_STEP_TIMEOUT_SEC })),
         ...job.steps.map((st) => ({ id: st.id, phase: "step" as const, run: st.run, workdir: joinWorkdir(job.workdir, st.workdir), network: "none" as const, env: st.env, timeoutSec: st.timeoutSec ?? DEFAULT_STEP_TIMEOUT_SEC, parallel: st.parallel })),
       ];
