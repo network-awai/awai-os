@@ -10,11 +10,14 @@
  * what it asked for, its errors and what it offers a person to use. Its data is cleared before each page.
  * `over` lists earlier builds to install and use first, in order (the published build, or the old package of a handover).
  * The app is then installed over them, and `carried`, an entry saved in an earlier build, must be on its screen.
+ * `model` on an earlier build of Murakumo puts the pinned model where its file picker does. `data` keeps a copy of the app's data
+ * folder with the evidence: after each earlier build, after the first start of the new one before anything is stored, and at the end, with the log.
  */
-export const appCheckStep = (head: string, tail: string): string => head + String.raw`    import shlex, struct, zipfile
+export const appCheckStep = (head: string, tail: string): string => head + String.raw`    import shlex, struct, tarfile, zipfile
     PKG_RE, SHA_RE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,6}"), re.compile(r"[0-9a-f]{64}")
     KEYS = {"back": "KEYCODE_BACK", "enter": "KEYCODE_ENTER", "tab": "KEYCODE_TAB", "home": "KEYCODE_HOME"}
     wait = lambda secs: time.sleep(0 if allow_any else secs)
+    MURAKUMO = "network.awai.murakumo"
     plan_path, apk_dir = host_path(a["plan"], "plan"), host_path(a["apkDir"], "apkDir")
     if sha256_file(plan_path) != a["planSha256"]:
         raise ValueError("plan does not match its expected digest")
@@ -40,6 +43,8 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
             raise ValueError("plan entry refused: %s" % json.dumps(p)[:200])
         if any(type(p.get(k, False)) is not bool for k in ("netLog", "screenLock")):
             raise ValueError("netLog and screenLock are true or false")
+        if type(p.get("data", False)) is not bool or (p.get("data") and "web" in p):
+            raise ValueError("data is true or false, for an app")
         if type(p.get("stopAfterMs", 1)) is not int or not 0 < p.get("stopAfterMs", 1) <= 10000:
             raise ValueError("stopAfterMs is 1 to 10000")
         if "id" in p and not re.fullmatch(r"[A-Za-z0-9:/._-]{3,120}", p["id"]):
@@ -55,6 +60,8 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
         for o in p.get("over", []):
             if "web" in p or not PKG_RE.fullmatch(o["package"]) or not SHA_RE.fullmatch(o["sha256"]):
                 raise ValueError("earlier build refused: %s" % json.dumps(o)[:200])
+            if o.get("model") and (o["package"] != MURAKUMO or not a.get("modelGguf")):
+                raise ValueError("the model goes with Murakumo and needs modelGguf")
             check_steps(o.get("steps", []))
         if ("carried" in p) != any(o.get("proof") for o in p.get("over", [])):
             raise ValueError("carried goes with an earlier build that saves an entry: %s" % p["package"])
@@ -256,7 +263,32 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
         return None
     def version(pkg):
         return int((re.search(r"versionCode=(\d+)", sh("dumpsys package " + pkg)) or [0, 0])[1])
-    def earlier(tag, i, o):
+    def place_model():
+        # Where Murakumo's document-picker import puts the file. Murakumo checks its size and SHA-256 again before it loads it.
+        gguf, pin = host_path(a["modelGguf"], "modelGguf"), a["modelPin"]
+        if os.path.getsize(gguf) != pin["bytes"] or sha256_file(gguf) != pin["sha256"]:
+            raise ValueError("model file does not match the Murakumo pin")
+        home = "/data/data/" + MURAKUMO
+        user, dest, tmp = sh("stat -c %u " + home).strip(), "%s/files/models/%s.gguf" % (home, pin["id"]), "/data/local/tmp/app-check.gguf"
+        if not re.fullmatch(r"\d{5,6}", user):
+            raise ValueError("no data folder of Murakumo")
+        sh("am force-stop " + MURAKUMO); adb("push", gguf, tmp, timeout=1200)
+        sh("mkdir -p %s/files/models && cp %s %s && chown -R %s:%s %s/files && chmod 600 %s && restorecon -R %s/files; rm -f %s" % (home, tmp, dest, user, user, home, dest, home, tmp), timeout=600)
+        return sh("sha256sum " + dest, timeout=300).split(" ")[0].strip()[:64] == pin["sha256"]
+    def keep_data(name, pkg):
+        # A copy of the data folder without models and caches: the files and their sizes, and the archive with the evidence.
+        local, tmp = os.path.join(ev, name + "-data.tar"), "/data/local/tmp/app-data.tar"
+        sh("tar -C /data/data -cf %s --exclude=models --exclude=cache --exclude=code_cache %s" % (tmp, pkg), timeout=300)
+        try:
+            if adb("pull", tmp, local, timeout=300)[0]:
+                return None
+            with tarfile.open(local) as t:
+                return {m.name: m.size for m in t if m.isfile()}
+        except (OSError, tarfile.TarError):
+            return None
+        finally:
+            sh("rm -f " + tmp)
+    def earlier(tag, i, o, data):
         # One earlier build, installed over what is there, started, used and stopped. Returns what it did.
         apk, name, e = os.path.join(apk_dir, o["sha256"] + ".apk"), "%s-over-%d" % (tag, i), {"package": o["package"], "sha256": o["sha256"], "ok": False}
         if not os.path.isfile(apk) or sha256_file(apk) != o["sha256"]:
@@ -266,10 +298,14 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
         if rc or not comp:
             e["error"] = text.strip()[-200:]; return e
         start(comp); wait(6)
+        if o.get("model"):
+            e["model"] = place_model(); start(comp); wait(6)
         e["stoppedAt"] = do(name, o.get("steps", []), "-", set())
         e["ok"] = e["stoppedAt"] is None and (not o.get("proof") or any(not (n.get("class") or "").endswith("EditText") for n in look(name + "-saved", o["proof"])))
         capture(name, 1); e["labels"] = app_labels(name, o["package"])[:60]
         sh("am force-stop " + o["package"])
+        if data == o["package"]:
+            e["data"] = keep_data(name, data)
         return e
     results, installed = [], {}
     for p in apps:
@@ -286,7 +322,7 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
             with zipfile.ZipFile(apk) as z:
                 r["abis"] = sorted({n.split("/")[1] for n in z.namelist() if n.startswith("lib/") and n.count("/") == 2})
             if p.get("over"):
-                r["over"] = [earlier(tag, i, o) for i, o in enumerate(p["over"])]
+                r["over"] = [earlier(tag, i, o, pkg if p.get("data") else None) for i, o in enumerate(p["over"])]
                 if not all(e["ok"] for e in r["over"]):
                     bad("earlier-build-failed"); continue
             # The WebView shell stays installed; its data is cleared before each page.
@@ -325,6 +361,8 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
             r["inFront"] = pkg in first["top"]
             if not r["inFront"]:
                 r["front"] = first["top"]; bad("not-in-front-after-start")
+            if p.get("data"):
+                r["data"] = {"start": keep_data(tag + "-start", pkg)}
             if "carried" in p:
                 r["carriedOver"] = do(tag + "-carried", p.get("reopen", []), uid, seen) is None and bool(look(tag + "-carried", p["carried"]))
                 if not r["carriedOver"]:
@@ -388,6 +426,10 @@ export const appCheckStep = (head: string, tail: string): string => head + Strin
                 if r["crashes"]:
                     sh("input tap %d %d" % center(b))
             sh("am force-stop " + pkg)
+            if p.get("data"):
+                r["data"]["end"] = keep_data(tag + "-end", pkg)
+                # The log since the start of this build, with what the other apps of the entry and the system said.
+                open(os.path.join(ev, tag + "-log.txt"), "w").write(sh("logcat -d -b main,system,crash,events", timeout=180)[-4000000:])
             if "web" not in p:
                 adb("uninstall", pkg, timeout=120)
         except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:

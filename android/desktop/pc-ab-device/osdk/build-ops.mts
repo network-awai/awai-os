@@ -4026,7 +4026,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       evidence: host("new directory for the screenshots, window dumps and per-app results"),
       apkDir: host("directory of the staged APKs, each named <sha256>.apk"),
       plan: host("staged app-check-plan.json"), planSha256: digest("plan SHA-256"),
-      only: { re: /^[A-Za-z0-9_.:\/-]{3,120}(,[A-Za-z0-9_.:\/-]{3,120}){0,80}$/, doc: "packages (web entries: ids) of the plan to check, comma separated; all when absent" },
+      only: { re: /^[A-Za-z0-9_.:\/-]{3,120}(,[A-Za-z0-9_.:\/-]{3,120}){0,80}$/, doc: "packages (web entries: ids) of the plan to check, comma separated; all when absent" }, modelGguf: host("the pinned Murakumo model, for a plan with model", false),
       runTag: { re: RE.label, required: true }, timeoutSec: { re: /^\d{2,4}$/, default: "900" },
       baseInstanceNum: { re: /^([2-9]|[1-9][0-9])$/, required: true, doc: "a free Cuttlefish instance (never 1), as for cuttlefish-launcher-qa" },
       gpuMode: { re: /^(gfxstream_guest_angle|guest_swiftshader)$/, default: "gfxstream_guest_angle" },
@@ -4034,7 +4034,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
     impl: {
       kind: "hosted", step: CUTTLEFISH_APP_CHECK_STEP, user: "gad-cvd", timeoutMs: 2 * 3600_000,
       input: (p) => ({ hostPackage: p.hostPackage, images: p.images, evidence: p.evidence, runTag: p.runTag, timeoutSec: Number(p.timeoutSec),
-        baseInstanceNum: p.baseInstanceNum, setupRestart: false, apkDir: p.apkDir, plan: p.plan, planSha256: p.planSha256, only: p.only,
+        baseInstanceNum: p.baseInstanceNum, setupRestart: false, apkDir: p.apkDir, plan: p.plan, planSha256: p.planSha256, only: p.only, ...(p.modelGguf ? { modelGguf: p.modelGguf, modelPin: MURAKUMO_PIN } : {}),
         flags: CUTTLEFISH_FLAGS.map((f) => (f.startsWith("--gpu_mode=") ? "--gpu_mode=" + p.gpuMode : f)) }),
     },
     replaces: ["adb install / input / force-stop typed by hand to see whether an app runs and keeps its data (AWAI-4687)"],
