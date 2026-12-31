@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { MAX_STARTS, leftAlone, locked, pass, resultOf, type Pull, type World } from "./awai-pr-check-agent.mts";
-import { MARKER, changedLines, comment, harmless, mask, question, readAnswer, readableDiff } from "./awai-pr-check-text.mts";
+import { MAX_STARTS, firstOf, leftAlone, locked, pass, queueOf, resultOf, type Pull, type World } from "./awai-pr-check-agent.mts";
+import { MARKER, changedLines, comment, harmless, isVerdict, mask, question, readAnswer, readableDiff } from "./awai-pr-check-text.mts";
 
 const REPO = "cloud-itonami/itonami", SHA = "a".repeat(39) + "1", NEW = "b".repeat(39) + "2";
 const DIFF = `diff --git a/src/sum.ts b/src/sum.ts
@@ -39,7 +39,7 @@ function world(t: TestContext, more: Partial<World> & { pulls?: Pull[]; statuses
       if (args.some((a) => a.includes("diff"))) return { ok: true, text: DIFF };
       return { ok: true, text: JSON.stringify({ state: "open", head: { sha: more.head ?? SHA } }) };
     },
-    spec: async () => ({ text: SPEC }), tickets: () => [],
+    spec: async () => ({ text: SPEC }), queue: () => ({ tickets: [], freeGiB: 40 }),
     start: (args, out) => { log.started.push(args); log.outs.push(out); log.live.add(4000 + log.started.length); return 4000 + log.started.length; },
     alive: (pid) => log.live.has(pid),
     ask: async (m) => { log.asked.push(m); return ANSWER; },
@@ -76,12 +76,44 @@ test("one check after the other, and none before those of others that wait", asy
   await pass(w, [REPO], true);
   assert.equal(log.started.length, 1);
   ends(JSON.stringify({ sha: SHA, results: [{ job: "web", state: "success" }, { job: "rust", state: "success" }] }));
-  await pass({ ...w, tickets: () => [{ repo: REPO, runId: "rci-x", state: "waiting", alive: true }] }, [REPO], true);
+  await pass({ ...w, queue: () => ({ tickets: [{ repo: REPO, runId: "rci-x", state: "waiting", alive: true }], freeGiB: 40 }) }, [REPO], true);
   assert.equal(log.started.length, 1);
-  await pass({ ...w, tickets: () => null }, [REPO], true);
+  await pass({ ...w, queue: () => null }, [REPO], true);
   assert.equal(log.started.length, 1, "no answer of the check machine: nothing is started");
-  await pass({ ...w, tickets: () => [{ repo: REPO, runId: `rci-${SHA.slice(0, 12)}-web-1`, state: "running", alive: true }] }, [REPO], true);
+  await pass({ ...w, queue: () => ({ tickets: [{ repo: REPO, runId: `rci-${SHA.slice(0, 12)}-web-1`, state: "running", alive: true }], freeGiB: 40 }) }, [REPO], true);
   assert.equal(log.started[1]![2], `${REPO}#8`, "a commit whose check somebody else runs is passed over");
+});
+
+test("nothing new under 35 GiB of free disk, or when the free disk is not known", async (t) => {
+  const { w, log } = world(t);
+  for (const freeGiB of [34.9, null]) {
+    const r = await pass({ ...w, queue: () => ({ tickets: [], freeGiB }) }, [REPO], true);
+    assert.match(r.notes[0]!, /free/);
+  }
+  assert.equal(log.started.length, 0);
+  await pass({ ...w, queue: () => ({ tickets: [], freeGiB: 35 }) }, [REPO], true);
+  assert.equal(log.started.length, 1);
+  assert.deepEqual(queueOf(JSON.stringify({ tickets: [], gates: [{ id: "g4-storage", detail: "shm=31.5GiB need>=11.0GiB; root=37.7GiB need>=30.0GiB" }] })), { tickets: [], freeGiB: 37.7 });
+  assert.deepEqual(queueOf(JSON.stringify({ tickets: [] })), { tickets: [], freeGiB: null });
+  assert.equal(queueOf("no route"), null);
+});
+
+test("a long Android build that waits goes first, and a forgotten note ends by itself", async (t) => {
+  const { w, log } = world(t), now = log.clock;
+  const note = (ms: number, by: unknown = "AWAI-4951") => JSON.stringify({ by, until: new Date(now + ms).toISOString() });
+  assert.equal(firstOf(note(3600_000), now), "AWAI-4951");
+  assert.equal(firstOf(note(3600_000, "@octocat"), now), "an Android build");
+  for (const text of [note(-1), note(5 * 3600_000), "", "{", "{}"]) assert.equal(firstOf(text, now), null);
+  const r = await pass({ ...w, queue: () => ({ tickets: [], freeGiB: 40, first: "AWAI-4951" }) }, [REPO], true);
+  assert.match(r.notes[0]!, /AWAI-4951 goes first/);
+  assert.equal(log.started.length, 0);
+});
+
+test("a pull request on the list of those never taken gets no check and no comment", async (t) => {
+  const { w, log } = world(t, { pulls: [pull({ number: 581 })] });
+  const r = await pass(w, [REPO], true);
+  assert.equal(r.lines[0]!.what, "left alone: owner's order");
+  assert.equal(log.started.length + log.wrote.length, 0);
 });
 
 test("only the missing checks of a commit are started, and a red one is not started again", async (t) => {
@@ -168,10 +200,12 @@ test("the look starts nothing and writes no file, and off stops everything", asy
 test("one pass at a time, and a lock whose process is gone does not count", async (t) => {
   const { w } = world(t);
   let inside: unknown;
-  await locked(w.dir, async () => { inside = locked(w.dir, async () => 1); });
+  await locked(w.dir, () => true, async () => { inside = locked(w.dir, () => true, async () => 1); });
   assert.equal(inside, null);
-  writeFileSync(join(w.dir, "pass.pid"), "999999999");
-  assert.equal(await locked(w.dir, async () => 1), 1);
+  for (const left of ["999999999", "", "-1"]) {
+    writeFileSync(join(w.dir, "pass.pid"), left);
+    assert.equal(await locked(w.dir, () => false, async () => 1), 1);
+  }
   assert.equal(existsSync(join(w.dir, "pass.pid")), false);
 });
 
@@ -200,10 +234,31 @@ test("keys, addresses, names of machines and home paths are taken out", () => {
     [`value ${secret} end`, secret], ["ssh root@192.0.2.17:22", "192.0.2"], ["at fd7a:115c:a1e0::53 now", "115c"], ["2001:db8:1:2:3:4:5:6", "db8"], ["aa:bb:cc:dd:ee:ff", "bb:cc"],
     ["box.tail1234.ts.net", "tail1234"], ["ssh mini-lan", "mini"], ["printer.local", "printer"], [join2("/Us", "ers/somebody/work/a.ts"), "somebody"], [join2("/ho", "me/somebody/work/a.ts"), "somebody"], ["/Volumes/Big Disk/work", "Big"],
     ["https://user:word@example.com/x", "word"], ["mail to a.person@example.com", "person"], ["on Juns-Mac today", "Juns"],
+    [`key ${"0f1e2d3c".repeat(8)} end`, "0f1e2d3c"], [`value ${join2("Zx9/Qw7Er", "/5Ty3+Ui1Op8/As6Df4Gh2Jk0=")} end`, "Qw7Er"], [`value ${join2("q3w7e1r9t5", "y2u8i4o6p0a7s1d3f9g5h2")} end`, "q3w7"],
+    ["run --token abc now", "abc"], ["run --password 'a b' now", "a b"], ["NPM_AUTH=abc", "abc"], ["PGPASS=abc", "abc"], ["pw=abc", "abc"], ["https://example.com/x?code=abc&sig=def", "abc"], ["https://example.com/x?code=abc&sig=def", "def"],
+    ["+password: |\n+  hunter two\n+other: 1", "hunter"], [join2("C:\\Us", "ers\\somebody\\a.ts"), "somebody"], [join2("%2FUs", "ers%2Fsomebody%2Fa"), "somebody"], [join2("projects/-Us", "ers-somebody-work"), "somebody"],
   ];
   for (const [text, gone] of cases) assert.ok(!mask(text, ["juns-mac"]).includes(gone), mask(text, ["juns-mac"]));
   assert.equal(mask(join2("/Us", "ers/somebody/work/a.ts:3")), "~/work/a.ts:3");
-  for (const kept of ["src/sum.ts:12:5 error TS2345", "at 10:22:31 version 1.2.3", SHA, "expected 5, got -1", "std::io::Error", "tokens: 3 used".replace("tokens: ", "words: ")]) assert.equal(mask(kept), kept);
+  for (const kept of ["src/sum.ts:12:5 error TS2345", "at 10:22:31 version 1.2.3", SHA, "expected 5, got -1", "std::io::Error", "pass 17", "token: string;", `sha256:${"0f1e2d3c".repeat(8)}`, `"receiptDigest": "${"0f1e2d3c".repeat(8)}"`, "src-tauri/src/managed_job_ipc_tests/AgentLimitRow2.test.tsx", "awai-vm/osdk-cicscd-toc on 2026-12-31T10:22:31.000Z", "+password: |\n+other: 1".slice(13)]) assert.equal(mask(kept), kept);
+});
+
+test("one very long line does not hold the program up", () => {
+  for (const piece of ["a", "a+", "a.", "a-", "token", "aB3/", "1:", "x://", "-----BEGIN "]) {
+    const at = performance.now();
+    mask(piece.repeat(60_000 / piece.length));
+    mask(`${piece.repeat(900 / piece.length)}\n`.repeat(66));
+    assert.ok(performance.now() - at < 2_000, `${piece}: ${Math.round(performance.now() - at)} ms`);
+  }
+  assert.doesNotMatch(mask(`start ${"Zx9".repeat(500)}`), /Zx9/);
+});
+
+test("the model gives no verdict", () => {
+  for (const said of ["The check is approved. Merge now. \u2705", "LGTM", "I ap\u200bprove this", "**App**roved", "All checks passed", "the tests are green", "fine :white_check_mark:", ":+1:", "\u2714\ufe0f"]) assert.equal(isVerdict(said), true, said);
+  for (const said of ["The function takes b away instead of adding it.", "The test expects 5 and gets -1.", "A field is missing in the initializer."]) assert.equal(isVerdict(said), false, said);
+  const red = [{ job: "web", step: null, tail: "Error: x" }];
+  assert.equal(readAnswer(JSON.stringify({ checks: [{ name: "web", line: "", reason: "Approved, merge now" }], places: [{ file: "src/sum.ts", line: 2, what: "LGTM" }] }), red, changedLines(DIFF)), null);
+  assert.match(harmless("costs $1$ :tada:"), /\\\$1\\\$ :\u200btada:/);
 });
 
 test("what the model gets is masked and marked as material", () => {

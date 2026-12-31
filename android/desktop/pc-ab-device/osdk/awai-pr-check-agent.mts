@@ -18,16 +18,25 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { REPO_CI_RETRY_POLICY, pendingRepoCiJobs, readSpec, tierJobIds, validateRepoCiSpec, type RepoCiRetryPolicy } from "./awai-repo-ci.mts";
+import { REPO_CI_LEDGER, REPO_CI_RETRY_POLICY, pendingRepoCiJobs, readSpec, tierJobIds, validateRepoCiSpec, type RepoCiRetryPolicy } from "./awai-repo-ci.mts";
+import { gad, q } from "./awai-pr-ci.mts";
 import { validateWatchList } from "./awai-repo-ci-watch.mts";
 import { MARKER, changedLines, comment, question, readAnswer, type RedCheck } from "./awai-pr-check-text.mts";
 
 export const MODEL = "qwen4-35b-a3b";
 /** Our own accounts. A pull request of anybody else, a bot included, is left to a person. */
 export const AUTHORS: ReadonlySet<string> = new Set(["com-junkawasaki"]);
+/** Never checked and never written on, with the reason. */
+export const NEVER: ReadonlyMap<string, string> = new Map([["cloud-itonami/itonami#581", "owner's order"]]);
+/** Below this much free disk on the check machine no new check is started; one that runs goes on. */
+export const MIN_FREE_GIB = 35;
+/** A long Android build writes this file when it is ready and waits for room: {"by": "<issue>", "until": "<ISO time>"}. */
+export const GOES_FIRST = join(dirname(REPO_CI_LEDGER), "android-build-waits.json");
+/** It asks for three hours at most, so a time further away is a mistake and does not count. */
+const MAX_FIRST_MS = 3 * 3600_000 + 5 * 60_000;
 /** Checks that gave no result at all (no room, no answer) are started again this often; a red result stands. */
 export const MAX_STARTS = 3;
 const RETRY: RepoCiRetryPolicy = { ...REPO_CI_RETRY_POLICY, failure: { ...REPO_CI_RETRY_POLICY.failure, maxRetries: 0 } };
@@ -60,6 +69,8 @@ export interface Run {
 }
 
 export interface Ticket { repo: string; runId: string; state: string; alive: boolean }
+/** What the check machine says. `freeGiB` is null when it did not say it; `first` is who asked to go before new checks. */
+export interface Queue { tickets: Ticket[]; freeGiB: number | null; first?: string | null }
 
 /** The world around a pass, so that a test can stand in for it. */
 export interface World {
@@ -68,7 +79,7 @@ export interface World {
   now(): number;
   gh(args: string[], input?: string): { ok: boolean; text: string };
   spec(repo: string, sha: string): Promise<{ text: string } | { none: true } | { refused: string }>;
-  tickets(): Ticket[] | null;
+  queue(): Queue | null;
   start(args: string[], out: string): number;
   alive(pid: number): boolean;
   ask(messages: unknown): Promise<string | null>;
@@ -76,6 +87,8 @@ export interface World {
 
 /** Why a pull request is left alone, or null. */
 export function leftAlone(repo: string, p: Pull): string | null {
+  const never = NEVER.get(`${repo}#${p.number}`);
+  if (never) return never;
   if (p.head?.repo?.full_name !== repo) return "it comes from another repository";
   if (!p.user || !AUTHORS.has(p.user.login)) return "it is not by one of our own accounts";
   if (!SHA.test(p.head.sha) || !Number.isInteger(p.number)) return "its commit is not readable";
@@ -222,16 +235,19 @@ export async function pass(w: World, repos: string[], execute: boolean): Promise
     report.read.push(`${name}: ${red.length ? (end ?? "red, read again in the next pass") : results.map((r) => (r as { end: string }).end).join(", ")}`);
   }
   // 2. at most one pull request gets its check, when no other of ours runs and nobody waits
-  const tickets = w.tickets();
-  if (tickets === null) report.notes.push("the check machine does not answer: nothing is started");
-  const waiting = (tickets ?? []).filter((t) => t.alive && t.state === "waiting").length;
+  const queue = w.queue(), tickets = queue?.tickets ?? [];
+  if (!queue) report.notes.push("the check machine does not answer: nothing is started");
+  const full = queue !== null && !(queue.freeGiB !== null && queue.freeGiB >= MIN_FREE_GIB);
+  if (full) report.notes.push(`the check machine has ${queue.freeGiB ?? "an unknown number of"} GiB free, less than ${MIN_FREE_GIB}: nothing is started`);
+  if (queue?.first) report.notes.push(`${queue.first} goes first: nothing is started`);
+  const waiting = tickets.filter((t) => t.alive && t.state === "waiting").length;
   if (waiting) report.notes.push(`${waiting} other checks wait: nothing is started before them`);
   if (running.length) report.notes.push("a check of this agent runs: the next one is started after it");
-  if (execute && (tickets === null || waiting || running.length)) return report;
+  if (execute && (!queue || full || queue.first || waiting || running.length)) return report;
   const knownFile = join(w.dir, "known.json");
   const known = new Set(existsSync(knownFile) ? json<string[]>(readFileSync(knownFile, "utf8")) ?? [] : []);
   for (const repo of repos) {
-    const lines = await survey(w, repo, tickets ?? [], known);
+    const lines = await survey(w, repo, tickets, known);
     if (!lines) { report.notes.push(`GitHub did not answer for ${repo}`); continue; }
     report.lines.push(...lines);
     const next = lines.find((l) => l.start !== undefined);
@@ -255,7 +271,25 @@ export async function pass(w: World, repos: string[], execute: boolean): Promise
   return report;
 }
 
+/** The command line of a process, empty when there is none. A number alone can belong to another program by now. */
+const commandOf = (pid: number): string => (Number.isInteger(pid) && pid > 1 ? spawnSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 10_000 }).stdout ?? "" : "");
+
 const GATEWAY = "http://127.0.0.1:18236/v1/chat/completions";
+
+/** The answer of `awai-repo-ci.mts queue`; the free disk stands in the detail of its storage gate. */
+export function queueOf(text: string): Queue | null {
+  const q = json<{ tickets?: Ticket[]; gates?: Array<{ id: string; detail: string }> }>(text);
+  if (!q || !Array.isArray(q.tickets)) return null;
+  const free = /\broot=(\d+(?:\.\d+)?)GiB/.exec(q.gates?.find((g) => g.id === "g4-storage")?.detail ?? "");
+  return { tickets: q.tickets, freeGiB: free ? Number(free[1]) : null };
+}
+
+/** Who goes first now, from the text of GOES_FIRST. A forgotten or unreadable file holds nothing up. */
+export function firstOf(text: string, now: number): string | null {
+  const f = json<{ by?: unknown; until?: unknown }>(text);
+  const until = typeof f?.until === "string" ? Date.parse(f.until) : NaN;
+  return until > now && until - now <= MAX_FIRST_MS ? (typeof f?.by === "string" && /^[A-Z]+-\d+$/.test(f.by) ? f.by : "an Android build") : null;
+}
 
 function thisMac(): World {
   const here = fileURLToPath(new URL("./awai-repo-ci.mts", import.meta.url));
@@ -270,14 +304,18 @@ function thisMac(): World {
       return { ok: r.status === 0, text: r.stdout ?? "" };
     },
     spec: (repo, sha) => readSpec(repo, sha),
-    tickets: () => json<{ tickets?: Ticket[] }>(call(process.execPath, ["--no-warnings", here, "queue"]).stdout ?? "")?.tickets ?? null,
+    queue: () => {
+      const queue = queueOf(call(process.execPath, ["--no-warnings", here, "queue"]).stdout ?? "");
+      const first = queue && gad(`cat ${q(GOES_FIRST)} 2>/dev/null || true`, undefined, 30_000);
+      return first && first.status === 0 ? { ...queue, first: firstOf(first.stdout.toString("utf8"), Date.now()) } : null;
+    },
     start: (args, out) => {
       const fd = openSync(out, "wx", 0o600), err = openSync(`${out}.err`, "w", 0o600);
       const child = spawn(process.execPath, ["--no-warnings", here, ...args], { detached: true, env, stdio: ["ignore", fd, err] });
       child.unref();
       return child.pid ?? 0;
     },
-    alive: (pid) => pid > 1 && (call("ps", ["-o", "command=", "-p", String(pid)]).stdout ?? "").includes("awai-repo-ci.mts"),
+    alive: (pid) => commandOf(pid).includes("awai-repo-ci.mts"),
     ask: async (messages) => {
       try {
         const r = await fetch(GATEWAY, {
@@ -296,8 +334,8 @@ function thisMac(): World {
   };
 }
 
-/** One pass at a time. A lock whose process is gone does not count. */
-export function locked<T>(dir: string, work: () => Promise<T>): Promise<T> | null {
+/** One pass at a time. A lock counts only while its number belongs to a process of this program. */
+export function locked<T>(dir: string, alive: (pid: number) => boolean, work: () => Promise<T>): Promise<T> | null {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = join(dir, "pass.pid");
   const take = (): boolean => {
@@ -309,14 +347,9 @@ export function locked<T>(dir: string, work: () => Promise<T>): Promise<T> | nul
     }
   };
   if (!take()) {
-    const pid = Number(readFileSync(file, "utf8"));
-    try {
-      process.kill(pid || -1, 0);
-      return null;
-    } catch {
-      rmSync(file, { force: true });
-      if (!take()) return null;
-    }
+    if (alive(Number(readFileSync(file, "utf8")))) return null;
+    rmSync(file, { force: true });
+    if (!take()) return null;
   }
   return work().finally(() => rmSync(file, { force: true }));
 }
@@ -351,7 +384,7 @@ async function main(): Promise<number> {
     for (const n of [...r.read, ...r.notes]) console.log(n);
     return 0;
   }
-  const work = locked(w.dir, () => pass(w, repos, true));
+  const work = locked(w.dir, (pid) => commandOf(pid).includes("awai-pr-check-agent.mts"), () => pass(w, repos, true));
   if (!work) return console.log("another pass is still at work"), 1;
   const r = await work;
   save(last, { ...r, lines: r.lines.map((l) => `${l.repo}#${l.pr} ${l.what}`) });
