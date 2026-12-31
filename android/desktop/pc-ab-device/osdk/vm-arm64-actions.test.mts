@@ -113,7 +113,7 @@ test("pc-vm-run takes a VM directory of a task on gad only, and names every inpu
   assert.deepEqual(run.impl.argv({ command: "start", dir: "/w", memory: "6144", network: "recorded", clock: "2027-02-01T03:00:00", steps: "[]" }).slice(3), ["--memory", "6144", "--network", "recorded", "--clock", "2027-02-01T03:00:00"]);
   assert.ok(["none", "recorded", "linking"].every((mode) => run.params.network.re.test(mode)) && !run.params.network.re.test("open"));
   const source = readFileSync(new URL("../pc_vm.py", import.meta.url), "utf8");
-  assert.match(source, /"linking": CONNECTIVITY \+ ",relay\.awai\.network"\}/, "a VM reaches no further host");
+  assert.match(source, /"linking": CONNECTIVITY \+ "\+relay\.awai\.network"\}/, "a VM reaches no further host");
   const claude = path.join("/home", "gad", "github/workspaces/claude");
   assert.match(`${claude}/awai-4953/disk/vm-base`, run.params.dir.re);
   for (const dir of [`${claude}/other/vm`, "/tmp/awai-4953/vm", `${claude}/awai-4953/disk`]) assert.doesNotMatch(dir, run.params.dir.re);

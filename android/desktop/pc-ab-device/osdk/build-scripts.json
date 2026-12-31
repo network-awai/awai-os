@@ -654,10 +654,17 @@
       "reachedBy": "action:pc-vm-run"
     },
     {
+      "path": "android/desktop/pc-ab-device/pc_vm_net.py",
+      "disposition": "shipped-helper",
+      "before": "not-an-operation",
+      "reason": "the false internet of the virtual PC; pc_vm.py starts it",
+      "reachedBy": "action:pc-vm-run"
+    },
+    {
       "path": "android/desktop/pc-ab-device/vm_network_sink.py",
       "disposition": "shipped-helper",
       "before": "not-an-operation",
-      "reason": "the false internet of the virtual PC; pc_vm.py and vm-network-step.mts run it",
+      "reason": "the false internet of an app check with a network; vm-network-step.mts runs it",
       "reachedBy": "action:pc-vm-run"
     }
   ]
