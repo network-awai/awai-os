@@ -281,7 +281,7 @@ export function buildRepoCiDockerArgs(input: {
 
 /** The end of a step's log. Lines are cut first: one long line, such as Tauri's environment dump, would hide the error. */
 export function logTailCommand(file: string): string {
-  return `cut -c1-300 ${q(file)} | tail -c 3000`;
+  return `cut -c1-300 ${q(file)} | tail -c 8000`;
 }
 
 export interface RepoCiStepResult {
