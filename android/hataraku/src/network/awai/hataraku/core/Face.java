@@ -175,10 +175,12 @@ public final class Face implements AutoCloseable {
         boolean placed = false;
         try {
             Http.Head h = Http.head(in);
-            if (h == null || g != null && !inside.opens(g.digest)) return;
+            if (h == null) return;
             Door.Answer may = Door.check(c.getInetAddress(), c.getLocalAddress(), port(), h, g == null ? null : g.place, g == null ? null : g.digest);
             if (may.status() != 200) { Http.answer(out, may.status(), error(may.why())); return; }
             if (g != null) {
+                // Only now, because this reads the whole state, and nobody without a key should make this computer do that.
+                if (!inside.opens(g.digest)) return;
                 synchronized (g.in) { who.known = true; }
                 if (!(placed = others.tryAcquire())) { Http.answer(out, 503, error("too-many-callers")); return; }
             }
