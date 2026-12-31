@@ -262,9 +262,10 @@ public final class MainActivity extends Activity {
         if (mine || p.lend().act() != null && p.lend().act().equals("stop")) foot.addView(button(R.string.a_all, "text", () -> act(() -> machine.stopAll())));
     }
     private void part(LinearLayout card, int title, Show.Part p) {
-        LinearLayout line = row(16);
+        // Beside the title there is no room for it on a phone.
+        LinearLayout line = wide() ? row(16) : column(8);
         heading(line, getString(title), 24, 0);
-        add(line, chip(p.tone(), say(p.chip())), 16);
+        add(line, chip(p.tone(), say(p.chip())), wide() ? 16 : 8);
         card.addView(line);
         if (p.body() != null) add(card, text(say(p.body()), 16, R.color.text, false), 8);
     }
@@ -308,7 +309,7 @@ public final class MainActivity extends Activity {
         if (copied >= 0) { banner("info", getString(R.string.p_model_copy, copied), null, 0, null); return; }
         if (Boolean.TRUE.equals(m.get("checking"))) { banner("info", getString(R.string.p_model_check), null, 0, null); return; }
         if (title == null) return;
-        if ("disk-full".equals(m.get("copyProblem"))) title = "p_disk"; else if (m.get("copyProblem") != null) title = "p_wrong_model";
+        if ("disk-full".equals(m.get("copyProblem"))) title = "p_disk"; else if ("not-copied".equals(m.get("copyProblem"))) title = "p_failed"; else if (m.get("copyProblem") != null) title = "p_wrong_model";
         banner("bad", say(title), getString(R.string.p_model_body, machine.wantedFile()), R.string.p_model_pick, () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK));
     }
     @Override protected void onActivityResult(int request, int result, Intent i) {
@@ -317,10 +318,12 @@ public final class MainActivity extends Activity {
         // Its own thread, so that the screen goes on showing how far it is, and leaving the screen does not end it.
         Context c = getApplicationContext();
         new Thread(() -> {
+            Machine to = null;
+            try { to = Machine.of(c); } catch (IOException | RuntimeException e) { Log.w("hataraku", "the model file was not copied", e); return; }
             try (Cursor q = c.getContentResolver().query(u, new String[] {OpenableColumns.SIZE}, null, null, null); InputStream in = c.getContentResolver().openInputStream(u)) {
                 long bytes = q != null && q.moveToFirst() && !q.isNull(0) ? q.getLong(0) : -1;
-                Machine.of(c).takeModel(in, bytes);
-            } catch (IOException | RuntimeException e) { Log.w("hataraku", "the model file was not copied", e); }
+                to.takeModel(in, bytes);
+            } catch (IOException | RuntimeException e) { to.notTaken(); Log.w("hataraku", "the model file was not copied", e); }
         }, "model-copy").start();
     }
 

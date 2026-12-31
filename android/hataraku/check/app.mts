@@ -170,10 +170,10 @@ const tests: Record<string, () => Promise<void>> = {
   "screen: seven days before the end it says so, on the page and as a notice": async () => {
     await show(); await lend(); await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); const day = Number((await sh("date +%s")).trim());
     try { await sh(`settings put global auto_time 0; date -s @${day + 84 * 86_400} >/dev/null`); await until("the notice", async () => (await sh("dumpsys notification --noredact")).includes(JA.p_soon!.split("%1$s")[1]!), 40); await show(); await shows(JA.p_soon_again!); await picture("07-ends-soon-ja"); }
-    finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); await fresh(); /* the state has seen the later day */ }
+    finally { await sh(`date -s @$(( ${Math.floor(Date.now() / 1000)} )) >/dev/null; settings put global auto_time 1`); await fresh(); /* the state has seen the later day */ await sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); }
   },
   "screen: no model file, and one from a folder": async () => {
-    const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
+    const f = "Qwen3-0.6B-Q8_0.gguf"; await sh(`mkdir -p /data/media/0/Download; mv ${DATA}/models/${f} /data/media/0/Download/${f}; chown media_rw:media_rw /data/media/0/Download/${f}; restorecon -F /data/media/0/Download/${f}; content call --uri content://media --method scan_volume --arg external_primary >/dev/null`);
     try {
       await show(); await shows(JA.p_no_model!, 60); await picture("08-no-model-ja"); await press(JA.p_model_pick!); await wait(3000); await picture("09-choose");
       if (!(await look()).some((n) => n.text === f)) { await sh(`am force-stop com.android.documentsui`); throw new Error("the file is not offered"); }
@@ -181,7 +181,7 @@ const tests: Record<string, () => Promise<void>> = {
     } finally { await sh(`[ -f ${DATA}/models/${f} ] || { cp /data/media/0/Download/${f} ${DATA}/models/${f}; chown $(stat -c %u:%g ${DATA}) ${DATA}/models/${f}; restorecon ${DATA}/models/${f}; }; rm -f /data/media/0/Download/${f}`); }
   },
   "screen: stop everything, and own use again": async () => {
-    await show(); await press(JA.a_all!); await until("everything to stop", async () => { const r = await report(); return !r || !r.own.on && r.lending.run !== "on"; }, 20); await shows(JA.a_own_start!); await picture("10-all-stopped-ja"); assert.match(await ask(), / 000$/);
+    await show(); if ((await look()).some((n) => n.text === JA.ask_no)) { await press(JA.ask_no!); await wait(1500); } await press(JA.a_all!); await until("everything to stop", async () => { const r = await report(); return !r || !r.own.on && r.lending.run !== "on"; }, 20); await shows(JA.a_own_start!); await picture("10-all-stopped-ja"); assert.match(await ask(), / 000$/);
     await press(JA.a_own_start!); await until("own use again", async () => (await report())?.own.engine?.ready, 60); assert.match(await ask(), /Tokyo.* 200$/s);
   },
   "screen: English, dark, and as narrow as a phone": async () => {
