@@ -37,9 +37,10 @@ const MASKS: Array<[RegExp, string]> = [
   [/(?<![\w:])(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}(?![\w:])/gi, "[address]"],
   [/\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\b/gi, "[address]"],
   [/\b[a-z0-9][a-z0-9.-]*(?:\.(?:local|lan|internal|home\.arpa)|\.ts\.net|-lan)\b/gi, "[machine]"],
-  [/(?:\/private)?\/(?:Users|home)\/[^/\s"'`:]+/g, "~"],
+  // not a folder "home" inside a project, such as app/home
+  [/(?<![A-Za-z0-9_.-])(?:\/private)?\/(?:Users|home)\/[^/\s"'`:]+/g, "~"],
   [/\b[A-Za-z]:\\{1,2}Users\\{1,2}[^\\\s"'`]+/gi, "~"],
-  [/(?:%2F|\/)(?:Users|home)(?:%2F|\/)[^%\s"'`/:]+/gi, "~"],
+  [/(?:%2F(?:Users|home)(?:%2F|\/)|\/(?:Users|home)%2F)[^%\s"'`/:]+/gi, "~"],
   [/-(?:Users|home)-[^-\s"'`/]+/g, "-~"],
   [/\/(?:root)(?=\/)/g, "~"],
   [/\/Volumes\/[^/\n"'`:]+/g, "[disk]"],

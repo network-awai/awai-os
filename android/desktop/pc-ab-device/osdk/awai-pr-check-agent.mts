@@ -18,7 +18,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { REPO_CI_LEDGER, REPO_CI_RETRY_POLICY, pendingRepoCiJobs, readSpec, tierJobIds, validateRepoCiSpec, type RepoCiRetryPolicy } from "./awai-repo-ci.mts";
@@ -398,7 +398,7 @@ const isDirect = (): boolean => {
   try {
     return Boolean(process.argv[1]) && realpathSync(process.argv[1]!) === realpathSync(fileURLToPath(import.meta.url));
   } catch {
-    return false;
+    return basename(process.argv[1] ?? "") === "awai-pr-check-agent.mts";
   }
 };
 
