@@ -155,14 +155,16 @@ export function question(title: string, red: RedCheck[], files: Map<string, Chan
 const LOUD = /\berror\b|\bfail(?:ed|ure)?\b|panicked|not ok\b|\bFAIL\b|✗|×|✖|mismatch|exceed|cannot|not found/i;
 
 /** A line that only counts, such as "Tests  3 failed | 1863 passed", and the name of a test without its message. */
-const COUNTS = /^(?:#|ℹ)?\s*(?:fail|failed|errors?|tests?|test files|suites)\s*:?\s*\d+\b|^test result:|^FAIL\s/i;
+const COUNTS = /^(?:#|ℹ)?\s*(?:fail|failed|errors?|tests?|test files|suites)\s*:?\s*\d+(?:\s*$|\s*[|(]|\s+(?:failed|passed|skipped|todo)\b)|^test result:|^FAIL\s/i;
+/** What cargo, tsc or a package manager says last: that something failed, not what. */
+const CLOSING = /^error: (?:test failed|could not compile|aborting due to|process didn't exit|\d+ targets? failed)|\bcommand failed with exit code \d+|\bexited with (?:code|status) \d+/i;
 /** A line with the message of an error. */
-const MESSAGE = /^(?:\w*(?:Error|Exception)|error(?:\[\w+\])?|fatal|panic)\s*(?:\[\w+\])?:\s*\S|\berror TS\d+:|^thread .+ panicked/;
+const MESSAGE = /^(?:\w*(?:Error|Exception)|error|fatal|panic)\s*(?:\[\w+\])?:\s*\S|\berror TS\d+:|^thread .+ panicked/;
 
 /** The failing line when the model named none that is in the log: the last message of an error, else the last line that reads like a failure. */
 export function likelyLine(tail: string): string | null {
-  const lines = plain(tail).split("\n").map((l) => l.trim()).filter(Boolean), loud = lines.filter((l) => LOUD.test(l));
-  return loud.findLast((l) => MESSAGE.test(l)) ?? loud.findLast((l) => !COUNTS.test(l)) ?? loud.findLast((l) => !/\b0\b/.test(l)) ?? lines.at(-1) ?? null;
+  const lines = plain(tail).split("\n").map((l) => l.trim()).filter(Boolean), loud = lines.filter((l) => LOUD.test(l)), says = (l: string) => !COUNTS.test(l) && !CLOSING.test(l);
+  return lines.findLast((l) => MESSAGE.test(l) && says(l)) ?? loud.findLast(says) ?? loud.findLast((l) => !/\b0\b/.test(l)) ?? lines.at(-1) ?? null;
 }
 
 export interface Reading {
@@ -191,7 +193,7 @@ export function readAnswer(answer: string, red: RedCheck[], files: Map<string, C
     const said = raw.checks.find((c: any) => c && c.name === job);
     const log = mask(plain(tail), words);
     const line = clean(said?.line);
-    const found = line && line.length > 3 && !COUNTS.test(line) ? log.split("\n").find((l) => oneLine(l).includes(line)) : undefined;
+    const found = line && line.length > 3 && !COUNTS.test(line) && !CLOSING.test(line) ? log.split("\n").find((l) => oneLine(l).includes(line)) : undefined;
     return { job, step, line: found ? oneLine(found) : likelyLine(log), reason: reading(said?.reason) };
   });
   const places: Reading["places"] = [];

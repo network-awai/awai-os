@@ -326,6 +326,14 @@ test("a line that only counts tests is not named as the failing line", () => {
   assert.equal(said('"ok": false,'), '"ok": false,');
   assert.equal(likelyLine("# tests 4\n# fail 1\nnot ok 2 - adds"), "not ok 2 - adds");
   assert.equal(likelyLine("src/a.ts(4,1): error TS2339: no kind\n ELIFECYCLE  Command failed with exit code 2."), "src/a.ts(4,1): error TS2339: no kind");
+  const panic = "thread 'answer_cli_limits_tests::x' (71) panicked at src/answer_cli_limits_tests.rs:68:5:";
+  assert.equal(likelyLine([panic, "assertion `left == right` failed", "test result: FAILED. 900 passed; 1 failed; 0 ignored", "error: test failed, to rerun pass `--lib`"].join("\n")), panic);
+  for (const end of ["error: could not compile `x` (lib) due to 1 previous error", "error: aborting due to 2 previous errors", "Error: Command failed with exit code 1"]) {
+    assert.equal(likelyLine(`TypeError: x is not a function\n    at a.mts:1:1\n${end}`), "TypeError: x is not a function");
+    assert.equal(likelyLine(`error[E0063]: missing field\n${end}`), "error[E0063]: missing field");
+  }
+  assert.equal(likelyLine("not ok 3 - x\nAssertionError [ERR_ASSERTION]: a != b\n# fail 1"), "AssertionError [ERR_ASSERTION]: a != b");
+  assert.equal(likelyLine("Error: 404 Not Found\n# fail 1"), "Error: 404 Not Found");
   assert.equal(likelyLine("test result: FAILED. 1 passed; 1 failed;"), "test result: FAILED. 1 passed; 1 failed;");
 });
 
