@@ -1,0 +1,63 @@
+Update from 1796452010 to 1796452014, 2026-12-31. ota-1796452014.zip: 1,231,173,920 bytes, SHA-256
+13815f81e2db61166fcad04fe5ae0e331e1d78638e01d9c10d22acaaa37490b1, signed with the AOSP test key.
+VM disk: 1796452010, SHA-256 d209a512... as in AWAI-4878, first start and setup done, then these test data.
+
+Before the update:
+$ shell getprop ro.build.version.incremental; getprop ro.boot.slot_suffix; getprop ro.boot.verifiedbootstate; mkdir -p /sdcard/Documents; head -c 20000000 /dev/urandom > /sdcard/Documents/keep.bin; echo before-update > /sdcard/Documents/note.txt; settings put global device_name awai-4901-test; settings put system screen_off_timeout 1800000; sync; sha256sum /sdcard/Documents/*; settings get secure user_setup_complete; settings get global device_name; pm list packages | sort | sha256sum; pm list packages | wc -l; dumpsys input_method | grep -E "mCurMethodId|mCurId" | head -3; settings get secure default_input_method; settings get secure enabled_input_methods; settings get secure tts_default_synth
+1796452010
+_a
+green
+077f70e56bd3957ae8c9044514dace90370904d719870fc762e1b3ee59c6cbd1  /sdcard/Documents/keep.bin
+d5d379c9a9beb678e67181b106817ab8357424f02a149da48815a1da1c3f50f9  /sdcard/Documents/note.txt
+1
+awai-4901-test
+e54aa39f95ec9a3bf4064e18e5ba1ea5953030ff15f67e1f7e5ad0ec37feb967  -
+207
+com.android.inputmethod.latin/.LatinIME
+com.android.inputmethod.latin/.LatinIME
+null
+
+Installed from the file in the Updater ("Install local update"), started 00:43:00 UTC, "Reboot" shown at 00:44:15 UTC, restart at 00:44:27 UTC.
+
+After the restart:
+$ shell for p in sys.boot_completed ro.boot.verifiedbootstate ro.boot.vbmeta.device_state ro.build.version.incremental ro.boot.slot_suffix ro.build.date.utc ro.product.model ro.crypto.state; do echo $p=$(getprop $p); done; sha256sum /sdcard/Documents/*; cat /sdcard/Documents/note.txt; for s in "secure user_setup_complete" "global device_name" "system screen_off_timeout"; do echo $s $(settings get $s); done; df /data; uptime; logcat -d -b crash | grep -c "FATAL\|Fatal"; dumpsys dropbox | grep -E "crash|anr|wtf" | tail -8; update_engine_client --status 2>&1 | tail -3
+sys.boot_completed=1
+ro.boot.verifiedbootstate=green
+ro.boot.vbmeta.device_state=locked
+ro.build.version.incremental=1796452014
+ro.boot.slot_suffix=_b
+ro.build.date.utc=1798657194
+ro.product.model=Awai OS VM
+ro.crypto.state=encrypted
+077f70e56bd3957ae8c9044514dace90370904d719870fc762e1b3ee59c6cbd1  /sdcard/Documents/keep.bin
+d5d379c9a9beb678e67181b106817ab8357424f02a149da48815a1da1c3f50f9  /sdcard/Documents/note.txt
+before-update
+secure user_setup_complete 1
+global device_name awai-4901-test
+system screen_off_timeout 1800000
+Filesystem       1K-blocks    Used Available Use% Mounted on
+/dev/block/dm-12  52509072 2544272  47265024   6% /storage/emulated/0/Android/obb
+ 00:46:01 up 1 min,  0 users,  load average: 1.00, 0.49, 0.18
+0
+Low priority tags: {data_app_wtf, keymaster, system_server_wtf, system_app_strictmode, system_app_wtf, system_server_strictmode, data_app_strictmode, netstats}
+2026-12-30 07:51:37 system_app_native_crash (text, 11700 bytes)
+2026-12-30 07:51:37 system_app_native_crash (text, 11699 bytes)
+2026-12-30 18:59:55 system_app_native_crash (text, 11700 bytes)
+2026-12-30 18:59:55 system_app_native_crash (text, 11700 bytes)
+2026-12-30 18:59:55 system_app_native_crash (text, 11699 bytes)
+2026-12-30 18:59:55 system_app_native_crash (text, 11699 bytes)
+/system/bin/sh: update_engine_client: inaccessible or not found
+
+The entries "system_app_native_crash" name com.android.bluetooth at 00:26 and 00:27 UTC, in 1796452010 before the update.
+They are listed at 18:59:55 because the clock starts at the build date.
+
+Packages: 207 before, 205 after. Gone: com.android.talkback, network.awai.nyuryoku, network.awai.yomiage. New: network.awai.drive.
+
+In 1796452010, two seconds before "Reboot" was shown, AOSP's compiler for the time before the restart gave up:
+Timestamp: 2026-12-31 00:44:13.710206848+0000
+Cmdline: /apex/com.android.art/bin/dexopt_chroot_setup
+Abort message: 'Check failed: !OR_RETURN(IsSelfOrParentSymlink(target)) /mnt/pre_reboot_dexopt/chroot/system_ext/lib64'
+/system_ext is a link to /system/system_ext in this product, and dexopt_chroot_setup accepts no link there.
+
+Processes and features named "bluetooth" after the update: 0 and 0.
+GPT of the disk after the update: userdata 26880000 to 134215679.

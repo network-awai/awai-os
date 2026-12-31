@@ -153,6 +153,52 @@
           "source": "VM on 21mbp (QEMU, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-30: userdata is LBA 26880000 to 134215679, the last 1 MiB boundary before the backup GPT of the 64 GiB disk; df /data 50G"
         }
       }
+    },
+    {
+      "build": "1796452014",
+      "label": "arm64 VM build 1796452014, full build from one awai-os commit with the PC's app list (test keys, not published)",
+      "measurements": {
+        "user-release-keys": {
+          "value": "fail",
+          "at": "2026-12-30T23:46:00Z",
+          "source": "gad target-files of 1796452014 (sha256 12a89737e531..., AWAI-4901): ro.build.type=user but ro.build.tags=test-keys; no release key covers this product yet"
+        },
+        "avb-ab": {
+          "value": "pass",
+          "at": "2026-12-30T23:46:00Z",
+          "source": "gad target-files of 1796452014 (sha256 12a89737e531..., AWAI-4901): avb_enable=true, ab_update=true, rollback index 5"
+        },
+        "standard-apps": {
+          "value": "fail",
+          "at": "2026-12-30T23:46:00Z",
+          "source": "gad target-files of 1796452014 (sha256 12a89737e531..., AWAI-4901): the 9 apps of the PC's list are in; Dougaka and Drive carry the public AOSP test key, not their publishers' signatures"
+        },
+        "agent-access": {
+          "value": "pass",
+          "at": "2026-12-30T23:46:00Z",
+          "source": "gad target-files of 1796452014 (sha256 12a89737e531..., AWAI-4901): SYSTEM/system_ext/priv-app/AwaiAgentAccess; used to pair with the VM"
+        },
+        "product-signed-ota": {
+          "value": "fail",
+          "at": "2026-12-30T23:46:00Z",
+          "source": "nothing is published for arm64 and no product key covers it yet; the test OTA carries the AOSP test key"
+        },
+        "boots-on-target": {
+          "value": "pass",
+          "at": "2026-12-31T00:05:00Z",
+          "source": "VM on 21mbp (QEMU, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-31: sys.boot_completed=1, green, locked, incremental 1796452014, slot _a; two watches of 10 minutes without a crash, 20 apps opened"
+        },
+        "ota-from-installed": {
+          "value": "pass",
+          "at": "2026-12-31T00:46:00Z",
+          "source": "VM on 21mbp (QEMU, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-31: 1796452010 to 1796452014 by a local file in the Updater, slot _b, green; files, device name and setup state unchanged; the packages differ by the app list only (Drive in, Nyuryoku, Yomiage and TalkBack out)"
+        },
+        "data-full-disk": {
+          "value": "pass",
+          "at": "2026-12-31T00:47:00Z",
+          "source": "VM on 21mbp (QEMU, HVF, UEFI Secure Boot, TPM 2.0), 2026-12-31: userdata is LBA 26880000 to 134215679, the last 1 MiB boundary before the backup GPT of the 64 GiB disk; df /data 50G"
+        }
+      }
     }
   ],
   "platformConstraints": [

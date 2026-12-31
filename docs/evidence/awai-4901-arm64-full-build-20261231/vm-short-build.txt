@@ -1,0 +1,76 @@
+The image of the short build in the VM on the Mac, 2026-12-31. Same number as the full build; Dougaka and Drive have a throw-away signature.
+target-files SHA-256 69e3745b139ff961739ca412185930d82c5944047f105de8f2548b36759593d1
+disk SHA-256 0018991027f641c62f03f6a8e6463540bbfd3271ad9a10181b997f1bc516fe7d, the same on gad and on the Mac
+
+First start. Columns: picture, seconds after the start of QEMU, SHA-256, bytes.
+0 1.9 d6ca2c19 14969
+1 2.9 64eaa3ed 15055
+2 3.9 e43c6c6b 15059
+3 4.8 6c430749 15063
+4 5.8 908eed20 15068
+5 6.8 8ab12139 35790
+6 7.9 60e6e1ad 88030
+7 8.9 7139aee4 84470
+8 9.9 6fc18fd1 84018
+9 11.0 83ea608e 6519
+10 12.0 e46a725d 34394
+11 13.0 5a06b6f3 34395
+12 14.0 89dd49b8 34392
+13 15.1 478f9389 34398
+14 16.1 12a75cac 34393
+15 17.1 f78294c1 34391
+16 18.2 0f5c866d 34394
+17 19.2 5d01b700 6577
+18 20.1 5d01b700 6577
+19 21.1 c1161e09 6121
+20 22.2 c1161e09 6121
+21 23.2 26323260 80696
+22 24.1 26323260 80696
+23 25.1 26323260 80696
+24 26.2 26323260 80696
+25 27.1 26323260 80696
+26 28.1 26323260 80696
+27 29.1 26323260 80696
+28 30.1 26323260 80696
+29 31.1 26323260 80696
+30 32.1 26323260 80696
+31 33.1 26323260 80696
+32 34.1 26323260 80696
+33 35.1 26323260 80696
+34 36.1 26323260 80696
+35 37.1 26323260 80696
+36 38.1 26323260 80696
+37 39.1 26323260 80696
+38 40.1 26323260 80696
+
+After the setup, every app with a launcher icon:
+$ shell getprop ro.build.version.incremental; getprop ro.boot.verifiedbootstate; getprop ro.boot.vbmeta.device_state; getprop ro.lineage.version; for p in network.itonami.dougaka network.awai.drive; do f=$(pm path $p | cut -d: -f2); echo $p $(sha256sum $f); done; logcat -b crash -c; pm list packages | wc -l; for a in $(cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER | grep / | sort -u); do p=${a%%/*}; echo $p $(am start -W -n $a | grep -E "Status|TotalTime" | tr "\n" " "); sleep 2; pidof $p >/dev/null || echo NOT RUNNING $p; done; logcat -b crash -d | grep -E "Process:|Exception" ; dumpsys dropbox | grep -E "crash|anr"; uptime; echo end
+1796452014
+green
+locked
+24.0-20261231-UNOFFICIAL-Generic_arm64_awai_ab
+network.itonami.dougaka 89b118e082e6317370c21862746a8199026c1009d82f14616ef5d61a1122a09c /system/product/app/AwaiStandardDougaka/AwaiStandardDougaka.apk
+network.awai.drive 67b4e0595e5dd283e936250cbaad9137e8c9b7961de9929fbc4dbe0c6dbe2fa1 /system/product/app/AwaiStandardDrive/AwaiStandardDrive.apk
+205
+com.android.calculator2 Status: ok TotalTime: 522
+com.android.deskclock Status: ok TotalTime: 442
+com.android.documentsui Status: ok TotalTime: 671
+com.android.settings Status: ok TotalTime: 717
+network.awai.burauza Status: ok TotalTime: 191
+network.awai.drive Status: ok TotalTime: 134
+network.awai.gaka Status: ok TotalTime: 169
+network.awai.home Status: ok TotalTime: 45
+network.awai.kagitaba Status: ok TotalTime: 154
+network.awai.murakumo.net Status: ok TotalTime: 95
+network.awai.murakumo Status: ok TotalTime: 162
+network.awai.store Status: ok TotalTime: 365
+network.itonami.app Status: ok TotalTime: 234
+network.itonami.dougaka Status: ok TotalTime: 713
+org.lineageos.aperture Status: ok TotalTime: 818
+org.lineageos.etar Status: ok TotalTime: 669
+org.lineageos.glimpse Status: ok TotalTime: 374
+org.lineageos.jelly Status: ok TotalTime: 496
+org.lineageos.recorder Status: ok TotalTime: 374
+org.lineageos.twelve Status: ok TotalTime: 414
+ 01:21:52 up 2 min,  0 users,  load average: 3.70, 1.57, 0.60
+end

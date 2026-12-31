@@ -45,6 +45,12 @@ The build starts only when the layer equals `manifest/source-record-vm-arm64.jso
 
 No other file changes for an app that is already in the list.
 
+When only the signature of an app changes, step 2 is not needed. `build-ops` `app-layer` puts the new APK files into a layer of
+their own, with the `SHA256SUMS` and `receipt.json` of the apps brought up to date, and names the SHA-256 of each file. Then `source-build-overlay` builds over the finished output: `lowerLayers=APP-LAYER,BUILD/upper,<root>/disk/upper` and
+`mergedAt=BUILD/source`. The output below is only read. Commit the new entries first: SHA-256 and signer of each app in
+the lock, and these files in the source record; the build
+starts only when the source equals them.
+
 ## Loader and disk
 
 The VM starts as the PC does: Secure Boot, the Awai GBL, its slot state and TPM rollback counters, then the verified slot.
