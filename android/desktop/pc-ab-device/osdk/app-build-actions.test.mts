@@ -21,6 +21,16 @@ test("the step compiles, runs without root, and refuses a signed or debuggable A
   for (const refusal of ["the APK is signed", "the APK is debuggable", "not of the stated commit", "unexpected package or version"]) assert.ok(impl.step.includes(refusal), refusal);
 });
 
+test("an app with a release script is built by it, for the processors of the table, and its checks come back", () => {
+  const { release, abis } = TAURI_APPS.itonami;
+  assert.deepEqual(abis, ["arm64-v8a", "x86_64"]);
+  assert.match(release!.script, /^scripts\/[a-z-]+\.mts$/);
+  assert.ok(Object.entries(TAURI_APPS).every(([app, spec]) => app === "itonami" || (!spec.release && spec.abis.join() === "arm64-v8a")));
+  const { input } = spec.impl as unknown as { input: (p: Record<string, string>) => Record<string, unknown> };
+  assert.throws(() => input({ app: "itonami", commit: "0".repeat(40), versionCode: "1", work: "/w", out: "/o", jobs: "8" }), "a commit that is not in the clone");
+  for (const part of ['"--commit", a["commit"]', '"checks": checks', '.record"']) assert.ok(impl.step.includes(part), part);
+});
+
 test("git archive writes the commit ID where the step reads it", () => {
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const tar = execFileSync("git", ["archive", "--format=tar.gz", commit, "package.json"], { maxBuffer: 1 << 26 });
