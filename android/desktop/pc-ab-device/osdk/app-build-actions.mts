@@ -8,10 +8,10 @@ import type { BuildActionSpec } from "./build-ops.mts";
 type Param = BuildActionSpec["params"][string];
 interface TauriApp {
   repository: string; directory: string; paths: string[]; packageName: string; env: Record<string, string>; initAndroid: boolean; abis: string[];
-  /** The app has a release script of its own. It gets --out and --commit, checks its page and the finished APK, and writes these files next to the APK. */
+  /** The app has a release script of its own. The build host has no private lists, so before the APK is signed its gate runs again, with --release and the record, where they are. It gets --out and --commit, checks its page and the finished APK, and writes these files next to the APK. */
   release?: { script: string; apk: string; records: string[] };
 }
-/** The apps: repository, directory of the Tauri project, all paths its build reads, package, processors, and the environment and extra steps its release build needs. */
+/** The apps: repository, directory of the Tauri project, what git archive packs of it, package, processors, and the environment and extra steps its release build needs. */
 export const TAURI_APPS: Record<string, TauriApp> = {
   // app-hozon builds network.awai.hozon by default since #45; "legacy" is the Drive package of installed images. Older commits ignore it.
   drive: { repository: "network-awai/app-hozon", directory: "tauri", paths: ["tauri"], packageName: "network.awai.drive", env: { AWAI_PACKAGE_ROLE: "legacy" }, initAndroid: false, abis: ["arm64-v8a"] },
@@ -19,7 +19,7 @@ export const TAURI_APPS: Record<string, TauriApp> = {
   dougaka: { repository: "cloud-itonami/app-itonami-dougaka", directory: "app", paths: ["app", "site", "src"], packageName: "network.itonami.dougaka", env: {}, initAndroid: true, abis: ["arm64-v8a"] },
   // The public release build: the web page with the modules cleared for release, checked before it is packed and in the finished APK.
   itonami: { repository: "cloud-itonami/itonami", directory: ".", packageName: "network.itonami.app", env: {}, initAndroid: false, abis: ["arm64-v8a", "x86_64"],
-    paths: [".awai", ".gitignore", ".storybook", ".syachi-plugins", "AGENTS.md", "LICENSE", "README.md", "THIRD-PARTY-NOTICES.txt", "android", "app-descriptor.json", "assets", "consent.html", "contracts", "crates", "data", "deploy", "docs/skills", "docs/spec", "extensions", "index.html", "mangaka", "ontology", "owner", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "profiles", "public", "research", "scripts", "src-tauri", "src", "suiron", "tsconfig.json", "vendor", "vite.config.ts", "vitest.config.ts", "wrangler.itonami-app.jsonc", "yoyaku"],
+    paths: [".", ":(exclude)docs/evidence"],
     release: { script: "scripts/build-android-apk.mts", apk: "itonami-unsigned.apk", records: ["dist.modules.json", "dist.release-data"] } },
 };
 
@@ -95,7 +95,7 @@ try:
             source = os.path.join(work, "made", name)
             (shutil.copytree if os.path.isdir(source) else shutil.copyfile)(source, os.path.join(out + ".record", name))
     shutil.copyfile(made, out)
-    finish({"ok": True, "out": out, "record": out + ".record" if records else None, "checks": checks, "sha256": sha256_file(out), "bytes": os.path.getsize(out), "package": found[1], "versionCode": int(found[2]), "versionName": found[3], "abis": abis, "debuggable": False, "signed": False,
+    finish({"ok": True, "out": out, "record": out + ".record" if records else None, "checks": checks, "privateListsChecked": bool(checks) and checks[-1].get("release") is True, "sha256": sha256_file(out), "bytes": os.path.getsize(out), "package": found[1], "versionCode": int(found[2]), "versionName": found[3], "abis": abis, "debuggable": False, "signed": False,
             "repository": a["repository"], "commit": a["commit"], "sourceSha256": hashlib.sha256(data).hexdigest(), "rustc": out_of(["rustc", "--version"])[1].strip(), "node": out_of(["node", "--version"])[1].strip(), "seconds": times})
 except (OSError, ValueError, KeyError, tarfile.TarError, zipfile.BadZipFile) as exc:
     finish({"ok": False, "error": str(exc)[-2000:]})
@@ -104,7 +104,7 @@ except (OSError, ValueError, KeyError, tarfile.TarError, zipfile.BadZipFile) as 
 /** The parts of the commit the build reads, from the local clone. git archive writes the commit ID into the archive. */
 function sourceArchive(repository: string, commit: string, paths: string[]): string {
   const clone = resolve(homedir(), "github", repository);
-  return execFileSync("git", ["-C", clone, "archive", "--format=tar.gz", commit, ...paths], { maxBuffer: 256 * 1024 ** 2 }).toString("base64");
+  return execFileSync("git", ["-C", clone, "archive", "--format=tar.gz", commit, "--", ...paths], { maxBuffer: 256 * 1024 ** 2 }).toString("base64");
 }
 
 export function appBuildActions(prelude: string, host: (doc: string, required?: boolean) => Param): Record<string, BuildActionSpec> {

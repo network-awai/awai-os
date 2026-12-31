@@ -28,7 +28,7 @@ test("an app with a release script is built by it, for the processors of the tab
   assert.ok(Object.entries(TAURI_APPS).every(([app, spec]) => app === "itonami" || (!spec.release && spec.abis.join() === "arm64-v8a")));
   const { input } = spec.impl as unknown as { input: (p: Record<string, string>) => Record<string, unknown> };
   assert.throws(() => input({ app: "itonami", commit: "0".repeat(40), versionCode: "1", work: "/w", out: "/o", jobs: "8" }), "a commit that is not in the clone");
-  for (const part of ['"--commit", a["commit"]', '"checks": checks', "did not check this APK", '.record"']) assert.ok(impl.step.includes(part), part);
+  for (const part of ['"--commit", a["commit"]', '"checks": checks', "did not check this APK", '"privateListsChecked"', '.record"']) assert.ok(impl.step.includes(part), part);
 });
 
 test("git archive writes the commit ID where the step reads it", () => {
