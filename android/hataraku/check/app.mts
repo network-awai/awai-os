@@ -93,13 +93,16 @@ const tests: Record<string, () => Promise<void>> = {
     await sh(`mv ${DATA}/kept ${f}`); r = await until("the good file", async () => { const x = await report(); return x.own.engine?.ready && serving(x) && x; }, 120);
   },
   "the disk is full": async () => {
-    await lend(); await sh(`n=$(df -k /data | tail -1 | awk '{print $4}'); fallocate -l $(( (n - 20000) * 1024 )) /data/local/tmp/awai-4961-fill`);
-    try { const r = await report(); assert.ok(r.lending.against.includes("disk-full"), JSON.stringify(r.lending.against)); assert.match(await ask(), /Tokyo.* 200$/s, "own use needs no disk"); }
+    await lend(); await sh(`n=$(df -k /data | tail -1 | awk '{print $4}'); fallocate -l $((n - 20000))k /data/local/tmp/awai-4961-fill`); // in kilobytes: this shell counts in 32 bits
+    try {
+      const left = Number((await sh("df -k /data | tail -1 | awk '{print $4}'")).trim()); assert.ok(left < 60_000, `the disk was not filled: ${left} kB left`);
+      const r = await report(); assert.ok(r.lending.against.includes("disk-full"), JSON.stringify(r.lending.against)); assert.match(await ask(), /Tokyo.* 200$/s, "own use needs no disk");
+    }
     finally { await sh("rm -f /data/local/tmp/awai-4961-fill"); }
     await until("room again", async () => serving(await report()), 60);
   },
   "the owner takes the agreement back in the middle of a job": async () => {
-    const unit = await lend(), d = job(unit, 900).then(() => "done", (e: Error) => e.message); await until("the job to run", async () => (await report()).lending.working === 1, 60);
+    const unit = await lend(), d = job(unit, 900, { timeoutSec: 60 }).then(() => "done", (e: Error) => e.message); await until("the job to run", async () => (await report()).lending.working === 1, 60);
     const r = await report("withdraw"); assert.equal(r.error, null); assert.equal(r.lending.run, "stopped"); assert.notEqual(await d, "done");
     await until("the desk to know", () => desk.ledger.state.units[unit]!.status !== "serving", 60);
     await until("the engine for jobs to end", async () => (await report()).lending.engine === null, 30); assert.match(await ask(), /Tokyo.* 200$/s, "own use goes on");
