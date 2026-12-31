@@ -1,3 +1,4 @@
+import './agent-origin.env.js';
 import {test} from 'node:test';import assert from 'node:assert/strict';import {chatRequest,sendChat,readChat,CHAT_MODEL} from '../src/bot-chat.js';
 const bot={id:'profile:sample'},id='10000000-0000-4000-8000-000000000000';
 test('browser submits one message and Bot identity, never an authoritative client history',()=>{const r=chatRequest(bot,' hello ',id);assert.equal(r.text,'hello');assert.equal(r.history,undefined);assert.throws(()=>chatRequest({id:'../profile'},'hello',id));assert.throws(()=>chatRequest(bot,'',id));});

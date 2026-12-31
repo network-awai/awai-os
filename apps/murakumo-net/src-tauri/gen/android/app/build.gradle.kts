@@ -26,6 +26,7 @@ android {
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     sourceSets.getByName("main").java.srcDir("../../../../../../packages/awai-system-bars/android")
+    sourceSets.getByName("main").java.srcDir("../../../../../../packages/awai-webview-privacy/android")
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "false"
