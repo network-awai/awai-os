@@ -105,6 +105,24 @@ Every signer was the one of the table. A session whose publisher keys do not loa
 | Store 21 | opens, its three pages work. The catalogue button names the address and asks first |
 | Dangerous sites | off: no contact. On: one contact to yataverse.com |
 
+### The update from 1796450147 to 1796452023
+
+Signed with the throw-away keys (447 s, incremental package 399 s, 210 MB), started from a fresh 147 with a PIN, a file and a setting in it, no network.
+
+| Looked at | Seen |
+| --- | --- |
+| Restart | the lock screen is there within 45 s; slot `_b`, `green`, SELinux enforcing, no crash |
+| Data | the PIN opens the PC; the file, the setting and the finished setup are there |
+| Apps | Store 18 to 21, Home 25 to 51, Itonami 1004 to 1006, Murakumo 1000 to 1002, Drive 1000 to 2001. Murakumo Net, Kagitaba, Burauza, Nyuryoku and Yomiage are new |
+| Japanese, voice | as with 1796452020: the keyboard of 147 stays the default, no voice is chosen |
+| Opened by a person | calculator and settings open. The Awai apps stay closed until an account is linked and the age group is set. **The rule came to main after 147, so it is new for a PC that updates** |
+
+In the fresh 147, before its first restart, no app at all opened from the bar or the list of apps. The cause was not looked for; it does not happen in 1796452023.
+
+### Not done yet
+
+1796452024 has not been started in a virtual machine. That needs the Mac, whose battery was too low. 1796452022, the arm64 image before the eight apps, ran there.
+
 ### Contacts to the outside
 
 The VM had a false internet that writes down every name and address (`pc-vm-run command=start network=recorded`). Only the connectivity check of
