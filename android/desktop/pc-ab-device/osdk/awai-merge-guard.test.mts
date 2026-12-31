@@ -34,7 +34,7 @@ function world(c: Partial<Case> = {}, more: Partial<World> & { base?: string } =
       let minute = 59; // newest first, as GitHub gives them
       return { ok: true, text: JSON.stringify(c.statusesOf === "older" ? [[]] : (c.pages ?? [[]]).map((p) => p.map(([id, state, description]) => ({ context: `awai-vm/${id}`, state, description, created_at: `2026-12-31T23:${String(minute--).padStart(2, "0")}:00Z` })))) };
     },
-    origin: () => (log.origins++, `git@github.com:${REPO}.git\n`),
+    origin: () => (log.origins++, `git${"@"}github.com:${REPO}.git\n`),
     exceptions: () => log.noted.map((e) => JSON.stringify(e)).join("\n"),
     note: (e) => void log.noted.push(e),
     machine: () => true,

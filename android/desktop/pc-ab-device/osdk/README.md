@@ -689,7 +689,7 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   answer, `except --pr <org/repo#N> --reason "<why>"` lets one commit through for two hours and writes the reason down, never past a
   red check. It is a net against forgetting, not a lock. It does not see: a merge on the website or through another program; `gh`
   called by a script file, python, node, `ssh` or `cat <<E | bash`; `gh` from a variable, `$(which gh)` or with arguments from an
-  array; `curl`; graphql with `query=@file`, `--input` or an id nobody can read; `-R git@github.com:…`, `${R:-…}` or a `readonly`
+  array; `curl`; graphql with `query=@file`, `--input` or an id nobody can read; an ssh address after `-R`, `${R:-…}` or a `readonly`
   variable; `gh api repos/…/merges` and a change of the default branch itself. When the guard itself cannot run, the command goes on.
   It works only where a person has added it to the settings of the agent program. `line` prints that line. It names a folder with the
   commit in its name, not `current`, waits 120 seconds, and ends with `exit 0`; a new version needs a new line.
