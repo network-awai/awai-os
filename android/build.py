@@ -430,9 +430,10 @@ def validate_itonami_qa_args(ap, args):
 
 
 def default_java():
-    """The JDK of the Mac (Homebrew), else the one of the Linux build host."""
+    """The JDK of the Mac (Homebrew), else the one on the path of the Linux build host."""
     mac = pathlib.Path('/opt/homebrew/opt/openjdk/bin')
-    return mac if mac.is_dir() else pathlib.Path('/usr/lib/jvm/java-21-openjdk-amd64/bin')
+    javac = None if mac.is_dir() else shutil.which('javac')
+    return pathlib.Path(javac).parent if javac else mac
 
 
 def catalog_end(now, chosen, key_list_end):
