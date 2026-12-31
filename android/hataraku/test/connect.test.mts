@@ -108,6 +108,11 @@ test("a proof is asked for anew each time, and an old one is worth nothing", { s
   const asked = s.got.map((g) => /challenge=([0-9a-f]{64}) /.exec(g)![1]); assert.equal(asked.length, 2); assert.notEqual(asked[0], asked[1]);
 });
 
+test("a proof that failed once is asked for again", { skip }, async () => {
+  const s = await fake(await other(), () => ""); let to: Machine = s.at; const c = await listen(connector({ host, port: m.port, through: async () => tcp(to.port, to.host) }));
+  assert.equal(code(await ask(c, key)), "not-the-machine-of-this-key"); to = m; assert.equal((await ask(c, key)).status, 200, "the right machine is back");
+});
+
 test("somebody who knows the key cannot take the place of a machine that was proven before", { skip }, async () => {
   const s = await fake(await other(), proofOf(digestOf(key))); let to: Machine = m; const c = await listen(connector({ host, port: m.port, through: async () => tcp(to.port, to.host) }));
   assert.equal((await ask(c, key)).status, 200); to = s.at; const a = await ask(c, key); assert.equal(a.status, 502); assert.equal(code(a), "not-the-machine-of-this-key"); assert.deepEqual(s.got, []);

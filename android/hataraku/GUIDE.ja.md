@@ -37,7 +37,7 @@ Hataraku は、Awai OS のミニ PC で AI を動かすアプリです。電源�
 受け取った `connect.mts` が正しいかは、次の値で確かめられます（Mac は `shasum -a 256 connect.mts`、Windows は `certutil -hashfile connect.mts SHA256`）。
 
 ```
-5fa2f97ec716ec080266c0cac573527ed130e37fb32682a20add9b76c424e32a
+3b083299eb49eb41ae7dc2834d5a388a71439d8b11b7a2fdf224ab315fe52a3e
 ```
 
 - **この接続は暗号化されます。** 同じネットワークの中で通信を盗み見しても、質問、答え、鍵は読めません。

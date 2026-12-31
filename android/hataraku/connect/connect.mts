@@ -13,7 +13,7 @@
  * --certificate writes the proven certificate to a file and ends, for a program that can check it by itself (SSL_CERT_FILE,
  * NODE_EXTRA_CA_CERTS). It then reads the key from standard input.
  */
-import { createHash, createHmac, randomBytes, timingSafeEqual, X509Certificate } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { isIPv4, type Socket } from "node:net";
