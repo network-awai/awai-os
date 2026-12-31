@@ -321,7 +321,7 @@ function thisMac(): World {
           method: "POST",
           headers: { "content-type": "application/json", "x-yamata-route-prefer": "local" },
           // no tools: the answer is text and nothing else
-          body: JSON.stringify({ model: MODEL, messages, max_tokens: 1200, temperature: 0, reasoning_effort: "none", stream: false }),
+          body: JSON.stringify({ model: MODEL, messages, max_tokens: 2_400, temperature: 0, reasoning_effort: "none", stream: false }),
           signal: AbortSignal.timeout(240_000),
         });
         const text = r.ok ? ((await r.json()) as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content : null;
