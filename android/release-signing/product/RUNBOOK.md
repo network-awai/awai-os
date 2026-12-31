@@ -70,7 +70,7 @@ archive that holds it.
 
 A short build with `reuseAnalysis=true` starts when gad has 44 GiB of memory and 12 GiB of swap free and no other image build runs, and waits for that by itself (`waitMinutes`).
 It uses up to 24 GiB. Signing and packages of one product can run next to a build of the other; they use up to 8 GiB more.
-The signing disk needs 60 GB: 25 GB for the PC and 35 GB for arm64.
+The signing disk needs 75 GB: 25 GB for the PC and 50 GB for arm64, with its older image and two disks.
 
 1. Before the sitting, the agent makes sure that no other image build is planned on gad for that time.
 2. The owner is asked to start when gad has 44 GiB free.
@@ -90,7 +90,7 @@ sitting. No service is stopped.
   From then on nothing changes before the sitting.
   If anything but an app has changed on `main` since then, the base builds are made again (7 to 9 min each).
 - On the Mac: the APKs of the list. **Every new version starts in a VM first**, under the test key.
-- On gad: the signing disk is mounted with 60 GB free, no other image build is planned (above), and the clock is right.
+- On gad: the signing disk is mounted with 75 GB free, no other image build is planned (above), and the clock is right.
 - On the Mac: one terminal tab is open for the sitting; the power adapter is connected and the battery has at least 30%; 1Password is unlocked and its lock time is longer than the
   first part; `osslsigncode` is installed; `ssh gad` works without a prompt.
 - The firmware variables tool (`pip install --target` of `virt-firmware`) and an empty `AAVMF_VARS.fd` for step 12.
@@ -192,7 +192,21 @@ a new disk.
 
 ## Duration
 
-@@DURATION@@
+From the rehearsal of 31 December, in which both products ran side by side on a busy gad. With `op` not measured: the 210 reads are counted with the 1.26 s of December.
+
+| Part | Minutes | Until, after the start |
+| --- | ---: | ---: |
+| **The owner**: the approval, eight new keys, loading three sessions | 6 to 10 | 10 |
+| Public files, tests, push | 1 | |
+| Signing the apps, closing their session, layers, push | 4 to 6 | 17 |
+| PC: the build | 6 to 11 | 28 |
+| PC: signatures 5 to 10, full package 4 to 7, package from 1796450147 7 | 16 to 24 | **52: the PC's session closes** |
+| arm64: the build and the older image, after the PC's build | 18 to 26 | 54 |
+| arm64: two archives signed 16, loader 3, full package 7, package from the older image 4 | 30 | **84: the arm64 session closes** |
+| Reading the signers of both, firmware variables, disks | 10 | 94 |
+
+So plan 10 minutes for the owner and 1½ hours for the sessions. Their limit is 3 hours. Waiting for memory comes on top; the sessions stay open meanwhile.
+The checks in the VMs follow without any key.
 
 ## If it fails halfway
 
