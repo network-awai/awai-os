@@ -19,6 +19,9 @@ import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, closeSync, fstatSync, lstatSync, mkdirSync, opendirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+// Types only: this file goes to gad alone.
+import type { CiRequest, Reserve, Ticket } from "./awai-repo-ci-ticket.mts";
+export type { CiRequest, Reserve, Ticket };
 
 export const CI_ROOT = "/dev/shm/awai-pr-ci";
 export const SWEEP_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-sweep.jsonl";
@@ -206,47 +209,7 @@ export const RUN_LEDGER = "/home/gad/.local/state/itonami-vm/awai-repo-ci-ledger
 export const UNKNOWN_JOB_MS = 5 * 60 * 1000;
 const LAST_RUNS = 9, LEDGER_TAIL_BYTES = 8 * 1024 * 1024;
 
-export interface CiRequest {
-  runId: string;
-  repo: string;
-  sha: string;
-  job: string;
-  /** The `--memory` of the job's containers: what it may take. The gates keep less when its last runs took less (Reserve). */
-  memoryMiB: number;
-  /** The pull request it runs for. */
-  pr?: number;
-}
-
-export interface Ticket extends CiRequest {
-  schema: typeof TICKET_SCHEMA;
-  requestedAtMs: number;
-  /** `left`: the client went away while it waited; only its place is kept. */
-  state: "waiting" | "running" | "left";
-  /** The process that holds it: boot id, pid and start time, so a pid used again is not mistaken for it. */
-  holder: string;
-  beatAtMs: number;
-  slot: number | null;
-  startedAtMs: number | null;
-  folderMiB: number;
-  /** The largest folderMiB so far. */
-  folderPeakMiB?: number;
-  /** How long the job takes as a rule. Missing: the client is from before the order by length. */
-  expectedMs?: number;
-  /** The client knows that at most MAX_APK_JOBS run at once. */
-  apkLimit?: true;
-  /** The client knows that a short job may go past the first one. */
-  mayPass?: true;
-  /** This running job went past the first one. */
-  passed?: true;
-  /** Since when it is the first and does not fit. */
-  blockedAtMs?: number;
-}
-
-/** What the gates keep free for one job. */
-export interface Reserve {
-  memoryMiB: number;
-  folderMiB: number;
-}
+const togetherOf = (r: Reserve): number => r.togetherMiB ?? r.memoryMiB + r.folderMiB;
 
 export interface QueueGate {
   id: string;
@@ -261,6 +224,8 @@ export interface QueueView {
   reserve?: (t: Pick<CiRequest, "repo" | "job" | "memoryMiB">) => Reserve;
   /** Memory in use by the container of a run, by run id. */
   usedMiB: ReadonlyMap<string, number>;
+  /** The part of it that is no file in memory, so nothing of the folder. Missing: counted as none. */
+  ownMiB?: ReadonlyMap<string, number>;
   /** Runs of clients from before the queue (and of awai-pr-ci.mts): they hold no ticket. */
   foreign: Array<{ name: string; memoryMiB: number }>;
   host: { memAvailableMiB: number; shmFreeMiB: number; rootFreeMiB: number };
@@ -296,18 +261,25 @@ export function passer(v: Pick<QueueView, "tickets" | "alive" | "nowMs" | "reser
   }) ?? null;
 }
 
-/** The median length of the last successful runs of a job, from the lines of the ledger; a failed run may have ended early. */
-export function expectedMsOf(ledger: string, repo: string, job: string): number {
-  const last: number[] = [];
+interface LedgerRun { repo: string; context: string; state: string; durationMs: number; peak?: Reserve; steps?: Array<{ use?: { memoryPeakMiB: number } }> }
+/** The runs of a job from the lines of the ledger, the last one first. */
+function* runsOf(ledger: string, repo: string, job: string): Generator<LedgerRun> {
   for (const l of ledger.split("\n").reverse()) {
     if (!l.includes(`"awai-vm/${job}"`) || !l.includes(`"${repo}"`)) continue;
+    let r: LedgerRun;
     try {
-      const r = JSON.parse(l) as { repo: string; context: string; state: string; durationMs: number };
-      if (r.repo === repo && r.context === `awai-vm/${job}` && r.state === "success" && r.durationMs > 0 && last.push(r.durationMs) === LAST_RUNS) break;
+      r = JSON.parse(l) as LedgerRun;
     } catch {
-      // the first line of the tail is cut
+      continue; // the first line of the tail is cut
     }
+    if (r.repo === repo && r.context === `awai-vm/${job}`) yield r;
   }
+}
+
+/** The median length of the last successful runs of a job; a failed run may have ended early. */
+export function expectedMsOf(ledger: string, repo: string, job: string): number {
+  const last: number[] = [];
+  for (const r of runsOf(ledger, repo, job)) if (r.state === "success" && r.durationMs > 0 && last.push(r.durationMs) === LAST_RUNS) break;
   return last.length ? last.sort((a, b) => a - b)[Math.floor(last.length / 2)]! : UNKNOWN_JOB_MS;
 }
 
@@ -315,21 +287,13 @@ export function expectedMsOf(ledger: string, repo: string, job: string): number 
  * What to keep for a job: the most that its last runs took and a quarter more; of memory never more than it may take. Runs
  * from before the receipt had `peak` count until three with it are there, with their three largest steps together, because
  * three may have run at once. They say nothing about the folder, which has no limit of its own: JOB_FOLDER_MIB until one run
- * has measured it. Without a successful run the job keeps everything it may take.
+ * has measured it. Without a successful run the job keeps everything it may take. `togetherMiB` is there when three runs
+ * have measured it, and is never more than the sum of the two others.
  */
 export function reserveOf(ledger: string, repo: string, job: string, memoryMiB: number): Reserve {
-  type Run = { repo: string; context: string; state: string; peak?: Reserve; steps?: Array<{ use?: { memoryPeakMiB: number } }> };
   const measured: Reserve[] = [], older: Reserve[] = [];
   let ended = 0;
-  for (const l of ledger.split("\n").reverse()) {
-    if (!l.includes(`"awai-vm/${job}"`) || !l.includes(`"${repo}"`)) continue;
-    let r: Run;
-    try {
-      r = JSON.parse(l) as Run;
-    } catch {
-      continue; // the first line of the tail is cut
-    }
-    if (r.repo !== repo || r.context !== `awai-vm/${job}`) continue;
+  for (const r of runsOf(ledger, repo, job)) {
     const steps = (r.steps ?? []).flatMap((s) => (s.use && s.use.memoryPeakMiB > 0 ? [s.use.memoryPeakMiB] : [])).sort((a, b) => b - a);
     if (r.peak && r.peak.memoryMiB > 0 && r.peak.folderMiB > 0) measured.push(r.peak);
     else if (steps.length) older.push({ memoryMiB: steps.slice(0, 3).reduce((n, x) => n + x, 0), folderMiB: 0 });
@@ -338,7 +302,9 @@ export function reserveOf(ledger: string, repo: string, job: string, memoryMiB: 
   }
   const most = (runs: Reserve[], of: (r: Reserve) => number) => Math.ceil(Math.max(...runs.map(of)) * RESERVE_MARGIN);
   if (ended === 0) return { memoryMiB, folderMiB: JOB_FOLDER_MIB };
-  return { memoryMiB: Math.min(memoryMiB, Math.max(MIN_RESERVE_MIB, most(measured.length >= 3 ? measured : [...measured, ...older], (r) => r.memoryMiB))), folderMiB: measured.length ? most(measured, (r) => r.folderMiB) : JOB_FOLDER_MIB };
+  const keep: Reserve = { memoryMiB: Math.min(memoryMiB, Math.max(MIN_RESERVE_MIB, most(measured.length >= 3 ? measured : [...measured, ...older], (r) => r.memoryMiB))), folderMiB: measured.length ? most(measured, (r) => r.folderMiB) : JOB_FOLDER_MIB };
+  const once = measured.filter((r) => r.togetherMiB !== undefined && r.togetherMiB >= r.memoryMiB);
+  return once.length < 3 ? keep : { ...keep, togetherMiB: Math.min(togetherOf(keep), Math.max(MIN_RESERVE_MIB, keep.folderMiB, most(once, togetherOf))) };
 }
 
 /** A later request for another commit of the same pull request: this one is probably outdated. The client asks GitHub. */
@@ -360,11 +326,15 @@ export function queueGates(v: QueueView, runId: string | null): { gates: QueueGa
   const active = running.length + v.foreign.length;
   const keep = (t: Pick<CiRequest, "repo" | "job" | "memoryMiB">): Reserve => v.reserve?.(t) ?? { memoryMiB: t.memoryMiB, folderMiB: JOB_FOLDER_MIB };
   const mine = order[at] ? keep(order[at]) : { memoryMiB: JOB_MEMORY_MIB, folderMiB: JOB_FOLDER_MIB };
-  const memoryOwed = running.reduce((n, t) => n + Math.max(0, keep(t).memoryMiB - (v.usedMiB.get(t.runId) ?? 0)), 0)
-    + v.foreign.reduce((n, f) => n + Math.max(0, JOB_MEMORY_MIB - f.memoryMiB), 0);
   const folderOwed = running.reduce((n, t) => n + Math.max(0, keep(t).folderMiB - t.folderMiB), 0) + v.foreign.length * JOB_FOLDER_MIB;
-  const memoryLeft = v.host.memAvailableMiB - memoryOwed - folderOwed;
-  const memoryNeed = mine.memoryMiB + mine.folderMiB + RESERVE.floorMiB + RESERVE.murakumoMiB;
+  // With `togetherMiB` a running job has taken its folder and its own memory; without it, both are counted by themselves.
+  const owed = running.reduce((n, t) => {
+    const k = keep(t);
+    if (k.togetherMiB !== undefined) return n + Math.max(0, k.togetherMiB - t.folderMiB - (v.ownMiB?.get(t.runId) ?? 0));
+    return n + Math.max(0, k.memoryMiB - (v.usedMiB.get(t.runId) ?? 0)) + Math.max(0, k.folderMiB - t.folderMiB);
+  }, 0) + v.foreign.reduce((n, f) => n + Math.max(0, JOB_MEMORY_MIB - f.memoryMiB) + JOB_FOLDER_MIB, 0);
+  const memoryLeft = v.host.memAvailableMiB - owed;
+  const memoryNeed = togetherOf(mine) + RESERVE.floorMiB + RESERVE.murakumoMiB;
   const shmLeft = v.host.shmFreeMiB - folderOwed;
   const shmNeed = mine.folderMiB + RESERVE.shmFreeMiB;
   const used = new Set(running.map((t) => t.slot));
@@ -376,7 +346,7 @@ export function queueGates(v: QueueView, runId: string | null): { gates: QueueGa
     {
       id: "g3-memory-murakumo-headroom",
       passed: memoryLeft >= memoryNeed,
-      detail: `available=${GiB(v.host.memAvailableMiB)} admitted-jobs-may-take=${GiB(memoryOwed + folderOwed)} left=${GiB(memoryLeft)} need>=${GiB(memoryNeed)} (job+folder+floor+Murakumo reserve)`,
+      detail: `available=${GiB(v.host.memAvailableMiB)} admitted-jobs-may-take=${GiB(owed)} left=${GiB(memoryLeft)} need>=${GiB(memoryNeed)} (job+folder+floor+Murakumo reserve)`,
     },
     {
       id: "g4-storage",
@@ -407,7 +377,7 @@ export interface QueueDeps {
   self: string;
   alive: (holder: string) => boolean;
   /** The CI containers of the host with the memory each has in use. Throws when Docker cannot say. */
-  containers: () => Array<{ name: string; memoryMiB: number }>;
+  containers: () => Array<{ name: string; memoryMiB: number; ownMiB?: number }>;
   host: () => QueueView["host"];
   removeContainer: (name: string) => void;
   receipt: (line: Record<string, unknown>) => void;
@@ -462,7 +432,8 @@ export function queueView(d: QueueDeps): QueueView {
   const tickets = readTickets(d);
   const containers = d.containers();
   const held = tickets.filter((t) => t.state === "running").map((t) => t.runId);
-  const usedMiB = new Map(held.map((r) => [r, containers.filter((c) => containerOfRun(c.name, r)).reduce((n, c) => n + c.memoryMiB, 0)]));
+  const sumOf = (of: (c: ReturnType<QueueDeps["containers"]>[number]) => number) => new Map(held.map((r) => [r, containers.filter((c) => containerOfRun(c.name, r)).reduce((n, c) => n + of(c), 0)]));
+  const usedMiB = sumOf((c) => c.memoryMiB), ownMiB = sumOf((c) => c.ownMiB ?? 0);
   // An old client's run is a container, or between two phases only a folder that was written a moment ago.
   const foreign = new Map<string, number>();
   let folders: string[] = [];
@@ -486,7 +457,7 @@ export function queueView(d: QueueDeps): QueueView {
     });
     if (busy && !foreign.has(f)) foreign.set(f, 0);
   }
-  return { tickets, alive: (t) => d.alive(t.holder), reserve: d.reserve, usedMiB, foreign: [...foreign].map(([name, m]) => ({ name, memoryMiB: m })), host: d.host(), max: readMax(d), nowMs: d.now() };
+  return { tickets, alive: (t) => d.alive(t.holder), reserve: d.reserve, usedMiB, ownMiB, foreign: [...foreign].map(([name, m]) => ({ name, memoryMiB: m })), host: d.host(), max: readMax(d), nowMs: d.now() };
 }
 
 /** Removes the containers and folders of a run whose client is gone. A client that ended by itself left none. */
@@ -684,23 +655,24 @@ function processId(pid: number): string | null {
   }
 }
 
-function hostMemory(): Array<{ name: string; memoryMiB: number }> {
+function hostMemory(): Array<{ name: string; memoryMiB: number; ownMiB: number }> {
   const ids = run("docker", ["ps", "--no-trunc", "--filter", "name=rci-", "--format", "{{.ID}} {{.Names}}"]); // finds prci- too
-  const seen = new Map<string, number>();
+  const seen = new Map<string, { memoryMiB: number; ownMiB: number }>();
   for (const l of ids.split("\n").filter(Boolean)) {
     const [id, name] = l.split(" ") as [string, string];
     if (!/^p?rci-/.test(name)) continue;
-    let used = 0;
+    let used = 0, own = 0;
     try {
       // the page cache is left out: it counts as available already
       const stat = readFileSync(`/sys/fs/cgroup/system.slice/docker-${id}.scope/memory.stat`, "utf8");
       used = [...stat.matchAll(/^(?:anon|shmem) (\d+)$/gm)].reduce((n, m) => n + Number(m[1]), 0) / 1048576;
+      own = Number(/^anon (\d+)$/m.exec(stat)?.[1] ?? 0) / 1048576;
     } catch {
       // ends or starts right now: counted with its full share
     }
-    seen.set(name, used);
+    seen.set(name, { memoryMiB: used, ownMiB: own });
   }
-  return [...seen].map(([name, memoryMiB]) => ({ name, memoryMiB }));
+  return [...seen].map(([name, m]) => ({ name, ...m }));
 }
 
 /** The largest entries from 1 GiB on. Names only: a command line may hold a secret. */
