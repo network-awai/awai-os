@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import type { World } from "./awai-pr-check-agent.mts";
-import { chatOf, daily, endOf, lackOf, pass, readGitHub, readState, say, stateAt, tell, type State } from "./awai-unchecked-merges.mts";
+import { MAX_PAGES, STALE_MS, chatOf, daily, endOf, lackOf, pass, readGitHub, readState, say, stateAt, tell, type State } from "./awai-unchecked-merges.mts";
 
 const REPO = "cloud-itonami/itonami", NOW = Date.parse("2027-01-01T00:00:00Z"), MERGED = "2026-12-31T23:30:00Z";
 const sha = (c: string) => c.repeat(40);
@@ -13,24 +13,27 @@ const spec = (...jobs: Array<string | { id: string; tier: string }>) => JSON.str
 const SPEC = spec("web", "rust", { id: "slow", tier: "main" });
 const st = (id: string, state = "success", createdAt = "2026-12-31T23:00:00Z") => ({ context: `awai-vm/${id}`, state, createdAt });
 type S = ReturnType<typeof st>;
-type Pr = { number: number; head: string; mergedAt?: string; base?: string; statuses?: S[]; last?: string };
+type Pr = { number: number; head: string; mergedAt?: string; base?: string; statuses?: S[]; last?: string; updatedAt?: string };
 
-function world(t: TestContext, prs: Pr[], more: Partial<World> & { main?: string; mainStatuses?: S[]; required?: string[]; mainSpec?: string; specs?: Record<string, string> } = {}) {
+function world(t: TestContext, prs: Pr[], more: Partial<World> & { main?: string; mainStatuses?: S[]; required?: string[]; mainSpec?: string; compare?: string; page?: number; specs?: Record<string, string> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "unchecked-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const log = { started: [] as string[][], live: new Set<number>(), asked: [] as string[], history: {} as Record<string, S[]>, main: more.main ?? sha("9"), mainStatuses: more.mainStatuses ?? [], silent: false };
+  const log = { started: [] as string[][], live: new Set<number>(), asked: [] as string[], history: {} as Record<string, S[]>, main: more.main ?? sha("9"), mainStatuses: more.mainStatuses ?? [], silent: false, lost: false };
   for (const p of prs) log.history[p.head] = p.statuses ?? [];
   const up = (s: S[]) => ({ contexts: s.map((x) => ({ ...x, state: x.state.toUpperCase() })) });
   const w: World = {
     dir, words: [], now: () => NOW,
     gh: (args) => {
       log.asked.push(args[0]!);
+      if (args[0]!.includes("/compare/")) return { ok: true, text: `${more.compare ?? "ahead"}\n` };
       if (log.silent) return { ok: false, text: "" };
       const commit = /commits\/([0-9a-f]{40})\/statuses/.exec(args[0]!)?.[1];
       if (commit) return { ok: true, text: JSON.stringify([(log.history[commit] ?? []).map((s) => ({ context: s.context, state: s.state, created_at: s.createdAt }))]) };
+      const size = more.page ?? 50, from = Number(args.find((a) => a.startsWith("after="))?.slice(6) ?? 0);
+      if (from && log.lost) return { ok: false, text: "" };
       return { ok: true, text: JSON.stringify({ data: { repository: {
         defaultBranchRef: { name: "main", branchProtectionRule: more.required ? { requiredStatusCheckContexts: more.required } : null, target: { oid: log.main, status: log.mainStatuses.length ? up(log.mainStatuses) : null, file: { object: { text: more.mainSpec ?? SPEC } } } },
-        pullRequests: { nodes: prs.map((p) => ({ number: p.number, title: `Change ${p.number}`, headRefName: `feat/part-${p.number}`, mergedAt: p.mergedAt ?? MERGED, baseRefName: p.base ?? "main", headRefOid: p.head, mergeCommit: { oid: sha("8") }, commits: { nodes: [{ commit: { oid: p.last ?? p.head, status: p.statuses?.length ? up(p.statuses) : null } }] } })) },
+        pullRequests: { pageInfo: { hasNextPage: from + size < prs.length, endCursor: String(from + size) }, nodes: prs.slice(from, from + size).map((p) => ({ number: p.number, updatedAt: p.updatedAt ?? p.mergedAt ?? MERGED, title: `Change ${p.number}`, headRefName: `feat/part-${p.number}`, mergedAt: p.mergedAt ?? MERGED, baseRefName: p.base ?? "main", headRefOid: p.head, mergeCommit: { oid: sha("8") }, commits: { nodes: [{ commit: { oid: p.last ?? p.head, status: p.statuses?.length ? up(p.statuses) : null } }] } })) },
       } } }) };
     },
     spec: async (_repo, commit) => ({ text: more.specs?.[commit] ?? SPEC }),
@@ -90,13 +93,13 @@ test("other branches, older merges and the pull request the owner took out are l
 
 test("results of another commit than the merged one do not count", () => {
   const a = readGitHub(JSON.stringify({ data: { repository: { defaultBranchRef: { name: "main", target: { oid: sha("9") } }, pullRequests: { nodes: [{ number: 1, mergedAt: MERGED, baseRefName: "main", headRefOid: sha("a"), commits: { nodes: [{ commit: { oid: sha("b"), status: { contexts: [st("web")] } } }] } }] } } } }));
-  assert.deepEqual(a!.merges[0]!.statuses, []);
+  assert.equal(a!.merges[0]!.statuses, null);
 });
 
 test("the newest commit of the default branch gets all its checks, once for all merges before it", async (t) => {
   const { w, log, state } = world(t, [{ number: 1, head: sha("a") }, { number: 2, head: sha("b") }]);
   await pass(w, state, [REPO], true);
-  assert.deepEqual(log.asked, ["graphql"]); // a commit without any result needs no further request
+  assert.deepEqual(log.asked, ["graphql", `repos/${REPO}/compare/${sha("8")}...${sha("9")}?per_page=1`]); // a commit without any result needs no further request
   assert.deepEqual(log.started, [["run", "--repo", REPO, "--sha", sha("9"), "--execute", "--publish", "--wait-min", "180"]]);
   assert.deepEqual(state.found.map((f) => f.main), [sha("9"), sha("9")]);
   await pass(w, state, [REPO], true); // it runs
@@ -163,6 +166,79 @@ test("when GitHub does not answer, nothing is concluded and nothing is started",
   assert.equal(readGitHub('{"data":{"repository":null}}'), null);
 });
 
+test("all pages are read back to the last complete look, and a cut list is never called complete", async (t) => {
+  const prs: Pr[] = [1, 2, 3, 4, 5].map((n) => ({ number: n, head: sha(String(n)), mergedAt: `2026-12-31T2${3 - Math.floor(n / 3)}:0${9 - n}:00Z` }));
+  prs.push({ number: 6, head: sha("6"), mergedAt: "2026-12-20T00:00:00Z" }, { number: 7, head: sha("7"), mergedAt: "2026-12-19T00:00:00Z" });
+  // an old pull request with a new comment takes a place
+  prs.unshift({ number: 8, head: sha("8"), mergedAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-31T23:59:00Z" });
+  const { w, log, state } = world(t, prs, { page: 2 });
+  log.lost = true;
+  const cut = await pass(w, state, [REPO], true);
+  assert.match(cut.notes[0]!, /did not come completely/);
+  assert.deepEqual([state.looks[REPO]!.never, cut.found.map((f) => f.pr)], [true, [1]]);
+  log.lost = false;
+  log.asked.length = 0;
+  assert.deepEqual((await pass(w, state, [REPO], true)).found.map((f) => f.pr), [2, 3, 4, 5]);
+  assert.deepEqual([state.looks[REPO]!.never, log.asked.filter((a) => a === "graphql").length], [undefined, 4]);
+  log.asked.length = 0;
+  await pass(w, state, [REPO], true);
+  assert.equal(log.asked.filter((a) => a === "graphql").length, 1); // now one page is enough
+  const many = world(t, Array.from({ length: MAX_PAGES + 2 }, (_, n) => ({ number: n + 1, head: sha("a"), statuses: GREEN })), { page: 1 });
+  assert.match((await pass(many.w, many.state, [REPO], true)).notes[0]!, /did not come completely/);
+});
+
+test("a merge whose list of checks cannot be read is a finding, never fine, and is said for the repository", async (t) => {
+  for (const required of [undefined, ["awai-vm/web"]]) {
+    const { w, log, state } = world(t, [{ number: 1, head: sha("a"), statuses: GREEN }], { mainSpec: "{", specs: { [sha("a")]: "{" }, required });
+    const r = await pass(w, state, [REPO], true);
+    assert.match(say(r.found[0]!), /names no checks that can be read/);
+    assert.deepEqual([state.fine, log.started, r.notes], [[], [], [`the default branch of ${REPO} names no checks that can be read`]]);
+    const sent: string[] = [];
+    for (let n = 0; n < 2; n++) { await pass(w, state, [REPO], true); tell(state, (_s, b) => (sent.push(b), true), undefined, NOW); }
+    assert.deepEqual(sent, [`${REPO}: the default branch names no checks that can be read`]);
+  }
+});
+
+test("a long silence of GitHub is told once, and again only after it was over", async (t) => {
+  const { w, log, state } = world(t, []);
+  const sent: string[] = [];
+  let now = NOW;
+  w.now = () => now;
+  const round = async (silent: boolean, later: number) => { log.silent = silent; now += later; await pass(w, state, [REPO], true); tell(state, (_s, b) => (sent.push(b), true), undefined, now); };
+  await round(false, 0);
+  await round(true, STALE_MS); // not longer than that
+  assert.equal(sent.length, 0);
+  await round(true, 60_000);
+  await round(true, 60_000);
+  assert.deepEqual(sent, [`${REPO}: no complete look since ${new Date(NOW).toISOString()}`]);
+  await round(false, 60_000);
+  await round(false, STALE_MS * 3); // the Mac slept, but the look came
+  assert.equal(sent.length, 1);
+  await round(true, STALE_MS + 1);
+  assert.equal(sent.length, 2);
+});
+
+test("a head from before the merge does not answer for it", async (t) => {
+  const { w, log, state } = world(t, [{ number: 1, head: sha("a") }], { compare: "behind", mainStatuses: [...GREEN, st("slow")] });
+  const r = await pass(w, state, [REPO], true);
+  assert.deepEqual([r.ended, log.started, state.found[0]!.main], [[], [], undefined]);
+  assert.match(r.notes[0]!, /is not known to hold #1/);
+});
+
+test("results GitHub names for another commit lead to the history, not to a false alarm", async (t) => {
+  const { w, log, state } = world(t, [{ number: 1, head: sha("a"), last: sha("b") }]);
+  log.history[sha("a")] = GREEN;
+  assert.deepEqual((await pass(w, state, [REPO], true)).found, []);
+});
+
+test("a start that fails is counted, and those before it are not forgotten", async (t) => {
+  const { w, log, state } = world(t, [{ number: 1, head: sha("a") }], { mainStatuses: [st("web")] });
+  const start = w.start;
+  w.start = (args, out) => (args.includes("slow") ? assert.fail("no room for the file") : start(args, out));
+  await assert.rejects(pass(w, state, [REPO], true), /no room/);
+  assert.deepEqual([state.checks.map((c) => [c.starts, c.pids.length]), state.found[0]!.main, log.started.length], [[[1, 1]], sha("9"), 1]);
+});
+
 test("look starts nothing", async (t) => {
   const { w, log, state } = world(t, [{ number: 1, head: sha("a") }]);
   assert.match((await pass(w, state, [REPO], false)).notes[0]!, /^would start/);
@@ -182,12 +258,12 @@ test("only a red default branch is told: what is red, since when, which merges, 
     await pass(w, state, [REPO], true); // reads
   };
   await round(sha("9"), [...GREEN, st("slow")]);
-  assert.equal(tell(state, send), null); // green goes to the record only
+  assert.equal(tell(state, send, undefined, NOW), null); // green goes to the record only
   prs.push({ number: 2, head: sha("b"), mergedAt: "2027-01-01T01:10:00Z" }, { number: 3, head: sha("c"), mergedAt: "2027-01-01T01:20:00Z", statuses: GREEN });
   await round(sha("7"), [st("web", "failure"), st("rust"), st("slow")]);
-  assert.equal(tell(state, () => false), false); // it did not go out, so it is tried again
-  assert.equal(tell(state, send, (b) => (b === "feat/part-2" ? "Part two" : null)), true);
-  assert.equal(tell(state, send), null);
+  assert.equal(tell(state, () => false, undefined, NOW), false); // it did not go out, so it is tried again
+  assert.equal(tell(state, send, (b) => (b === "feat/part-2" ? "Part two" : null), NOW), true);
+  assert.equal(tell(state, send, undefined, NOW), null);
   assert.deepEqual(sent, [[`Default branch red: ${REPO} (web)`, [
     `${REPO} at ${sha("7")}`, "Red: web", `Last green commit: ${sha("9")}. Merged after it:`,
     '#2 Change 2 | branch feat/part-2 | without all checks | probably from the chat "Part two"',
@@ -196,10 +272,10 @@ test("only a red default branch is told: what is red, since when, which merges, 
   // still red with the same check: no second message; a new red one is told
   prs.push({ number: 4, head: sha("d"), mergedAt: "2027-01-01T02:10:00Z" });
   await round(sha("6"), [st("web", "failure"), st("rust"), st("slow")]);
-  assert.equal(tell(state, send), null);
+  assert.equal(tell(state, send, undefined, NOW), null);
   prs.push({ number: 5, head: sha("e"), mergedAt: "2027-01-01T03:10:00Z" });
   await round(sha("5"), [st("web", "failure"), st("rust", "failure"), st("slow")]);
-  assert.equal(tell(state, send), true);
+  assert.equal(tell(state, send, undefined, NOW), true);
   assert.equal(sent.length, 2);
   assert.match(sent[1]![1], /Red: web, rust\nLast green commit: 9{40}/);
 });
@@ -215,21 +291,22 @@ test("a chat is named only when its folder is the branch's, or when it is the on
 test("the daily lines never call a branch green that had an unchecked merge after its check", () => {
   const f = (repo: string, pr: number, mergedAt: string) => ({ repo, pr, mergedAt, merge: "", missing: ["web"], running: [], red: [] });
   const c = (repo: string, at: string, end?: string) => ({ repo, sha: sha("9"), at, starts: 1, pids: [], end });
-  const state: State = { since: "2026-12-30T00:00:00Z", fine: [],
+  const seen = { at: "2026-12-31T23:59:00Z" };
+  const state: State = { since: "2026-12-30T00:00:00Z", fine: [], merges: [], looks: { "a/green": seen, "a/later": seen, "a/never": seen, "a/quiet": { at: "2026-12-31T20:00:00Z" } },
     found: [f("a/green", 1, "2026-12-31T20:00:00Z"), f("a/later", 1, "2026-12-30T20:00:00Z"), f("a/later", 2, "2026-12-31T22:00:00Z"), f("a/never", 1, "2026-12-31T22:00:00Z")],
     checks: [c("a/green", "2026-12-31T21:00:00Z", "green"), c("a/later", "2026-12-31T21:00:00Z", "green"), c("a/later", "2026-12-31T23:00:00Z")] };
   assert.deepEqual(daily(state, ["a/green", "a/later", "a/never", "a/quiet"], NOW).split("\n").slice(2), [
     "- a/green: 1 merged without all checks. Default branch: green at 9999999999; every merge after it had its checks.",
     "- a/later: 1 merged without all checks. Default branch: not known: green at 9999999999, then 1 merged without all checks, its checks run or wait.",
     "- a/never: 1 merged without all checks. Default branch: not known: 1 merged without all checks.",
-    "- a/quiet: 0 merged without all checks. Default branch: not checked: no merge without checks was seen.",
+    "- a/quiet: 0 merged without all checks. Default branch: not checked: no merge without checks was seen; no complete look since 2026-12-31T20:00:00Z.",
   ]);
 });
 
 test("a broken memory stops the program instead of starting everything again", () => {
   assert.throws(() => readState("{", NOW), /cannot be read/);
-  const s: State = { since: "2026-01-01T00:00:00Z", fine: [], checks: [], found: [{ repo: REPO, pr: 1, mergedAt: "2026-01-02T00:00:00Z", merge: "", missing: ["web"], running: [], red: [] }] };
-  assert.deepEqual(readState(JSON.stringify(s), NOW), { since: "2026-12-18T00:00:00.000Z", fine: [], checks: [], found: [] });
+  const s: State = { since: "2026-01-01T00:00:00Z", fine: [], checks: [], merges: [], looks: {}, found: [{ repo: REPO, pr: 1, mergedAt: "2026-01-02T00:00:00Z", merge: "", missing: ["web"], running: [], red: [] }] };
+  assert.deepEqual(readState(JSON.stringify(s), NOW), { since: "2026-12-18T00:00:00.000Z", fine: [], checks: [], merges: [], looks: {}, found: [] });
   assert.equal(lackOf(["web"], [st("web")], MERGED), null);
   assert.deepEqual(endOf(["web"], []), { open: ["web"] });
 });
