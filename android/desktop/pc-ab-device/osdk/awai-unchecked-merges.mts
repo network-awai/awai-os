@@ -124,11 +124,11 @@ export function say(f: Found): string {
 const sayMain = (c: MainCheck): string => `${c.repo} default branch at ${c.sha.slice(0, 10)}: ${c.end}`;
 
 /** The end of the checks on a commit of the default branch, or the names that still have no result. */
-export function endOf(ids: string[], statuses: Status[]): { end: string; red: string[] } | { open: string[] } {
+export function endOf(ids: string[], statuses: Status[]): { end: string; red: string[] } | { open: string[]; red: string[] } {
   const now = (id: string) => statuses.filter((s) => s.context === PREFIX + id).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0]?.state;
   const open = ids.filter((id) => !["success", "failure"].includes(now(id) ?? ""));
-  if (open.length) return { open };
   const red = ids.filter((id) => now(id) === "failure");
+  if (open.length) return { open, red };
   return { end: red.length ? `red (${red.join(", ")})` : "green", red };
 }
 
@@ -191,7 +191,7 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
       }
       if (!all) { complete = false; report.notes.push(`GitHub did not answer for ${repo}#${m.number}`); continue; }
       const lack = lackOf(ids, all, m.mergedAt);
-      if (!lack && !unreadable) { state.fine.push(m.head); continue; }
+      if (!lack && !unreadable) { state.fine.push(m.head); keep(state); continue; } // each of these cost a request
       const f: Found = { repo, pr: m.number, mergedAt: m.mergedAt, merge: m.merge, ...(lack ?? { missing: [], running: [], red: [] }), ...(unreadable ? { unreadable } : {}) };
       state.found.push(f);
       report.found.push(f);
@@ -208,7 +208,7 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
       if (!names || !all) { report.notes.push(`GitHub did not answer for the default branch of ${repo}`); continue; }
       const e = endOf(names, all);
       if ("end" in e) close(state, check, e.end, e.red);
-      else if (check.starts >= MAX_STARTS) close(state, check, `no result after ${MAX_STARTS} starts (${e.open.join(", ")})`, []);
+      else if (check.starts >= MAX_STARTS) close(state, check, `${e.red.length ? `red (${e.red.join(", ")}); ` : ""}no result after ${MAX_STARTS} starts (${e.open.join(", ")})`, e.red);
       else { wanted.push({ check, jobs: e.open.length === names.length ? null : e.open, fresh: false }); continue; }
       report.ended.push(check);
     }
@@ -252,6 +252,7 @@ export async function pass(w: World, state: State, repos: string[], execute: boo
     state.checks.push(check);
     for (const f of state.found) if (f.repo === check.repo && !f.main) f.main = check.sha;
   }
+  keep(state); // a pass that is cut off here must know of the start
   for (const job of jobs ?? [null]) check.pids.push(w.start(
     ["run", "--repo", check.repo, "--sha", check.sha, ...(job ? ["--job", job] : []), "--execute", "--publish", "--wait-min", String(WAIT_MIN)],
     join(w.dir, "runs", `${check.repo.replace("/", "__")}-${check.sha.slice(0, 12)}-${job ?? "all"}-${w.now().toString(36)}.out`),
@@ -287,8 +288,9 @@ export function tell(state: State, send: (subject: string, body: string) => bool
       }),
       ...(causes.length > shown.length ? [`and ${causes.length - shown.length} more`] : causes.length ? [] : ["none is listed by GitHub"]),
     ];
-    all = send(`Default branch red: ${c.repo} (${c.red!.join(", ")})`, lines.join("\n")) && all !== false;
-    if (all) c.told = true;
+    const sent = send(`Default branch red: ${c.repo} (${c.red!.join(", ")})`, lines.join("\n"));
+    if (sent) c.told = true;
+    all = sent && all !== false;
   });
   return all;
 }
@@ -305,9 +307,9 @@ export function daily(state: State, repos: string[], now: number): string {
   const lines = repos.map((repo) => {
     const mine = state.found.filter((f) => f.repo === repo), count = mine.filter((f) => Date.parse(f.mergedAt) > now - 24 * 3600_000).length;
     const last = lastEnd(state, repo), after = mine.filter((f) => !last || Date.parse(f.mergedAt) > Date.parse(last.at)).length;
-    const look = state.looks[repo];
+    const look = state.looks[repo], seen = look && !look.never;
     const runs = (state.checks.some((c) => c.repo === repo && !c.end) ? ", its checks run or wait" : "") + (look?.unreadable ? "; it names no checks that can be read" : "") + (!look || look.never ? "; no complete look yet" : now - Date.parse(look.at) > STALE_MS ? `; no complete look since ${look.at}` : "");
-    const is = last && !after ? `${last.end} at ${last.sha.slice(0, 10)}${last.end === "green" ? "; every merge after it had its checks" : ""}`
+    const is = last && !after ? `${last.end} at ${last.sha.slice(0, 10)}${last.end === "green" && seen ? `; every merge after it had its checks, as of the complete look at ${look.at}` : ""}`
       : last ? `not known: ${last.end} at ${last.sha.slice(0, 10)}, then ${after} merged without all checks`
       : after ? `not known: ${after} merged without all checks` : "not checked: no merge without checks was seen";
     return `- ${repo}: ${count} merged without all checks. Default branch: ${is}${runs}.`;
@@ -390,7 +392,7 @@ async function main(): Promise<number> {
       keep(state); // also when a start failed, and before the message: a start must never be forgotten
     }
     const send = (subject: string, body: string) => spawnSync("orca", ["orchestration", "send", "--from", as!, "--to", to!, "--type", "handoff", "--subject", subject, "--body", body], { timeout: 60_000 }).status === 0;
-    const who = (branch: string) => chatOf(spawnSync("orca", ["search", branch.split("/").at(-1)!, "--limit", "20", "--json"], { encoding: "utf8", timeout: 20_000, maxBuffer: 16 * 1024 * 1024 }).stdout ?? "", branch);
+    const who = (branch: string) => branch.split("/").at(-1)!.startsWith("-") ? null : chatOf(spawnSync("orca", ["search", branch.split("/").at(-1)!, "--limit", "20", "--json"], { encoding: "utf8", timeout: 20_000, maxBuffer: 16 * 1024 * 1024 }).stdout ?? "", branch);
     if (to && tell(state, send, who) === false) r.notes.push("the message was not sent; the next pass tries again");
     keep(state);
     return r;

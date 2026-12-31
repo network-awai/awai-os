@@ -247,6 +247,35 @@ test("what was found in one repository is kept before the next one is read", asy
   assert.deepEqual(kept, [0, 1]);
 });
 
+test("a red check is told also when another one never gives a result", async (t) => {
+  const { w, log, state } = world(t, [{ number: 1, head: sha("a") }]);
+  log.history[sha("9")] = [st("web", "failure"), st("rust", "error"), st("slow")];
+  for (let n = 0; n < 4; n++) { log.live.clear(); await pass(w, state, [REPO], true); }
+  assert.equal(state.checks[0]!.end, "red (web); no result after 3 starts (rust)");
+  const sent: string[] = [];
+  tell(state, (s) => (sent.push(s), true), undefined, NOW);
+  assert.deepEqual(sent, [`Default branch red: ${REPO} (web)`]);
+});
+
+test("a start is saved before it happens", async (t) => {
+  const { w, state } = world(t, [{ number: 1, head: sha("a") }]);
+  let saved = "", at = "";
+  const start = w.start;
+  w.start = (args, out) => ((at = saved), start(args, out));
+  await pass(w, state, [REPO], true, (s) => void (saved = JSON.stringify(s)));
+  assert.deepEqual((JSON.parse(at) as State).checks.map((c) => [c.sha, c.starts]), [[sha("9"), 1]]);
+  assert.equal((JSON.parse(at) as State).found[0]!.main, sha("9"));
+});
+
+test("each message is marked by its own sending", () => {
+  const c = (repo: string) => ({ repo, sha: sha("9"), at: MERGED, starts: 1, pids: [], end: "red (web)", red: ["web"] });
+  const state: State = { since: MERGED, found: [], fine: [], merges: [], looks: {}, checks: [c("a/one"), c("a/two")] };
+  const sent: string[] = [];
+  assert.equal(tell(state, (s) => !s.includes("a/one") && sent.push(s) > 0, undefined, NOW), false);
+  assert.equal(tell(state, (s) => sent.push(s) > 0, undefined, NOW), true);
+  assert.deepEqual(sent, ["Default branch red: a/two (web)", "Default branch red: a/one (web)"]);
+});
+
 test("look starts nothing", async (t) => {
   const { w, log, state } = world(t, [{ number: 1, head: sha("a") }]);
   assert.match((await pass(w, state, [REPO], false)).notes[0]!, /^would start/);
@@ -304,11 +333,13 @@ test("the daily lines never call a branch green that had an unchecked merge afte
     found: [f("a/green", 1, "2026-12-31T20:00:00Z"), f("a/later", 1, "2026-12-30T20:00:00Z"), f("a/later", 2, "2026-12-31T22:00:00Z"), f("a/never", 1, "2026-12-31T22:00:00Z")],
     checks: [c("a/green", "2026-12-31T21:00:00Z", "green"), c("a/later", "2026-12-31T21:00:00Z", "green"), c("a/later", "2026-12-31T23:00:00Z")] };
   assert.deepEqual(daily(state, ["a/green", "a/later", "a/never", "a/quiet"], NOW).split("\n").slice(2), [
-    "- a/green: 1 merged without all checks. Default branch: green at 9999999999; every merge after it had its checks.",
+    "- a/green: 1 merged without all checks. Default branch: green at 9999999999; every merge after it had its checks, as of the complete look at 2026-12-31T23:59:00Z.",
     "- a/later: 1 merged without all checks. Default branch: not known: green at 9999999999, then 1 merged without all checks, its checks run or wait.",
     "- a/never: 1 merged without all checks. Default branch: not known: 1 merged without all checks.",
     "- a/quiet: 0 merged without all checks. Default branch: not checked: no merge without checks was seen; no complete look since 2026-12-31T20:00:00Z.",
   ]);
+  state.looks["a/green"] = { at: "2026-12-31T23:59:00Z", never: true };
+  assert.match(daily(state, ["a/green"], NOW), /Default branch: green at 9999999999; no complete look yet\.$/);
 });
 
 test("a broken memory stops the program instead of starting everything again", () => {
@@ -316,5 +347,5 @@ test("a broken memory stops the program instead of starting everything again", (
   const s: State = { since: "2026-01-01T00:00:00Z", fine: [], checks: [], merges: [], looks: {}, found: [{ repo: REPO, pr: 1, mergedAt: "2026-01-02T00:00:00Z", merge: "", missing: ["web"], running: [], red: [] }] };
   assert.deepEqual(readState(JSON.stringify(s), NOW), { since: "2026-12-18T00:00:00.000Z", fine: [], checks: [], merges: [], looks: {}, found: [] });
   assert.equal(lackOf(["web"], [st("web")], MERGED), null);
-  assert.deepEqual(endOf(["web"], []), { open: ["web"] });
+  assert.deepEqual(endOf(["web"], []), { open: ["web"], red: [] });
 });
