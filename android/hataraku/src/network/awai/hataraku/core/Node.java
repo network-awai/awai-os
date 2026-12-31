@@ -448,5 +448,12 @@ public final class Node {
         flush();
         ports.post(back.topic(), reply, now + 600);
     }
+    /** The newest jobs for the screen: when, how long, what came of it. Never who asked or what. */
+    public static List<Object> recent(Map<String, Object> s, int most) {
+        List<Object> all = new ArrayList<>();
+        for (Object o : jobs(s).values()) { Map<String, Object> j = Json.map(o); all.add(Json.of("at", j.get("at"), "tokens", j.get("tokensOut"), "status", j.get("status"), "ledger", j.get("ledger"), "earned", j.get("earned"))); }
+        all.sort((a, b) -> Long.compare(Json.num(Json.map(b), "at", 0), Json.num(Json.map(a), "at", 0)));
+        return new ArrayList<>(all.subList(0, Math.min(most, all.size())));
+    }
     public int working() { synchronized (active) { return active.size(); } }
 }

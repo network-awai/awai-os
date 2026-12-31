@@ -14,7 +14,7 @@
     <string name="ask_pin">同意するときは、画面ロックで本人だと確かめます。</string>
     <string name="ask_pin_title">外の仕事を受けます</string>
     <string name="ask_not_done">確かめられなかったので、外の仕事は受けていません。</string>
-    <string name="ask_first">このコンピューターで使う AI は、もう動いています。</string>
+    <string name="ask_first">このコンピューターで使う AI は、もう動いています。このコンピューターのどのアプリも、鍵なしで使えます。</string>
 
     <string name="t_runs">動かすもの</string>
     <string name="t_runs_v">言語モデル %1$s（%2$s）。文章を読み、文章で答えます。</string>
@@ -63,7 +63,7 @@
     <string name="b_paused">外の仕事は受けていません。もう一度受けるまで、止まったままです。</string>
     <string name="b_heat">熱くなったので休んでいます。冷めたら自動で続けます。</string>
     <string name="b_in_use">このコンピューターの仕事を先にしています。</string>
-    <string name="b_own">このコンピューターのアプリから使えます。ほかのコンピューターからは使えません。質問と答えは外へ送りません。</string>
+    <string name="b_own">このコンピューターのどのアプリも、鍵なしで使えます。ほかのコンピューターからは使えません。質問と答えは外へ送りません。</string>
     <string name="b_not_lending">空いた時間に AI の仕事を受けて、テスト単位を受け取れます。内容を確かめて、同意してから始めます。</string>
     <string name="b_night">22 時から 7 時の間に受けます。</string>
     <string name="b_wait">いまは受けていません。</string>
@@ -137,4 +137,14 @@
     <string name="note_title">Hataraku が動いています</string>
     <string name="note_channel">稼働の表示</string>
     <string name="note_stop">すべて止める</string>
+    <string name="b_own_off">止めてあります。もう一度動かすまで、止まったままです。</string>
+    <string name="b_door">ほかのプログラムが同じ入口（ポート 18900）を使っています。自動でやり直しています。</string>
+    <string name="b_no_desk">この版は、外の仕事を受けません。</string>
+    <string name="p_not_server">この端末では動きません</string>
+    <string name="p_not_server_body">Hataraku は、いつも電源につないで使うコンピューター向けです。バッテリーのある端末では始まりません。</string>
+    <string name="p_heat">このコンピューターの熱がわかりません</string>
+    <string name="p_heat_body">Android から熱の情報が届きません。届くまで、外の仕事は受けません。</string>
+    <string name="p_failed">うまくいきませんでした</string>
+    <string name="p_failed_body">何も変わっていません。もう一度お試しください。</string>
+    <string name="note_ends">同意の期限のお知らせ</string>
 </resources>

@@ -8,7 +8,10 @@ import android.os.UserManager;
 import android.util.Log;
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -51,13 +54,23 @@ final class Machine {
     private final List<Object> catalogue = new ArrayList<>();
     private final List<File> folders;
     private volatile Model.Found model = new Model.Found(null, null, null, 0, "model-not-checked");
-    private long lookedAt = Long.MIN_VALUE / 2;
+    private volatile long lookedAt = Long.MIN_VALUE / 2;
     private volatile Engine own, jobs;
     private volatile Face face;
     private volatile Runner runner;
     private volatile ExecutorService worker;
     private volatile String ownProblem;
     private boolean started;
+    /** Where the mailbox is, for the agreement; null without a desk. */
+    final String origin;
+    /** How much of a model file is copied, in percent; -1 when none is, and why the last one was not taken. */
+    private volatile int copied = -1;
+    private volatile String copyProblem;
+    private volatile boolean checking;
+    /** When its own programs got the first answer after the system started by itself; -1 when it was started by hand. */
+    private volatile long firstAnswer = -1;
+    private int ownStarts;
+    private final boolean madeAtStart = android.os.SystemClock.elapsedRealtime() < 180_000;
 
     private Machine(Context c) throws IOException {
         credentialStorage = c;
@@ -74,20 +87,21 @@ final class Machine {
         Records.Signer k = null;
         Mail m = null;
         Node n = null;
-        String problem = null;
+        String problem = null, where = null;
         try {
             Map<String, Object> net = Json.object(Here.asset(c, "network.json"));
-            m = new Mail(Json.str(net, "origin"), here.debug);
+            where = Json.str(net, "origin");
+            m = new Mail(where, here.debug);
             k = Keys.machine();
             String did = k.did();
             // With another key it is another machine. What was agreed for the old one does not count for it.
-            if (!did.equals(Json.str(store.read(), "machine"))) store.write(s -> { s.keySet().retainAll(Set.of("schema", "own", "models", "gpuBad")); s.put("machine", did); });
+            if (!did.equals(Json.str(store.read(), "machine"))) store.write(s -> { s.keySet().retainAll(Set.of("schema", "own", "asked", "models", "gpuBad")); s.put("machine", did); });
             Set<String> buyers = new HashSet<>();
             for (Object o : (List<?>) net.get("buyers")) buyers.add((String) o);
             n = new Node(store, new Ports(k, m), new Node.Net(Json.str(net, "loop"), Json.str(net, "desk"), Mail.Box.of(Json.map(net.get("box"))), buyers), r -> worker.execute(r));
         } catch (FileNotFoundException e) { problem = "no-desk"; }
         catch (GeneralSecurityException e) { problem = "no-machine-key"; Log.w(TAG, "the key store gives no key", e); }
-        key = k; mail = m; node = n; lendingProblem = problem;
+        key = k; mail = m; node = n; lendingProblem = problem; origin = where;
 
         c.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network network) { Runner r = runner; if (r != null) r.again(); }
@@ -126,9 +140,12 @@ final class Machine {
             if (!forOwn && face != null) { face.close(); face = null; }
             if (forOwn && face == null) open();
             long now = System.nanoTime() / 1_000_000_000;
-            if ((forOwn || forJobs) && now - lookedAt >= LOOK_FOR_MODEL_SEC) { lookedAt = now; model = Model.find(catalogue, folders, store); }
+            if (server && now - lookedAt >= LOOK_FOR_MODEL_SEC) { lookedAt = now; model = Model.find(catalogue, folders, store); checking = false; }
             Model.Found m = model;
-            own = fit(own, forOwn && m.problem() == null, "own", OWN_CONTEXT, m);
+            Engine before = own;
+            own = fit(before, forOwn && m.problem() == null, "own", OWN_CONTEXT, m);
+            if (own != null && own != before) ownStarts++;
+            if (madeAtStart && ownStarts == 1 && firstAnswer < 0 && own != null) firstAnswer = own.readySince;
             // The owner's own engine comes up first; two at once would make both late.
             Engine o = own;
             Face f = face;
@@ -189,7 +206,7 @@ final class Machine {
         if (!no.isEmpty()) throw new IllegalStateException(no.get(0));
         boolean first = Json.str(store.read(), "account") == null;
         Consent.OwnerKey owner = Keys.owner(first);
-        Keys.Wallet wallet = Keys.testWallet(credentialStorage);
+        Keys.Wallet wallet = Keys.testWallet(credentialStorage, Json.str(Json.map(store.read().get("wallet")), "address"));
         long now = System.currentTimeMillis() / 1000;
         Map<String, Object> terms = Json.of("runs", List.of(model.id()), "hours", hours, "maxPowerW", here.watt, "maxTempC", MAX_TEMP_C, "data", List.of("public"), "askers", "anyone", "ownKeys", List.of(), "wallet", wallet.json());
         Map<String, Object> d = Json.of("account", Consent.accountOf(owner.point()), "nodeDid", key.did(), "scope", List.of("compute"), "limits", Json.of("cpuPercent", 80L, "ramPercent", 50L, "diskPercent", 10L, "transferGBMonth", 30L, "apps", "public-data"),
@@ -204,15 +221,60 @@ final class Machine {
         lookNow();
     }
 
+    /** The next earnings go to a new test wallet, once the ledger has taken the change. */
+    void newWallet() throws Exception {
+        long now = System.currentTimeMillis() / 1000;
+        Consent.OwnerKey owner = Keys.owner(false);
+        Keys.Wallet wallet = Keys.testWallet(credentialStorage, null);
+        node.changeWallet(Records.wallet(owner, node.unit(), key.did(), wallet.json(), Records.payee(key, wallet.payee(), now + DAYS_90), now));
+        lookNow();
+    }
+    /** The hours of the choice "only at night", in the time of this computer as it is now. */
+    static Map<String, Object> night() { return Json.of("from", 22 * 60L, "to", 7 * 60L, "utcOffsetMinutes", java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000L); }
+    /** Whether the agreement was on the screen once and the person did not want it. */
+    boolean asked() { return Boolean.TRUE.equals(store.read().get("asked")); }
+    void said(String notice) throws IOException { store.write(s -> s.put("said", notice)); }
+    void setAsked() throws IOException { store.write(s -> s.put("asked", true)); }
+
+    /**
+     * Copies a file the person chose to where models lie. Only a file as long as one of the catalogue is copied, and it is
+     * used only after its digest was right ({@link Model#find}).
+     */
+    void takeModel(InputStream from, long bytes) throws IOException {
+        Map<String, Object> entry = null;
+        for (Object o : catalogue) if (Json.num(Json.map(o), "bytes", -1) == bytes) entry = Json.map(o);
+        copyProblem = entry == null ? "wrong-model-file" : folder.getUsableSpace() < bytes + Node.MIN_FREE ? "disk-full" : null;
+        if (copyProblem != null) return;
+        File dir = folders.get(0), part = new File(dir, "copy.part");
+        dir.mkdirs();
+        copied = 0;
+        try {
+            try (OutputStream out = new FileOutputStream(part)) {
+                byte[] b = new byte[1 << 20];
+                long done = 0;
+                for (int n; (n = from.read(b)) > 0 && done <= bytes; ) { out.write(b, 0, n); done += n; copied = (int) (done * 100 / bytes); }
+                ((FileOutputStream) out).getFD().sync();
+            }
+            if (part.length() != bytes || !part.renameTo(new File(dir, Json.str(entry, "file")))) throw new IOException("not-copied");
+            checking = true;
+            lookedAt = Long.MIN_VALUE / 2;
+        } catch (IOException e) { copyProblem = "not-copied"; throw e; }
+        finally { part.delete(); copied = -1; lookNow(); }
+    }
+    /** The file the person is asked for: the best one this computer has room for. */
+    String wantedFile() { return catalogue.isEmpty() ? "—" : Json.str(Json.map(catalogue.get(0)), "file"); }
+    Map<String, Object> modelEntry() { for (Object o : catalogue) if (Json.map(o).get("id").equals(model.id())) return Json.map(o); return null; }
+
     /** For the screen, the check on a virtual device and the measurements. Never the text of a question. */
     Map<String, Object> report() {
         Engine o = own, j = jobs;
         Runner r = runner;
         Map<String, Object> s = store.read();
-        return Json.of("server", here.isServer(), "cpu", here.cpu, "watt", here.watt, "reading", here.reading(false), "model", Json.of("id", model.id(), "problem", model.problem()),
-            "own", Json.of("on", ownUse(), "door", face == null ? null : (long) face.port(), "problem", ownProblem, "engine", engine(o)),
+        return Json.of("server", here.isServer(), "cpu", here.cpu, "watt", here.watt, "reading", here.reading(false), "model", Json.of("id", model.id(), "problem", model.problem(), "copied", (long) copied, "copyProblem", copyProblem, "checking", checking), "asked", s.get("asked"),
+            "own", Json.of("on", ownUse(), "door", face == null ? null : (long) face.port(), "problem", ownProblem, "firstAnswerMs", firstAnswer, "engine", engine(o)),
             "lending", Json.of("problem", lendingProblem, "canAsk", againstLending(), "run", Node.run(s), "unit", node == null ? null : node.unit(), "against", node == null ? null : node.againstWork(), "last", node == null ? null : node.lastProblem, "line", r != null && r.connected, "working", node == null ? 0L : (long) node.working(),
-                "tally", s.get("tally"), "account", s.get("account-now"), "waiting", s.get("outbox") instanceof List<?> l ? (long) l.size() : 0L, "engine", engine(j)));
+                "tally", s.get("tally"), "account", s.get("account-now"), "until", Consent.seconds(Json.str(Json.map(s.get("consent")), "validUntil")), "night", hours(s) != null, "wallet", Json.str(Json.map(s.get("wallet")), "address"), "walletNext", s.get("walletNext") != null, "signAgain", s.get("signAgain"), "jobs", Node.recent(s, 6), "waiting", s.get("outbox") instanceof List<?> l ? (long) l.size() : 0L, "engine", engine(j)));
     }
-    private static Map<String, Object> engine(Engine e) { return e == null ? null : Json.of("ready", e.ready(), "firstAnswerMs", e.readySince, "gpuLayers", (long) e.gpuLayers); }
+    private static Object hours(Map<String, Object> s) { Map<String, Object> d = Json.map(s.get("consent")), t = d == null ? null : Json.map(d.get("server")); return t == null ? null : t.get("hours"); }
+    private static Map<String, Object> engine(Engine e) { return e == null ? null : Json.of("ready", e.ready(), "firstAnswerMs", e.readySince, "gpuLayers", (long) e.gpuLayers, "failed", (long) e.failed); }
 }

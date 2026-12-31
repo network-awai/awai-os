@@ -44,6 +44,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
     /** For the screen and the measurements. `readySince` counts from the start of the system. */
     volatile long readySince = -1;
     volatile int gpuLayers;
+    /** How often it ended or gave no answer since the last right one. */
+    volatile int failed;
     private volatile String lastWords;
 
     Engine(String name, Model.Found model, File libraries, File folder, int context, int threads, GpuNote gpu) {
@@ -63,11 +65,11 @@ final class Engine implements Chat.Engine, AutoCloseable {
                 good = begin(withGpu);
                 // Only when the CPU does what the GPU did not, it is the GPU's fault and not the model's.
                 if (!good && withGpu && !closed) { Log.w(TAG, name + ": no right answer with the GPU: " + lastWords); end(); good = begin(false); if (good) gpu.setBad(); }
-                if (good) { ready = true; process.waitFor(); rest = 1000; }
+                if (good) { ready = true; failed = 0; process.waitFor(); rest = 1000; }
             } catch (IOException e) { Log.w(TAG, name + ": the engine did not start"); }
             catch (InterruptedException e) { return; }
             finally { ready = false; end(); }
-            if (!closed) { Log.w(TAG, name + ": the engine ended; again in " + rest + " ms"); SystemClock.sleep(rest); }
+            if (!closed) { failed++; Log.w(TAG, name + ": the engine ended; again in " + rest + " ms"); SystemClock.sleep(rest); }
         }
     }
     private boolean begin(boolean withGpu) throws IOException, InterruptedException {

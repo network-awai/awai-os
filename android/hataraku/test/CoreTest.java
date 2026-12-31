@@ -27,7 +27,7 @@ public final class CoreTest {
         signatures(v);
         hpke(m(v, "hpke"));
         door();
-        chat(); evm();
+        chat(); evm(); show();
         System.out.println(ran + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -154,5 +154,56 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         Map<String, Object> q = Json.object("{\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],\"max_tokens\":9999,\"temperature\":0.5,\"id_slot\":3,\"lora\":[],\"cache_prompt\":true,\"grammar\":\"x\"}");
         is("only known fields reach the engine", "{\"cache_prompt\":false,\"max_tokens\":256,\"messages\":[{\"content\":\"x\",\"role\":\"user\"}],\"temperature\":0.5}", new String(Chat.request(q, 256, false), StandardCharsets.UTF_8));
         refuses("no messages", () -> Chat.request(Json.object("{}"), 256, false));
+    }
+
+    // ---------------------------------------------------------------- what the screen says
+
+    /** A report of a machine at work; `own` and `lend` change it. */
+    static Show.Page page(Map<String, Object> own, Map<String, Object> lend, String model) {
+        Map<String, Object> good = Json.of("ready", true, "failed", 0L), o = Json.of("on", true, "problem", null, "engine", good), l = Json.of("problem", null, "run", "on", "against", List.of(), "until", 100L * 86_400, "line", true, "working", 0L, "engine", good);
+        o.putAll(own); l.putAll(lend);
+        return Show.of(Json.of("server", true, "model", Json.of("problem", model), "own", o, "lending", l), 86_400);
+    }
+    static void lend(String what, String chip, String body, String act, String banner, Map<String, Object> l) {
+        Show.Page p = page(Json.of(), l, null);
+        is(what, List.of(chip, body, String.valueOf(act), String.valueOf(banner)), List.of(p.lend().chip(), p.lend().body(), String.valueOf(p.lend().act()), p.banners().isEmpty() ? "null" : p.banners().get(0).title()));
+    }
+    static Map<String, Object> no(String... why) { return Json.of("against", List.of(why)); }
+    static void show() {
+        lend("takes jobs", "c_waiting", "b_ready", "stop", null, Json.of());
+        lend("does one", "c_working", "b_ready", "stop", null, Json.of("working", 1L));
+        lend("own work first, with a job waiting", "c_rest", "b_in_use", "stop", null, Json.of("working", 1L, "against", List.of("user-is-active")));
+        lend("own work first", "c_rest", "b_in_use", "stop", null, no("user-is-active"));
+        lend("by day with the night chosen", "c_rest", "b_night", "stop", null, no("outside-the-hours"));
+        lend("hot", "c_rest", "b_heat", "stop", null, no("over-the-heat-limit"));
+        lend("starting", "c_starting", "b_starting", "stop", null, Json.of("against", List.of("engine-not-ready", "no-open-offer"), "line", false));
+        lend("no line", "c_offline", "b_wait", "stop", "p_offline", Json.of("against", List.of("no-open-offer"), "line", false));
+        lend("stopped by the owner", "c_paused", "b_paused", "again", null, Json.of("run", "paused", "against", List.of("paused-by-owner")));
+        lend("never agreed", "c_not_lending", "b_not_lending", "look", null, Json.of("run", "new"));
+        lend("agreement taken back", "c_not_lending", "b_not_lending", "look", null, Json.of("run", "stopped"));
+        lend("no desk in this build", "c_not_lending", "b_no_desk", null, null, Json.of("problem", "no-desk", "run", "new"));
+        lend("agreement over", "c_not_lending", "b_wait", "look", "p_ended", Json.of("against", List.of("consent-ended"), "until", 86_000L));
+        lend("ends in seven days less a second", "c_waiting", "b_ready", "stop", "p_soon", Json.of("until", 8L * 86_400 - 1));
+        lend("ends in seven days", "c_waiting", "b_ready", "stop", null, Json.of("until", 8L * 86_400));
+        lend("the ledger says no", "c_attention", "b_wait", "stop", "p_refused", no("ledger-says-not-the-owner"));
+        lend("disk full", "c_attention", "b_wait", "stop", "p_disk", no("disk-full"));
+        lend("clock", "c_attention", "b_wait", "stop", "p_clock", no("clock-goes-back"));
+        lend("other model", "c_attention", "b_wait", "stop", "p_other_model", no("not-allowed-to-run"));
+        lend("no heat", "c_attention", "b_wait", "stop", "p_heat", no("heat-not-measured"));
+        lend("something new is never shown as running", "c_attention", "b_wait", "stop", null, no("what-nobody-knows"));
+        lend("no answer from the engine", "c_attention", "b_wait", "stop", "p_engine", Json.of("against", List.of("engine-not-ready"), "engine", Json.of("ready", false, "failed", 1L)));
+        lend("the owner has to sign again", "c_waiting", "b_ready", "stop", "p_sign_again", Json.of("signAgain", "wallet"));
+
+        is("own use off", new Show.Part("off", "c_paused", "b_own_off", "start"), page(Json.of("on", false), Json.of(), null).own());
+        is("own use on", new Show.Part("good", "c_on", "b_own", "stop"), page(Json.of(), Json.of(), null).own());
+        is("own use starts", "c_starting", page(Json.of("engine", null), Json.of(), null).own().chip());
+        is("the door is taken", "b_door", page(Json.of("problem", "door-is-taken"), Json.of(), null).own().body());
+        Show.Page none = page(Json.of("engine", null), no("no-model-file"), "no-model-file");
+        is("no model", List.of("p_no_model", "c_attention", "c_attention"), List.of(none.banners().get(0).title(), none.own().chip(), none.lend().chip()));
+        is("a wrong one", "p_wrong_model", page(Json.of(), Json.of(), "wrong-model-file").banners().get(0).title());
+        is("nothing on, so nothing is asked for", 0, page(Json.of("on", false), Json.of("run", "new"), "no-model-file").banners().size());
+        Show.Page phone = Show.of(Json.of("server", false), 0);
+        is("a device with a battery", List.of("p_not_server", true), List.of(phone.banners().get(0).title(), phone.own() == null && phone.lend() == null));
+        for (String[] j : new String[][] {{"delivered", "settled", "r_done"}, {"delivered", "null", "r_waiting"}, {"delivered", "refunded", "r_back"}, {"abandoned", "null", "r_back"}, {"taken", "null", "r_working"}}) is("job " + j[0] + " " + j[1], j[2], Show.job(Json.of("status", j[0], "ledger", j[1])));
     }
 }

@@ -14,7 +14,7 @@
     <string name="ask_pin">When you agree, your screen lock confirms that it is you.</string>
     <string name="ask_pin_title">Take jobs from outside</string>
     <string name="ask_not_done">It was not confirmed, so no jobs are taken from outside.</string>
-    <string name="ask_first">The AI for this computer is already running.</string>
+    <string name="ask_first">The AI for this computer is already running. Every app on this computer can use it without a key.</string>
 
     <string name="t_runs">What runs</string>
     <string name="t_runs_v">The language model %1$s (%2$s). It reads text and answers with text.</string>
@@ -63,7 +63,7 @@
     <string name="b_paused">No jobs are taken from outside. It stays stopped until you start it again.</string>
     <string name="b_heat">It rests because it got hot. It goes on by itself when it has cooled down.</string>
     <string name="b_in_use">This computer’s own work goes first.</string>
-    <string name="b_own">Apps on this computer can use it. Other computers cannot. Questions and answers are not sent out.</string>
+    <string name="b_own">Every app on this computer can use it without a key. Other computers cannot. Questions and answers are not sent out.</string>
     <string name="b_not_lending">It can take AI jobs in idle time, and you get test units. Read what it means and agree before it starts.</string>
     <string name="b_night">It takes jobs from 22:00 to 7:00.</string>
     <string name="b_wait">It takes no jobs now.</string>
@@ -137,4 +137,14 @@
     <string name="note_title">Hataraku is running</string>
     <string name="note_channel">Running</string>
     <string name="note_stop">Stop everything</string>
+    <string name="b_own_off">It is switched off. It stays off until you start it again.</string>
+    <string name="b_door">Another program already uses its address (port 18900). It tries again by itself.</string>
+    <string name="b_no_desk">This version takes no jobs from outside.</string>
+    <string name="p_not_server">It does not run on this device</string>
+    <string name="p_not_server_body">Hataraku is for computers that are always plugged in. It does not start on a device with a battery.</string>
+    <string name="p_heat">The heat of this computer cannot be read</string>
+    <string name="p_heat_body">Android gives no value for it. Without one, no jobs are taken from outside.</string>
+    <string name="p_failed">That did not work</string>
+    <string name="p_failed_body">Nothing was changed. Please try again.</string>
+    <string name="note_ends">When the agreement ends</string>
 </resources>

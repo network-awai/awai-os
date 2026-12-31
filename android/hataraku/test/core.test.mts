@@ -1,7 +1,7 @@
 // The rules of the agent server app, held to the ontology's own records (vectors.json), and the decision where it lives (AWAI-4961).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -17,6 +17,13 @@ test("the app signs, checks and reads the ontology's records byte for byte", () 
     const said = execFileSync(`${bin}java`, ["-cp", out, "CoreTest", join(here, "vectors.json")], { encoding: "utf8" });
     assert.match(said, /^\d{3} checks, 0 failed$/m, said);
   } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+test("every text of the screen is there in both languages, with the same places to fill", () => {
+  const read = (f: string): string => readFileSync(join(here, "..", f), "utf8"), texts = (dir: string): Map<string, string> => new Map([...read(`res/${dir}/strings.xml`).matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1]!, [...m[2]!.matchAll(/%\d\$[sd]/g)].map((x) => x[0]).sort().join()]));
+  const en = texts("values"), used = [...read("src/network/awai/hataraku/core/Show.java").matchAll(/"([a-z]_[a-z_]+)"/g)].map((m) => m[1]!);
+  assert.deepEqual([...en].sort(), [...texts("values-ja")].sort());
+  assert.ok(used.length > 40); assert.deepEqual(used.filter((k) => !en.has(k)), []);
 });
 
 for (const d of [AWAI_4961_DECISION, AWAI_4961_NAME_DECISION]) test(`${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
