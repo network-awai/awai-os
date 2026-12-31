@@ -1182,6 +1182,15 @@ try:
     original = open(misc).read()
     avb_lines = [l for l in original.split("\n") if l.startswith("avb_") and ("key_path" in l or l.startswith("avb_vbmeta_args"))]
     rehearsal = a.get("vbmeta") == "rehearsal-placeholder"
+    cwd = None
+    if a.get("evaluationInputs"):
+        # The source build names its evaluation key relative to the source tree. No other key is reached this way.
+        if rehearsal or "avb_vbmeta_key_path=.awai-qa-inputs/qa-avb.pem" not in original.split("\n"):
+            raise ValueError("evaluationInputs is only for a tree with the evaluation AVB key of its source build")
+        inputs = host_path(a["evaluationInputs"], "evaluationInputs")
+        if not os.path.isfile(os.path.join(inputs, "qa-avb.pem")):
+            raise ValueError("evaluationInputs has no qa-avb.pem")
+        cwd = os.path.join(w, "cwd"); os.mkdir(cwd); os.symlink(inputs, os.path.join(cwd, ".awai-qa-inputs"))
     if rehearsal:
         if not re.fullmatch(r"[0-9]{1,6}", str(a.get("rollbackIndex", ""))):
             raise ValueError("rehearsal-placeholder needs rollbackIndex")
@@ -1205,7 +1214,7 @@ try:
                 preserved[n] = sha256_file(p)
     try:
         cmd = [tool, "--add_missing", tree] if add_missing else [tool, tree]
-        rc, tail = logged(cmd, os.path.join(w, "add_img.log"), env=env)
+        rc, tail = logged(cmd, os.path.join(w, "add_img.log"), env=env, cwd=cwd)
     finally:
         if rehearsal:
             open(misc, "w").write(original)
@@ -3761,10 +3770,11 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       vbmeta: { re: /^(build-key|rehearsal-placeholder)$/, default: "build-key", doc: "rehearsal-placeholder: zero-signed vbmeta with the production AVB public key, for the delegated rehearsal stream (item 1341); the zip is packed by pack-target-files" },
       rollbackIndex: { re: /^\d{1,6}$/, doc: "rehearsal-placeholder: the root AVB rollback index (the delegated signer refuses one above the production value)" },
       vbmetaOut: local("rehearsal-placeholder: local path for the zero-signed vbmeta.img (must not exist)", false),
+      evaluationInputs: host("build-key: build-inputs of the source build, with its evaluation key qa-avb.pem; test images only", false),
     },
     impl: {
       kind: "hosted", step: ADD_IMG_STEP, user: "gad", timeoutMs: 4 * 3600_000,
-      input: (p) => ({ tree: p.tree, otatools: p.otatools, outZip: p.outZip, vbmeta: p.vbmeta, rollbackIndex: p.rollbackIndex, avbPublicKeyPem: p.vbmeta === "rehearsal-placeholder" ? productionAvbPublicKey() : undefined }),
+      input: (p) => ({ tree: p.tree, otatools: p.otatools, outZip: p.outZip, vbmeta: p.vbmeta, evaluationInputs: p.evaluationInputs, rollbackIndex: p.rollbackIndex, avbPublicKeyPem: p.vbmeta === "rehearsal-placeholder" ? productionAvbPublicKey() : undefined }),
       after: (p, res) => saveVbmeta(p, res),
     },
     replaces: ["add_img_to_target_files (typed in a shell on gad)"],
