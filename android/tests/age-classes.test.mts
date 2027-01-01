@@ -49,7 +49,7 @@ test("every Home carries the reviewed calendars under the name it reads, so the 
   const list = JSON.parse(read("home/reviewed-calendar-approvals.json")) as { schema: string; apks: Array<Record<string, unknown>> };
   const gate = read("shared/src/network/awai/platform/AccountGate.java");
   const asset = /getAssets\(\)\.open\("([\w-]+\.json)"\)/.exec(gate)![1];
-  assert.ok(read("build.py").includes(`'android/home/reviewed-calendar-approvals.json',staged_assets/'${asset}')`), asset);
+  assert.ok(read("build.py").includes(`'android'/'home'/'reviewed-calendar-approvals.json',staged_assets/'${asset}')`), asset);
   assert.ok(gate.includes(`"${list.schema}".equals(`));
   assert.ok(list.apks.length > 0);
   for (const apk of list.apks) {
