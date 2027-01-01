@@ -11,7 +11,8 @@ AOSP's own sign_target_files_apks does the signing. Each private-key operation g
 over the socket: APKs and APEX containers through AwaiRemote.java, APEX payloads and vbmeta through avbtool's signing helper.
 releasetools gets public files only: a certificate per role, and a public key where avbtool wants --key. Before it starts, the
 agent has to hold the same public keys as roles.json. Afterwards every signer is read back and checked against the table, the
-SELinux policies against the APKs, and the images against vbmeta. OUTPUT appears only when all of that is right.
+SELinux policies against the APKs, the images against vbmeta, and no file under META/ may name a path of the build host.
+OUTPUT appears only when all of that is right.
 """
 import base64
 import hashlib
@@ -33,6 +34,7 @@ import remote_signer  # noqa: E402
 import signer_check  # noqa: E402
 
 JDK = "prebuilts/jdk/jdk21/linux-x86/bin"
+HERE_IN_ARCHIVE = "product-signing"  # releasetools writes the paths of the AVB key and of its helper into META/misc_info.txt, so it gets them relative to its working directory
 SEINFO_APKS = {"bluetooth": r"com\.android\.bt\w*\.apex!app/Bluetooth", "nfc": r"com\.android\.nfcservices\.apex!priv-app/Nfc", "sdk_sandbox": r"com\.android\.adservices\.apex!app/SdkSandbox"}
 
 
@@ -42,6 +44,13 @@ def sha256_file(path):
         for block in iter(lambda: f.read(1 << 22), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def build_host_paths(archive, paths):
+    """The files under META/ that name a home folder or one of `paths`, each with the first one found."""
+    wanted = re.compile("|".join([r"/(?:home|Users)/", *(re.escape(str(p)) for p in paths)]).encode())
+    found = {n: wanted.search(archive.read(n)) for n in archive.namelist() if n.startswith("META/") and not n.endswith("/")}
+    return {n: hit[0].decode() for n, hit in found.items() if hit}
 
 
 def pem(der, kind):
@@ -118,8 +127,8 @@ class Signing:
             if not container or not payload:
                 raise SystemExit(f"roles.json has no role for {base}.")
             args += ["-e", f"{base}={role(container)}", "--extra_apex_payload_key", f"{base}={role(payload)}.pem"]
-        helper = f"--signing_helper={self.bin / 'awai-sign-avb'}"
-        return [*args, "--avb_vbmeta_key", f"{role('avb')}.pem", "--avb_vbmeta_algorithm", "SHA256_RSA4096", "--avb_vbmeta_extra_args", f"{helper} --rollback_index {self.rollback}",
+        helper, inside = f"--signing_helper={self.bin / 'awai-sign-avb'}", Path(HERE_IN_ARCHIVE)
+        return [*args, "--avb_vbmeta_key", str(inside / "public/avb.pem"), "--avb_vbmeta_algorithm", "SHA256_RSA4096", "--avb_vbmeta_extra_args", f"--signing_helper={inside / 'bin/awai-sign-avb'} --rollback_index {self.rollback}",
                 "--avb_apex_extra_args", helper, "--threads", str(self.c["threads"])]
 
     def rollback_index(self, misc):
@@ -157,6 +166,7 @@ class Signing:
         self.work.mkdir()
         for name in ("tmp", "bin", "tree", "provider"):
             (self.work / name).mkdir()
+        (self.cwd / HERE_IN_ARCHIVE).symlink_to(self.work)
         prepared = self.work / "prepared.zip"
         run([sys.executable, "-I", HERE / "prepare-target-files.py", self.c["input"], prepared, "--source-sha256", self.c["inputSha256"], "--dedicated-ota-key", "--require-protected-pc"])
         for name in ("java", "avb", "payload"):
@@ -183,6 +193,9 @@ class Signing:
         return signed
 
     def verify(self, signed):
+        with zipfile.ZipFile(signed) as archive:
+            if named := build_host_paths(archive, [self.work, self.source, self.tools, Path(self.c["input"]).parent, Path(self.c["output"]).parent]):
+                raise SystemExit("The signed archive names a path of the build host: " + "; ".join(f"{n} ({p})" for n, p in named.items()) + ".")
         os.environ["PATH"] = self.environment()["PATH"]
         reading = read_signers.read(signed, self.tools, self.work / "tmp")
         (self.work / "signers.json").write_text(json.dumps(reading, indent=1, sort_keys=True))
