@@ -86,6 +86,36 @@ test("one check after the other, and none before those of others that wait", asy
   assert.equal(log.started[1]![2], `${REPO}#8`, "a commit whose check somebody else runs is passed over");
 });
 
+test("when others always wait, the next one queues behind them after 30 minutes without a turn", async (t) => {
+  const two = [pull(), pull({ number: 8, head: { sha: NEW, repo: { full_name: REPO } } })];
+  const { w, log, ends } = world(t, { pulls: two });
+  const busy: World = { ...w, queue: () => ({ tickets: [{ repo: "a/b", runId: "rci-x", state: "waiting", alive: true }], freeGiB: 40 }) };
+  const after = async (minutes: number, by = busy) => { log.clock += minutes * 60_000; return pass(by, [REPO], true); };
+  await after(0);
+  await after(29);
+  assert.equal(log.started.length, 0);
+  // Less than 35 GiB, or an Android build that goes first, still holds it back.
+  await after(1, { ...w, queue: () => ({ tickets: busy.queue()!.tickets, freeGiB: 34 }) });
+  await after(0, { ...w, queue: () => ({ ...busy.queue()!, first: "AWAI-4951" }) });
+  assert.equal(log.started.length, 0);
+  assert.match((await after(0)).notes[0]!, /no turn for 30 minutes/);
+  assert.equal(log.started.length, 1);
+  // The next one has its own 30 minutes, and waits for the end of this one.
+  await after(5);
+  ends(JSON.stringify({ sha: SHA, results: [{ job: "web", state: "success" }] }));
+  await after(25);
+  assert.equal(log.started.length, 1);
+  await after(5);
+  assert.equal(log.started.length, 2);
+  // Nobody waits in between: the time begins again.
+  ends(JSON.stringify({ sha: NEW, results: [{ job: "web", state: "success" }] }));
+  await after(5);
+  await after(5, w);
+  assert.equal(existsSync(join(w.dir, "turn.json")), false);
+  writeFileSync(join(w.dir, "turn.json"), JSON.stringify({ since: "2099-01-01T00:00:00Z" }));
+  assert.match((await after(0)).notes[0]!, /nothing is started before them/, "a time that cannot be does not count");
+});
+
 test("nothing new under 35 GiB of free disk, or when the free disk is not known", async (t) => {
   const { w, log } = world(t);
   for (const freeGiB of [34.9, null]) {
