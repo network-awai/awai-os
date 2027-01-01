@@ -94,6 +94,36 @@ class PcVmNet(unittest.TestCase):
                 self.assertEqual(done.wait(10), 0)
             self.assertEqual(json.loads(Path(directory, "net.jsonl").read_text())["host"], "some.example")
 
+    def test_a_host_is_opened_only_on_request(self):
+        always = "check.example+www.example"
+        self.assertEqual(net.carried_hosts(always), ["check.example", "www.example"])
+        self.assertEqual(net.carried_hosts(always, "auth.awai.network"), ["check.example", "www.example", "auth.awai.network"])
+        self.assertEqual(net.carried_hosts(None), [])
+        for network, host in ((always, "other.example"), (always, ""), (None, "auth.awai.network")):
+            self.assertRaises(ValueError, net.carried_hosts, network, host)
+
+    def test_only_a_named_host_is_carried(self):
+        def hello(name):
+            entry = b"\0" + struct.pack(">H", len(name)) + name
+            extension = struct.pack(">HHH", 0, len(entry) + 2, len(entry)) + entry
+            body = b"\3\3" + bytes(32) + b"\0" + b"\0\2\x13\1" + b"\1\0" + struct.pack(">H", len(extension)) + extension
+            shake = b"\1" + struct.pack(">I", len(body))[1:] + body
+            return b"\x16\3\1" + struct.pack(">H", len(shake)) + shake
+        # "localhost" stands for the host that a run asked for. Nothing has to listen there.
+        for name, carried in (("localhost", True), ("auth.awai.network", False), ("awai.network", False), ("x.localhost", False)):
+            with tempfile.TemporaryDirectory(dir="/tmp") as directory:
+                ours, theirs = socket.socketpair()
+                with ours:
+                    done = subprocess.Popen([sys.executable, "-I", str(PROGRAM), "conn", "443", directory, "localhost"], stdin=theirs)
+                    theirs.close()
+                    ours.sendall(hello(name.encode()))
+                    if not carried:
+                        self.assertEqual(ours.recv(100), b"")
+                    ours.shutdown(socket.SHUT_RDWR)
+                    self.assertEqual(done.wait(10), 0)
+                row = json.loads(Path(directory, "net.jsonl").read_text().splitlines()[0])
+                self.assertEqual((row["kind"], row["host"], row["carried"]), ("tls", name, carried))
+
 
 if __name__ == "__main__":
     unittest.main()

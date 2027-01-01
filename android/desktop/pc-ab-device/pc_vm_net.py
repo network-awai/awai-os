@@ -18,6 +18,14 @@ import threading
 import time
 
 NET, GATEWAY, SERVER, GUEST, FRONT = "198.18.0.0/24", "198.18.0.2", "198.18.0.3", "198.18.0.15", "198.18.0.100"  # not a private range: Android would call the network a portal
+ON_REQUEST = ("auth.awai.network",)  # closed, unless the start of a run names it
+
+
+def carried_hosts(always, allow=None):
+    """The hosts that a run reaches, on port 443: those of its network, and the one that it asked for."""
+    if allow is not None and (allow not in ON_REQUEST or not always):
+        raise ValueError(f"this network does not open {allow}")
+    return [*always.split("+"), *([allow] if allow else [])] if always else []
 
 
 def note(directory, **row):

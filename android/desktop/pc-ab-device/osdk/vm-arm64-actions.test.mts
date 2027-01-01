@@ -114,6 +114,9 @@ test("pc-vm-run takes a VM directory of a task on gad only, and names every inpu
   assert.ok(["none", "recorded", "linking"].every((mode) => run.params.network.re.test(mode)) && !run.params.network.re.test("open"));
   const source = readFileSync(new URL("../pc_vm.py", import.meta.url), "utf8");
   assert.match(source, /"linking": CONNECTIVITY \+ "\+relay\.awai\.network"\}/, "a VM reaches no further host");
+  assert.ok(run.params.allow.re.test("auth.awai.network") && !run.params.allow.required && run.params.allow.default === undefined, "closed unless a run asks for it");
+  for (const host of ["awai.network", "relay.awai.network", "auth.awai.network+example.com", "authxawai.network"]) assert.doesNotMatch(host, run.params.allow.re);
+  assert.deepEqual(run.impl.argv({ command: "start", dir: "/w", memory: "6144", network: "recorded", allow: "auth.awai.network", steps: "[]" }).slice(3), ["--memory", "6144", "--network", "recorded", "--allow", "auth.awai.network"]);
   const claude = path.join("/home", "gad", "github/workspaces/claude");
   assert.match(`${claude}/awai-4953/disk/vm-base`, run.params.dir.re);
   for (const dir of [`${claude}/other/vm`, "/tmp/awai-4953/vm", `${claude}/awai-4953/disk`]) assert.doesNotMatch(dir, run.params.dir.re);
