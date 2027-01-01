@@ -220,7 +220,9 @@ Of what `fdroid update` writes, the Store reads `entry.jar`, `index-v2.json` and
 - **Dougaka works with Murakumo.** Murakumo answers only callers with its own signer, so on arm64 this could not be seen before. Start Dougaka, ask for something that needs Murakumo,
   and see in Murakumo that the caller is admitted and no `SecurityException` in the log.
 - The update from the older image, with user data kept.
-- **The signed Store shows Yotei, and an update from Store 20 keeps its data.** Its automatic updates are off in a test installation, so this could not be tried before.
+- **The signed Store shows Yotei, and an update from Store 20 keeps its data.** The Store offers Yotei only when its own signer is the real one, and its automatic updates are off
+  in a test installation, so neither could be tried before. Add Yotei, then tap "Yotei を開く": the calendar opens.
+- **The "ブラウザ" button of Home opens the browser with the address field**, and an address typed there opens its page.
 
 ### The older image
 
