@@ -150,7 +150,7 @@ for (const [target, build, full] of IMAGES) test(`${target} ${build}: the launch
   assert.match(say((_, c) => { c.compiler.path = "prebuilts/clang/bin/clang"; }), /compiler or its commands/);
   assert.match(say((_, c) => { c.unchanged.different = 1; }), /without the patch the files were not the same/);
   assert.match(say((d) => { d.compiled = [...[d.compiled!].flat(), compiled]; }), /two records name the same file/);
-  assert.match(say((d) => { d.inputs.pop(); }), /ItonamiTaskbar\.java changed since .* and the record does not say/);
+  assert.match(say((d) => { d.inputs = d.inputs.filter((i) => i.input !== BAR); }), /ItonamiTaskbar\.java changed since .* and the record does not say/);
   // Another file of the launcher that changed, even when it is named.
   const g = later(WORDS), hot = changedInputs(target, base.awaiOs!, s.awaiOs!, g).find((c) => c.input === WORDS)!;
   assert.match(say((d) => { d.inputs.push({ ...hot, image: entries[0], why: "named, but not compiled again with it" }); }, g), /strings\.xml changed, and the launcher was not compiled again with it/);
