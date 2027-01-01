@@ -164,8 +164,11 @@ export async function sendCommit(sha: string, p: SourcePlaces, t: Transfer = {})
   }, undefined, t.signal);
 }
 
+/** Many runs send at once and share one hourly limit of GitHub calls. */
+const OUTDATED_EVERY = 5;
+
 export interface Waiting {
-  /** The newer head of the pull request, or null. */
+  /** The newer head of the pull request, or null. It asks GitHub, so only every OUTDATED_EVERY-th minute. */
   outdatedBy: () => string | null;
   /** Called once a minute while the commit is on its way. */
   say: (minutes: number, mib: number | null) => void;
@@ -174,7 +177,7 @@ export interface Waiting {
 
 /**
  * Brings the commit to gad and only then asks for the slot. A commit that cannot be brought asks for none. While it is on its
- * way, the run says so once a minute, and a newer head of the pull request ends it.
+ * way, the run says so once a minute, and every fifth minute asks for a newer head of the pull request, which ends it.
  */
 export async function sourceThenSlot<S, G>(bring: (t: Transfer) => Promise<S>, ask: () => Promise<G>, w: Waiting): Promise<{ source: S; got: G } | { outdated: string } | { failed: string }> {
   const end = new AbortController();
@@ -182,11 +185,11 @@ export async function sourceThenSlot<S, G>(bring: (t: Transfer) => Promise<S>, a
   let stop!: () => void;
   const stopped = new Promise<null>((ok) => (stop = () => ok(null)));
   const timer = setInterval(() => {
-    newer = w.outdatedBy();
+    if (++minutes % OUTDATED_EVERY === 0) newer = w.outdatedBy();
     if (newer) {
       end.abort();
       stop();
-    } else w.say(++minutes, mib);
+    } else w.say(minutes, mib);
   }, w.everyMs ?? 60_000);
   let brought: { source: S } | null;
   try {

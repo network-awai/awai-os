@@ -109,11 +109,23 @@ test("a newer commit ends the upload and what it started (AWAI-5172)", async () 
     // the shell waits for a child of its own, which holds its pipes: both must go, or "close" comes late
     (t) => (ended = command("bash", ["-c", "sleep 30; true"], 60_000, t)),
     async () => ++asked,
-    { ...quiet, everyMs: 200, outdatedBy: () => (++n > 1 ? "f".repeat(40) : null) },
+    { ...quiet, everyMs: 40, outdatedBy: () => (++n > 1 ? "f".repeat(40) : null) },
   );
   assert.deepEqual([r, asked], [{ outdated: "f".repeat(40) }, 0]);
   await assert.rejects(ended!);
   assert.ok(Date.now() - began < 10_000);
+});
+
+test("a newer head is asked for every fifth minute, the line is said every minute (AWAI-5172)", async () => {
+  const asked: number[] = [];
+  let minutes = 0, arrive!: () => void;
+  const run = sourceThenSlot(
+    () => new Promise<string>((ok) => (arrive = () => ok("src"))),
+    async () => "lease",
+    { everyMs: 5, say: (m) => { minutes = m; if (m === 12) arrive(); }, outdatedBy: () => (asked.push(minutes + 1), null) },
+  );
+  await run;
+  assert.deepEqual(asked, [5, 10]);
 });
 
 test("the size on its way is read from git's progress", () => {
