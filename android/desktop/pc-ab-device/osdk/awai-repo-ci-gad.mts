@@ -492,15 +492,15 @@ export function cleanRun(d: QueueDeps, runId: string, why: string): void {
 
 /** Puts a request in the queue. The same job of the same commit keeps the place of a client that went away. */
 export function takeTicket(d: QueueDeps, r: CiRequest): Ticket {
-  const now = d.now();
-  let requestedAtMs = now;
+  const now = d.now(), { waitedMs = 0, ...job } = r;
+  let requestedAtMs = now - waitedMs;
   for (const t of readTickets(d)) {
     const gone = t.state === "left" || (t.state === "waiting" && !d.alive(t.holder));
     if (!gone || t.repo !== r.repo || t.sha !== r.sha || t.job !== r.job) continue;
     if (deadTicket(t, false, now) === "keep") requestedAtMs = Math.min(requestedAtMs, t.requestedAtMs);
     dropTicket(d, t.runId);
   }
-  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job), apkLimit: true, mayPass: true };
+  const ticket: Ticket = { schema: TICKET_SCHEMA, ...job, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job), apkLimit: true, mayPass: true };
   writeTicket(d, ticket);
   return ticket;
 }
@@ -538,7 +538,8 @@ export function parseRequest(raw: string): CiRequest {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.repo) || !/^[0-9a-f]{40}$/.test(r.sha) || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(r.job)) throw new Error("request");
   if (!Number.isInteger(r.memoryMiB) || r.memoryMiB < MIN_JOB_MEMORY_MIB || r.memoryMiB > JOB_MEMORY_MIB) throw new Error("memoryMiB");
   if (r.pr !== undefined && (!Number.isInteger(r.pr) || r.pr < 1)) throw new Error("pr");
-  return { runId: r.runId, repo: r.repo, sha: r.sha, job: r.job, memoryMiB: r.memoryMiB, ...(r.pr === undefined ? {} : { pr: r.pr }) };
+  if (r.waitedMs !== undefined && (!Number.isInteger(r.waitedMs) || r.waitedMs < 0 || r.waitedMs > 24 * 3600_000)) throw new Error("waitedMs");
+  return { runId: r.runId, repo: r.repo, sha: r.sha, job: r.job, memoryMiB: r.memoryMiB, ...(r.pr === undefined ? {} : { pr: r.pr }), ...(r.waitedMs === undefined ? {} : { waitedMs: r.waitedMs }) };
 }
 
 /**
