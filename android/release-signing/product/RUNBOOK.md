@@ -240,7 +240,7 @@ Each runs as `node android/desktop/pc-ab-device/osdk/build-ops.mts validate --ac
 | 6, 6b | `stage-target-files` | `previousTargetFiles=BASE.zip previousSha256=SHA tree=D/candidate incremental=1796452027 updateChecks=… replacements=[{"entry":"SYSTEM/product/app/MODULE/MODULE.apk","source":APK,"sha256":SHA},…]`; `updateChecks` are the results of the checks of Home and Drive |
 | 6, 6b | `add-img-to-target-files` | `tree=D/candidate otatools=HOST outZip=D/candidate.zip evaluationInputs=FULL/build-inputs` |
 | 6, 6a | `compare-target-files` | `reference=ZIP referenceSha256=SHA candidate=D/candidate.zip candidateSha256=SHA fsckErofs=HOST/bin/fsck.erofs scratch=D/tmp out=D/cmp.json jobs=6` |
-| 6a | `derived-source.mts record` (on the Mac) | `--target T --build 1796452027 --commit COMMIT --from FULL-BUILD --comparison cmp.json --inputs inputs.json` |
+| 6a | `derived-source.mts record` (on the Mac) | `--target T --build 1796452027 --commit COMMIT --from FULL-BUILD --comparison cmp.json --inputs inputs.json`; arm64 also `--compiled record.json`, the record of `recompile-parts` for the repaired colours, which are in the arm64 base image |
 | 8 | `sign-target-files` | `target=T targetFiles=ZIP targetFilesSha256=SHA source=SRC hostTools=HOST session=S work=D/work out=D/signed.zip threads=8` |
 | 9 | `vm-arm64-disk-profile`, started **on gad**, as it reads local files | `targetFiles=D/signed.zip hostTools=HOST seed=AWAI_BOOT_STATE.img out=D/profile`; the seed is the boot-state image that the earlier disks used |
 | 9 | `gbl-build` | `efiRev=COMMIT profile=D/profile/profile.c profileSha256=SHA arch=arm64 artifact=NAME`; no `testAvbKey` |

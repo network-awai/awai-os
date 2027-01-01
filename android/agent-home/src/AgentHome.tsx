@@ -17,6 +17,8 @@ export interface HomeActions {
   openAllApps(): void;
   chooseHome?: () => void;
   linkAccount?: () => void;
+  /** Which buttons of the dock lead somewhere (DockApps.java). Without an answer a button stays. */
+  dock?: { phone?: boolean; camera?: boolean };
 }
 
 type Lang = "ja" | "en";
@@ -65,9 +67,9 @@ function Clock({ t, now, is24Hour }: { t: Copy; now: Date; is24Hour?: string }) 
 function Dock({ t, actions }: { t: Copy; actions: HomeActions }) {
   return (
     <nav className="ah-dock" aria-label={t.dock}>
-      <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("phone")}>{t.phone}</button>
+      {actions.dock?.phone !== false && <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("phone")}>{t.phone}</button>}
       <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("browser")}>{t.browser}</button>
-      <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("camera")}>{t.camera}</button>
+      {actions.dock?.camera !== false && <button type="button" className="ah-dock-item" onClick={() => actions.launchCategory("camera")}>{t.camera}</button>}
       <button type="button" className="ah-dock-item" onClick={actions.openAllApps}>{t.allApps}</button>
     </nav>
   );

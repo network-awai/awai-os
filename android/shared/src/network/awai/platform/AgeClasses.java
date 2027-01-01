@@ -14,6 +14,7 @@ import org.json.JSONObject;
  * app without a row and an app of another publisher are "not approved".
  *
  * <p>The table is {@code android/home/reviewed-age-classes.json}; Home carries it as {@link #ASSET}, under Home's signature.
+ * age_classes.py copies what is read here and turns the link to each approval into yes or no.
  */
 public final class AgeClasses {
     public static final String ASSET = "age-classes.json";
@@ -41,8 +42,7 @@ public final class AgeClasses {
             if (!id.matches("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+") || !signer.matches("[0-9a-f]{64}") || minimum < 0
                     || !"neutral".equals(row.getString("region")) || seen.put(key(id, signer), minimum) != null)
                 throw new SecurityException("age-classes");
-            if (!row.isNull("approval") && row.getString("approval").startsWith("https://"))
-                approved.put(key(id, signer), minimum);
+            if (row.getBoolean("approved")) approved.put(key(id, signer), minimum);
         }
         return new AgeClasses(Collections.unmodifiableMap(approved));
     }

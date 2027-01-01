@@ -41,13 +41,17 @@ test("the browser of the base is judged like an app of Awai's list, and links do
   assert.doesNotMatch(read(shared + "HostActivity.java"), /org\.lineageos\.jelly/);
 });
 
-test("the browser button of Home opens the browser that Android uses for links, and the rule is asked", () => {
-  const host = read(shared + "HostActivity.java");
+test("the browser button of Home opens a browser with a field for the address or the one the person chose, and the rule is asked", () => {
+  const host = read(shared + "HostActivity.java"), dock = read(shared + "DockApps.java");
   const button = host.slice(host.indexOf("public void launchCategory("), host.indexOf("public void chooseHome("));
+  assert.match(button, /String app=DockApps\.target\(HostActivity\.this,category\);\s*try\{if\(app==null\)throw new SecurityException\(\);launchPackage\(app\);\}catch/);
   // A browser's start screen does not declare the default category, so a search for CATEGORY_APP_BROWSER with MATCH_DEFAULT_ONLY finds nothing.
-  assert.match(button, /"browser"\.equals\(category\)\?new Intent\(Intent\.ACTION_VIEW,Uri\.fromParts\("http","",null\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
-  assert.ok(!button.includes("CATEGORY_APP_BROWSER"));
-  assert.match(button, /MATCH_DEFAULT_ONLY\);if\(r==null\)throw new SecurityException\(\);launchPackage\(r\.activityInfo\.packageName\)/);
+  assert.match(dock, /"browser"\.equals\(category\) \? new Intent\(Intent\.ACTION_VIEW, Uri\.fromParts\("http", "", null\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
+  assert.ok(!dock.includes("CATEGORY_APP_BROWSER"));
+  const target = dock.slice(dock.indexOf("static String target("), dock.indexOf("private static boolean app("));
+  assert.match(target, /resolveActivity\(question, PackageManager\.MATCH_DEFAULT_ONLY\)/);
+  // A browser that is missing or switched off has no start screen for this question.
+  assert.match(target, /LaunchRule\.browser\(app, packages\.getLaunchIntentForPackage\(LaunchRule\.BASE_BROWSER\) != null\)/);
   assert.ok(!button.includes("startActivity("), "only launchPackage starts the app, after the rule");
 });
 

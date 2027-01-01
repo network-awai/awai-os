@@ -42,6 +42,7 @@ function sources(srcDir:string):Plugin {
       swap("[log, setLog] = useState(false)","[log, setLog] = useState(globalThis.firstLog ?? false)");
       return {contents:code+"\nexport {"+inner.join(",")+"};",loader:"tsx"};
     });
+    b.onLoad({filter:/AgentHome\.tsx$/},a=>({contents:fs.readFileSync(a.path,"utf8")+"\nexport {COPY,Dock};",loader:"tsx"}));
     b.onLoad({filter:/ConversationSearch\.tsx$/},a=>({contents:fs.readFileSync(a.path,"utf8")+
       "\nexport {Matches,SavedMatches};",loader:"tsx"}));
     b.onLoad({filter:/SavedConversation\.tsx$/},a=>({contents:fs.readFileSync(a.path,"utf8")+
@@ -53,6 +54,7 @@ function sources(srcDir:string):Plugin {
       export {OsdkProvider} from "@osdk/react";
       export {createClient} from "@osdk/client";
       export * from "./SessionHome.tsx";
+      export {COPY,Dock} from "./AgentHome.tsx";
       export * from "./ConversationSearch.tsx";
       export * from "./SavedConversation.tsx";
       export * from "./LauncherWatch.tsx";

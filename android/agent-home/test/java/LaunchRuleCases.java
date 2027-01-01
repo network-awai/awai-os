@@ -39,6 +39,13 @@ public final class LaunchRuleCases {
             for (String other : new String[] {"org.lineageos.glimpse", "org.lineageos.jelly.other", "com.android.settings", ""})
                 same(other + ", " + who, Outcome.OPEN, LaunchRule.decide(LaunchRule.judges(other, false), true, null, who));
         }
+        // The browser button: {the app for links, the browser of the base is there, what opens}.
+        for (Object[] row : new Object[][] {
+                {"network.awai.burauza", true, "org.lineageos.jelly"}, {"network.awai.burauza", false, "network.awai.burauza"},
+                {"org.example.browser", true, "org.example.browser"}, {"org.example.browser", false, "org.example.browser"},
+                {"org.lineageos.jelly", true, "org.lineageos.jelly"},
+                {"android", true, "org.lineageos.jelly"}, {"android", false, "android"}, {null, true, "org.lineageos.jelly"}, {null, false, null}})
+            same("browser button, links with " + row[0] + ", base " + row[1], row[2], LaunchRule.browser((String) row[0], (Boolean) row[1]));
         // Control: the old rule kept an adult out of an app of the system image.
         if (before(true) || LaunchRule.decide(true, true, null, Declared.ADULT) != Outcome.OPEN) {
             failed++; System.out.println("control: the old rule and the new one agree about an adult");

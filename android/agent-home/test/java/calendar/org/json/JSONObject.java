@@ -3,7 +3,7 @@ package org.json;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Reads the plain JSON of the lists: objects, arrays, strings without escapes, whole numbers and null. */
+/** Reads the plain JSON of the lists: objects, arrays, strings without escapes, whole numbers, true, false and null. */
 public class JSONObject {
     private final Map<String, Object> values = new HashMap<>();
 
@@ -23,6 +23,10 @@ public class JSONObject {
     public boolean isNull(String key) { return values.get(key) == null; }
     public String getString(String key) throws JSONException { return get(key).toString(); }
     public long getLong(String key) throws JSONException { return Long.parseLong(getString(key)); }
+    public boolean getBoolean(String key) throws JSONException {
+        if (get(key) instanceof Boolean value) return value;
+        throw new JSONException(key);
+    }
     public JSONArray getJSONArray(String key) throws JSONException { return (JSONArray) get(key); }
     public JSONArray optJSONArray(String key) { return (JSONArray) values.get(key); }
 
@@ -67,6 +71,7 @@ public class JSONObject {
             }
             while (at < text.length() && Character.isLetterOrDigit(text.charAt(at))) at++;
             String word = text.substring(start, at);
+            if (word.equals("true") || word.equals("false")) return Boolean.valueOf(word);
             return word.equals("null") ? null : Long.valueOf(word);
         }
     }

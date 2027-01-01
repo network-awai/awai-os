@@ -5,7 +5,7 @@ Never installs on a device. Outputs stay in the task's .agent-output directory b
 """
 import argparse, base64, hashlib, json, math, os, pathlib, shutil, subprocess, time, zipfile, re, urllib.parse
 import sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import store_keychain
+import age_classes, store_keychain
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # AWAI-3882: the publisher is defined once in store/catalog-source/series-apps.json and
@@ -779,7 +779,7 @@ def main():
             for name in ('store-root.der','keys.txt','keys.sig'):
                 if args.key_list:shutil.copyfile(args.key_list/name,staged_assets/name)
             if not args.key_list:print('NOTE: this Home has no --key-list, so it refuses every app of the Store (AWAI-4261)',file=sys.stderr)
-            shutil.copyfile(args.age_classes or ROOT/'android/home/reviewed-age-classes.json',staged_assets/'age-classes.json')
+            (staged_assets/'age-classes.json').write_text(age_classes.shipped((args.age_classes or ROOT/'android/home/reviewed-age-classes.json').read_text()))
             connect="connect-src https://relay.awai.network "+' '.join(s['origin'] for s in sources)
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'",connect)
             html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)

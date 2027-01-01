@@ -849,6 +849,24 @@
     }
    ]
   },
+  "external/drm_hwcomposer-upstream": {
+   "patches": [
+    {
+     "patch": "android/desktop/vm-arm64/patches/drm-hwcomposer-upstream-2d-send-frames.patch",
+     "sha256": "84aa42cc9f21429b5283165208b0e7869a05f8d45ec2f4b50cd9600c82f6008a",
+     "origin": "applied by vm-arm64; written for Awai"
+    }
+   ]
+  },
+  "external/minigbm-upstream": {
+   "patches": [
+    {
+     "patch": "android/desktop/vm-arm64/patches/minigbm-upstream-2d-real-format.patch",
+     "sha256": "99fb34b89e667ca3031c3eb5e709485e5f4eb59df957ab19a08bcf460a4588bf",
+     "origin": "applied by vm-arm64; written for Awai"
+    }
+   ]
+  },
   "external/zstd": {
    "patches": [
     {

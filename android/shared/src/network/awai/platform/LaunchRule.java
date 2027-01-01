@@ -25,6 +25,18 @@ public final class LaunchRule {
     public static boolean judges(String id, boolean inAwaiList) { return inAwaiList || BASE_BROWSER.equals(id); }
 
     /**
+     * Which browser the button of Home opens. Burauza opens the links of other apps, but its start screen has no field for an address yet,
+     * so the button opens the browser of the base in its place. A browser that the person chose stays the one that opens.
+     *
+     * @param links the app that Android uses for links, or null; "android" is Android's list to choose from
+     * @param base the browser of the base is installed and switched on
+     */
+    public static String browser(String links, boolean base) {
+        boolean chosen = links != null && !links.equals("android") && !links.equals("network.awai.burauza");
+        return base && !chosen ? BASE_BROWSER : links;
+    }
+
+    /**
      * @param listed the answer of judges(); Android's other apps open for everybody
      * @param system the app is part of the signed system image (Android accepts an update of it from the same signer only)
      * @param reviewedMinimum the approved age class of this app, or null when nobody approved one
