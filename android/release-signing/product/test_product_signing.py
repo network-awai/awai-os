@@ -457,6 +457,37 @@ class SignArchive(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, message):
                 self.signing(rollbackIndex=stated).rollback_index(misc)
 
+    def test_the_archive_gets_a_neutral_path_of_the_avb_key_and_its_helper(self):
+        import io
+        import zipfile
+        signing, made = self.signing(threads=1), io.BytesIO()
+        signing.rollback = 5
+        with zipfile.ZipFile(made, "w") as z:
+            z.writestr("META/apexkeys.txt", "")
+        with zipfile.ZipFile(made) as archive:
+            args = signing.arguments(archive)
+        value = lambda name: args[args.index(name) + 1]
+        self.assertEqual(value("--avb_vbmeta_key"), "product-signing/public/avb.pem")
+        self.assertEqual(value("--avb_vbmeta_extra_args"), "--signing_helper=product-signing/bin/awai-sign-avb --rollback_index 5")
+        self.assertEqual(value("--avb_apex_extra_args"), "--signing_helper=/w/bin/awai-sign-avb")  # is not written into the archive
+
+    def test_a_path_of_the_build_host_under_meta_is_found(self):
+        import io
+        import zipfile
+        import sign_target_files
+        def found(files, paths=("/w/one",)):
+            made = io.BytesIO()
+            with zipfile.ZipFile(made, "w") as z:
+                for name, text in files.items():
+                    z.writestr(name, text)
+            with zipfile.ZipFile(made) as archive:
+                return sign_target_files.build_host_paths(archive, paths)
+        clean = {"META/misc_info.txt": "avb_vbmeta_key_path=product-signing/public/avb.pem\n", "META/file_contexts.bin": "/mnt/user /data/app"}
+        self.assertEqual(found(clean), {})
+        self.assertEqual(found({**clean, "META/misc_info.txt": "avb_vbmeta_key_path=/home/a/x.pem\n"}), {"META/misc_info.txt": "/home/"})
+        self.assertEqual(found({**clean, "META/other/list.txt": "a=/w/one/public"}), {"META/other/list.txt": "/w/one"})
+        self.assertEqual(found({"SYSTEM/build.prop": "/home/a"}), {})  # the images have their own check
+
     def test_an_app_without_the_signer_of_its_publisher_stops_the_run_first(self):
         import io
         import zipfile
