@@ -119,7 +119,8 @@ approval when Home has a different signer. The agenda preview also requires
 Android's existing signature permission `READ_AGENDA`. Home omits the preview
 when Android denies that permission.
 
-Every Home build carries the reviewed list `reviewed-calendar-approvals.json` from Home's sources.
+Every build of Home and of the Store carries the reviewed list `reviewed-calendar-approvals.json` from Home's sources,
+because each of them checks the calendar before it opens it.
 Use the final signed artifact's digest for new approvals. Store verifies the exact bundled
 version, digest, size and signer against its signed catalog and checks the
 actual APK requests no permissions. Ordinary Android apps outside the Store

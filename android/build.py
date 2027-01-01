@@ -756,6 +756,8 @@ def main():
             # Exactly the origin declared by torihiki.js; HostActivity.torihikiRead/torihikiTx narrow it to the declared routes.
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://torihiki-node.04-feasts-minded.workers.dev")
             (staged_assets/'index.html').write_text(html)
+        if kind in ('home','store'): # both open the Store's calendar only when that very file is on this list (AccountGate.isApprovedCalendar)
+            shutil.copyfile(ROOT/'android'/'home'/'reviewed-calendar-approvals.json',staged_assets/'calendar-approvals.json')
         if kind=='home':
             agent_home_bundle = generated/'agent-home.js'
             if not agent_home_bundle.is_file() or agent_home_bundle.stat().st_size == 0:
@@ -778,8 +780,6 @@ def main():
                 if args.key_list:shutil.copyfile(args.key_list/name,staged_assets/name)
             if not args.key_list:print('NOTE: this Home has no --key-list, so it refuses every app of the Store (AWAI-4261)',file=sys.stderr)
             shutil.copyfile(args.age_classes or ROOT/'android/home/reviewed-age-classes.json',staged_assets/'age-classes.json')
-            # Home opens the calendar of the Store only when that very file is on this list (AccountGate.isApprovedCalendar).
-            shutil.copyfile(ROOT/'android'/'home'/'reviewed-calendar-approvals.json',staged_assets/'calendar-approvals.json')
             connect="connect-src https://relay.awai.network "+' '.join(s['origin'] for s in sources)
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'",connect)
             html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)
