@@ -1,4 +1,5 @@
-// Shared helper for the ontologies of the apps that live in this repository (AWAI-4687).
+// Shared helper for the ontologies of the apps listed in app-ontologies.mts (AWAI-4687). The other apps in this
+// repository have ontologies that do not use it.
 //
 // The app directories have no node_modules, so <app>/osdk/ontology.mts imports this file by relative path and
 // @osdk/maker resolves from here. Object types and state-changing operations go into the compiled ontology.json.
