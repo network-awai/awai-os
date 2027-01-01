@@ -55,6 +55,21 @@ is built again. The output below is only read. Commit the new entries first: SHA
 the lock, and these files in the source record; the build
 starts only when the source equals them.
 
+### The colours of a screen without 3D (AWAI-4861)
+
+The VM's screen has no 3D. There, the kernel creates every simple buffer as BGRX, and Android writes RGBA into it, so red and blue
+were swapped. Two [patches](patches) repair it: the graphics library creates the buffer with its real format, and the composer
+waits for a frame and sends it before it is shown, which the kernel then no longer does by itself. Nothing changes with 3D or
+with another driver. The profile `vm-arm64` applies both, and only the arm64 source record has them. The PC image was built
+without them; its next full build takes them too.
+
+Full build 1796452014 is older than the patches. `build-ops` `recompile-parts` makes its files again without a mount and without a new build:
+
+1. It runs the 164 recorded commands of the two projects as they are. All 346 outputs, and the four files in the archive, have to be the same files. The archive is checked against its SHA-256 first.
+2. It applies the patches and runs the commands again. Three files change: the two graphics APEX files and `libminigbm_gralloc_upstream.so`.
+3. `stage-target-files` takes them as `partFiles`, each only in place of the file it was made for.
+4. `derived-source.mts record --compiled record.json` accepts these files for their commit, patch, compiler and proof. Any other difference is still refused.
+
 ## Loader and disk
 
 The VM starts as the PC does: Secure Boot, the Awai GBL, its slot state and TPM rollback counters, then the verified slot.

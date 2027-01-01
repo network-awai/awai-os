@@ -94,6 +94,21 @@ PINNED = {
 """,
     "AirplaneModeSyncPreference.kt": "            getSystemService(BluetoothManager::class.java).adapter.isEnabled\n",
 }
+
+
+def before(patch):
+    """The files a patch changes, as far as it shows them: blank lines up to each hunk, then its old text."""
+    files, lines = {}, []
+    for line in (HERE / "patches" / patch).read_text(encoding="utf-8").splitlines():
+        if line.startswith("--- a/"):
+            lines = files.setdefault(line[6:].split("\t")[0], [])
+        elif line.startswith("@@"):
+            lines.extend([""] * (int(line.split()[1][1:].split(",")[0]) - 1 - len(lines)))
+        elif line.startswith((" ", "-")) and not line.startswith("---"):
+            lines.append(line[1:])
+    return files
+
+
 VERIFIER = f"{STAGER.UPDATER_JAVA}/misc/ReleaseManifestVerifier.java"
 
 
@@ -107,15 +122,32 @@ class StageVmArm64(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             text = CANDIDATE[path].decode() if path in CANDIDATE else PINNED.get(file.name) or added(PATCHES[file.name])
             file.write_text(text, encoding="utf-8")
+        for project, patch, _ in STAGER.PATCHES:
+            for name, lines in before(patch).items():
+                file = self.src / project / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def test_stages_once_and_checks(self):
         with self.assertRaisesRegex(ValueError, "not fully staged"):
             STAGER.run(self.src, True)
-        self.assertEqual(STAGER.run(self.src, False), "changed 21 files")
+        self.assertEqual(STAGER.run(self.src, False), "changed 21 files, applied 2 patches")
         self.assertEqual(STAGER.run(self.src, True), "staged")
         self.assertEqual(STAGER.run(self.src, False), "changed 0 files")
         for path, _, _ in STAGER.EDITS:
             self.assertNotIn('"Generic_x86_64"', (self.src / path).read_text(encoding="utf-8"), path)
+
+    def test_a_screen_without_3d_gets_its_colours(self):
+        STAGER.run(self.src, False)
+        library, composer = (self.src / project for project, _, _ in STAGER.PATCHES)
+        self.assertIn("DRM_IOCTL_VIRTGPU_RESOURCE_CREATE", (library / "virtgpu_virgl.c").read_text(encoding="utf-8"))
+        text = "".join(p.read_text(encoding="utf-8") for p in sorted(composer.rglob("*.cpp")))
+        self.assertIn("DRM_IOCTL_VIRTGPU_TRANSFER_TO_HOST", text)
+        # Another text than the patch was written for stops the run before anything is written.
+        file = library / "virtgpu_virgl.c"
+        file.write_text("other\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "does not apply"):
+            STAGER.run(self.src, False)
 
     def test_the_product_has_a_name_for_people_and_no_bluetooth(self):
         STAGER.run(self.src, False)

@@ -26,7 +26,9 @@
   "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon-minigbm.patch": "changes the board file of lineage_virtio_x86_64; stage-build-candidate writes these settings for this product",
   "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon.patch": "changes the board file and GRUB menu of lineage_virtio_x86_64; stage-build-candidate writes the GPU settings of this product",
   "android/desktop/pc-ab-device/patches/virtio-x86-64-evaluation-product.patch": "changes lineage_virtio_x86_64, the earlier PC product",
-  "android/desktop/target-files/mkbootimg-header-version.patch": "does not apply to the pinned board file (manifest/README.md); ab/boot-image-board.mk sets the header version"
+  "android/desktop/target-files/mkbootimg-header-version.patch": "does not apply to the pinned board file (manifest/README.md); ab/boot-image-board.mk sets the header version",
+  "android/desktop/vm-arm64/patches/drm-hwcomposer-upstream-2d-send-frames.patch": "repairs the colours of the arm64 VM's screen without 3D; this product was built without it, and its next full build takes it (AWAI-4861)",
+  "android/desktop/vm-arm64/patches/minigbm-upstream-2d-real-format.patch": "repairs the colours of the arm64 VM's screen without 3D; this product was built without it, and its next full build takes it (AWAI-4861)"
  },
  "projects": {
   "build/make": {

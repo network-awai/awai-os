@@ -1,8 +1,11 @@
 // AWAI-4953: an image that goes back to a full build shows its commit only while code explains every difference.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { repoBuildSource, repoHistory, sourceReasons, type BuildSource } from "./build-source.mts";
-import { derivedReasons, derivedSource, type Comparison } from "./derived-source.mts";
+import { PARTS, pinnedRevision, type RecompiledPart } from "./recompile-parts.mts";
+import { changedInputs, derivedReasons, derivedSource, type Comparison } from "./derived-source.mts";
 import { AWAI_4953_DECISION, computeInputsDigest, computeTotals } from "./derived-source-decision.mts";
 
 const git = repoHistory();
@@ -83,4 +86,40 @@ test("the AWAI-4953 DesignDecision recomputes to its recorded totals, winner and
   const d = AWAI_4953_DECISION, totals = computeTotals(d.input);
   assert.deepEqual([computeInputsDigest(d.input), totals], [d.expectedInputsDigest, d.expectedTotals]);
   assert.equal(Object.entries(totals).sort((a, b) => b[1] - a[1])[0][0], d.expectedWinner);
+});
+
+test("files compiled again are explained by the record of that step, and by nothing else (AWAI-4861)", () => {
+  const s = repoBuildSource("vm-arm64", "1796452024")!, full = repoBuildSource("vm-arm64", "1796452014")!, part = PARTS["graphics-2d"], H = (c: string) => c.repeat(64);
+  const file = (f: string) => readFileSync(new URL(`../../../../${f}`, import.meta.url), "utf8"), sha = (t: string) => createHash("sha256").update(t).digest("hex");
+  const record = "android/desktop/manifest/source-record-vm-arm64.json", patches = Object.entries(part.projects);
+  // The source of that image with the two patches of today.
+  const then: typeof git = { ...git,
+    text: (c, p) => { if (c !== s.awaiOs) return git.text(c, p); if (patches.some(([, x]) => x === p)) return file(p); const t = git.text(c, p); if (p !== record) return t;
+      const r = JSON.parse(t); for (const [project, patch] of patches) r.projects[project] = { patches: [{ patch, sha256: sha(file(patch)), origin: "x" }] }; return JSON.stringify(r); },
+    blobs: (c, paths) => { const m = new Map(git.blobs(c, paths.filter((p) => !patches.some(([, x]) => x === p)))); if (c === s.awaiOs) for (const [, x] of patches) if (paths.includes(x)) m.set(x, "1".repeat(40)); return m; } };
+  const pins = git.text(s.awaiOs!, "android/desktop/manifest/pinned-manifest.xml"), entries = Object.keys(part.files), same = "VENDOR/lib64/hw/mapper.minigbm_upstream.so";
+  const compiled: RecompiledPart = { schema: "awai.recompiled-part.v1", part: "graphics-2d", targetFilesSha256: full.targetFilesSha256!,
+    projects: patches.map(([project, patch]) => ({ project, commit: pinnedRevision(pins, project), patch, patchSha256: sha(file(patch)) })),
+    compiler: { path: "prebuilts/clang/host/linux-x86/clang-r596125/bin/clang++", sha256: H("c") }, commands: { run: 164, sha256: H("d") }, unchanged: { outputs: 346, different: 0 },
+    files: entries.map((entry) => ({ entry, was: H("a"), without: H("a"), sha256: entry === same ? H("a") : H("b") })) };
+  const image = (project: string) => entries.find((e) => part.files[e as keyof typeof part.files].startsWith(`${project}/`))!;
+  const good = changed(s, (d) => { d.compiled = compiled;
+    for (const e of entries) if (e !== same) d.differences.push({ path: e, causes: [{ cause: "compiled again with a patch", shown: [] }], was: H("a"), sha256: H("b") });
+    for (const c of changedInputs("vm-arm64", full.awaiOs!, s.awaiOs!, then)) { const p = patches.find(([q, x]) => c.input === x || c.input.startsWith(`projects/${q}`)); if (p) d.inputs.push({ ...c, image: image(p[0]), why: "the colours of a screen without 3D" }); } });
+  const say = (edit: (d: NonNullable<BuildSource["derived"]>) => void) => derivedReasons(changed(good, edit), repoBuildSource, then).join("\n");
+  assert.equal(say(() => {}), "");
+  assert.match(say((d) => { delete d.compiled; }), /nothing explains the difference in VENDOR\/apex/);
+  assert.match(say((d) => { d.compiled!.targetFilesSha256 = H("0"); }), /not compiled from the archive of/);
+  assert.match(say((d) => { d.compiled!.projects[0].commit = "0".repeat(40); }), /not compiled from its pinned commit/);
+  assert.match(say((d) => { d.compiled!.projects[0].patchSha256 = H("0"); }), /another patch than the source has/);
+  assert.match(say((d) => { d.compiled!.projects.pop(); }), /that project was not compiled again/);
+  assert.match(say((d) => { d.compiled!.compiler.sha256 = ""; }), /compiler or its commands are not recorded/);
+  assert.match(say((d) => { d.compiled!.unchanged.different = 1; }), /without the patch the files were not the same/);
+  assert.match(say((d) => { d.compiled!.files[0].without = H("0"); }), /no proof for VENDOR/);
+  assert.match(say((d) => { d.compiled!.files[0].entry = "VENDOR/bin/sh"; }), /no proof for VENDOR\/bin\/sh/);
+  assert.match(say((d) => { d.differences.at(-1)!.sha256 = H("0"); }), /nothing explains the difference in VENDOR/);
+  assert.match(say((d) => { d.differences.at(-1)!.was = H("0"); }), /nothing explains the difference in VENDOR/);
+  assert.match(say((d) => { d.differences.pop(); }), /compiled again and is unchanged in the image/);
+  assert.match(say((d) => { d.differences.push({ path: "VENDOR/lib64/libgbm_mesa.so", causes: [{ cause: "compiled again with a patch", shown: [] }], was: H("a"), sha256: H("b") }); }), /nothing explains the difference in VENDOR\/lib64\/libgbm_mesa\.so/);
+  assert.match(say((d) => { d.inputs.pop(); }), /changed since 1796452014 and the record does not say/);
 });

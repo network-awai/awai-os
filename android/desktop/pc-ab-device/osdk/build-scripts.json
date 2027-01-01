@@ -548,6 +548,18 @@
       "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
     },
     {
+      "path": "android/desktop/pc-ab-device/test_launcher_bar.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_pc_vm_net.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
       "path": "android/desktop/pc-ab-device/test_relocate_userdata.py",
       "disposition": "test",
       "before": "not-an-operation",
