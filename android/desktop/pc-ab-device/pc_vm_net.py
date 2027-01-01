@@ -3,10 +3,12 @@
 """AWAI-4953: the false internet of the virtual PC, without root and without a network namespace.
 
 QEMU's own network stays closed (restrict=on). Two things are added to it, and nothing else leaves the VM:
-  dns DIR             gets every packet of the guest from a QEMU filter, answers DNS itself with FRONT and passes the rest on. It answers DHCP
+  dns DIR HOSTS       gets every packet of the guest from a QEMU filter, answers DNS itself and passes the rest on. It answers DHCP
                       too: a closed QEMU network names no gateway and no DNS server, and Android then asks nobody anything
-  conn PORT DIR HOSTS one connection of the guest to FRONT (QEMU starts it, stdin is the connection). It writes down the host name
-                      of the TLS hello or of the HTTP request. Only the hosts in HOSTS are carried to their real address
+  conn PORT DIR HOST  one connection of the guest (QEMU starts it, stdin is the connection). It writes down the host name
+                      of the TLS hello or of the HTTP request. Only HOST is carried to its real address
+Each host that is carried has an address of its own, and every other name has FRONT, where nothing is carried. A browser uses an open
+connection again for another name with the same address and certificate, and this program sees only the first name.
 DIR/net.jsonl has one line for each name and each connection. A connection to a bare address is not carried and not written down here;
 DIR/net.pcap has it."""
 import json
@@ -26,6 +28,11 @@ def carried_hosts(always, allow=None):
     if allow is not None and (allow not in ON_REQUEST or not always):
         raise ValueError(f"this network does not open {allow}")
     return [*always.split("+"), *([allow] if allow else [])] if always else []
+
+
+def addresses(hosts):
+    """Carried host -> its address in the VM."""
+    return {host: f"198.18.0.{101 + i}" for i, host in enumerate(hosts)}
 
 
 def note(directory, **row):
@@ -67,10 +74,10 @@ def datagram(source, port, target, to, payload):
     return head[:10] + struct.pack(">H", checksum(head)) + head[12:] + segment
 
 
-def answer(frame, asked):
-    """The frame that goes back: an A question gets FRONT, any other type no record."""
-    _, kind, udp, query = asked
-    record = b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 60, 4) + socket.inet_aton(FRONT) if kind == 1 else b""
+def answer(frame, asked, places={}):
+    """The frame that goes back: an A question gets the address of the host or FRONT, any other type no record."""
+    name, kind, udp, query = asked
+    record = b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 60, 4) + socket.inet_aton(places.get(name, FRONT)) if kind == 1 else b""
     reply = query[:2] + b"\x81\x80" + struct.pack(">HHHH", 1, bool(record), 0, 0) + query[12:] + record
     port = struct.unpack_from(">H", frame, udp)[0]
     return frame[6:12] + frame[:6] + b"\x08\x00" + datagram(socket.inet_aton(SERVER), 53, frame[26:30], port, reply)
@@ -98,7 +105,7 @@ def lease(frame):
     return b"\xff" * 6 + b"\x52\x55" + gateway + b"\x08\0" + datagram(gateway, 67, b"\xff" * 4, 68, reply)
 
 
-def dns(directory):
+def dns(directory, places):
     """QEMU connects three times: the guest's packets, those that go on, those that go back. Ends with QEMU."""
     listeners = []
     os.chdir(directory)
@@ -119,7 +126,7 @@ def dns(directory):
         asked = question(frame)
         if asked:
             note(directory, kind="dns", host=asked[0], type=asked[1])
-        own = answer(frame, asked) if asked else lease(frame)
+        own = answer(frame, asked, places) if asked else lease(frame)
         frame = own or frame
         (back if own else onward).sendall(struct.pack(">I", len(frame)) + frame)
 
@@ -151,7 +158,7 @@ def pump(source, target):
         pass
 
 
-def conn(port, directory, carried):
+def conn(port, directory, carried=None):
     guest = socket.socket(fileno=0)
     guest.settimeout(20)
     data = guest.recv(65536)
@@ -167,8 +174,8 @@ def conn(port, directory, carried):
             break
         data += more
     name = server_name(data)
-    note(directory, kind="tls", host=name, carried=name in carried)
-    if name in carried:
+    note(directory, kind="tls", host=name, carried=bool(name) and name == carried)
+    if name and name == carried:
         with socket.create_connection((name, 443), timeout=10) as server:
             server.settimeout(90)  # the relay for account links is silent for up to 30 s
             guest.settimeout(90)
@@ -179,9 +186,9 @@ def conn(port, directory, carried):
 
 if __name__ == "__main__":
     if sys.argv[1] == "dns":
-        dns(sys.argv[2])
+        dns(sys.argv[2], addresses(sys.argv[3].split("+")))
     else:
         try:
-            conn(int(sys.argv[2]), sys.argv[3], set(sys.argv[4].split("+")))
+            conn(int(sys.argv[2]), *sys.argv[3:])
         except OSError as error:
             note(sys.argv[3], kind="error", port=int(sys.argv[2]), error=str(error)[:80])
