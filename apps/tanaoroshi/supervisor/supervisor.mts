@@ -503,9 +503,8 @@ export async function worktrees(only?: string): Promise<{ list: Worktree[]; stas
   return { list, stashes };
 }
 
-const GAD = `df -Pk / | tail -1 | awk '{print $2,$4}'; find "$HOME" -xdev -name .git -type f -not -path '*/.gitlibs/*' -not -path '*/node_modules/*' -exec grep -l '/worktrees/' {} + 2>/dev/null | grep -v mithril`;
 async function disks(before: Record<string, string>) {
-  const mac = await run("df", ["-Pk", "/System/Volumes/Data"]), gad = await run("ssh", ["-n", "-o", "ConnectTimeout=10", "gad@gad", GAD], 90000);
+  const mac = await run("df", ["-Pk", "/System/Volumes/Data"]), gad = await run("ssh", ["-n", "-o", "ConnectTimeout=10", "gad@gad", dc.GAD_DISK_SCRIPT], 90000);
   const kib = (s: string | undefined) => (s && Number.isFinite(Number(s)) ? Math.round((Number(s) / 1048576) * 10) / 10 : null);
   const m = mac.out.split("\n").at(-1)?.split(/\s+/) ?? [], g = gad.out.split("\n"), gd = g[0]?.split(" ") ?? [];
   return { disks: [{ id: "mac", name: "Mac の内蔵 SSD", freeGiB: kib(m[3]), sizeGiB: kib(m[1]) }, { id: "gad", name: "gad の内蔵 SSD", freeGiB: kib(gd[1]), sizeGiB: kib(gd[0]) }]
@@ -765,14 +764,7 @@ async function scoreAll(only?: string[]): Promise<{ snapshot: dc.Snapshot; diff:
   snapshot.hosts.sort((a, b) => a.host.localeCompare(b.host));
   const file = join(state(), "consumers.json"), prevFile = join(state(), "consumers.prev.json");
   const prev = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as dc.Snapshot : null;
-  // A partial run (--host) replaces only the volumes it looked into, is compared only with those, and leaves the rest of the snapshot.
-  const seen = new Set(snapshot.consumers.map((c) => c.volume)), part = (x: dc.Snapshot) => ({ ...x, volumes: x.volumes.filter((v) => seen.has(v.id)), consumers: x.consumers.filter((c) => seen.has(c.volume)) });
-  const d = dc.diff(prev && only ? part(prev) : prev, only ? part(snapshot) : snapshot);
-  const merged: dc.Snapshot = prev && only ? { at, hosts: [...prev.hosts.filter((x) => !snapshot.hosts.some((n) => n.host === x.host)), ...snapshot.hosts],
-    volumes: [...prev.volumes.filter((v) => !snapshot.volumes.some((n) => n.id === v.id)), ...snapshot.volumes],
-    reserves: [...(prev.reserves ?? []).filter((r) => !(snapshot.reserves ?? []).some((n) => n.host === r.host)), ...(snapshot.reserves ?? [])],
-    images: [...(prev.images ?? []).filter((i) => !snapshot.hosts.some((n) => n.reachable && dc.hosts().some((h) => h.id === n.host && h.host === i.host && h.probes.some((p) => p.startsWith("i|"))))), ...(snapshot.images ?? [])],
-    uses: [...(prev.uses ?? []).filter((u) => !(snapshot.uses ?? []).some((n) => n.host === u.host)), ...(snapshot.uses ?? [])], consumers: [...prev.consumers.filter((c) => !seen.has(c.volume)), ...snapshot.consumers] } : snapshot;
+  const { merged, diff: d } = dc.mergeSnapshots(prev, snapshot, dc.hosts(), only);
   if (prev) writeFileSync(prevFile, JSON.stringify(prev), { mode: 0o600 });
   const decided = dc.decideAll(merged);
   writeFileSync(file + ".tmp", JSON.stringify(decided), { mode: 0o600 }); renameSync(file + ".tmp", file);
@@ -858,25 +850,24 @@ const SERVICES = '/etc/systemd /home/*/.config/systemd /root/.config/systemd /et
  *  of a oneshot service, 2026-12-25). It prints the volume's
  *  free KiB before and after (for a folder in an image file: of the volume that holds the image), and the KiB in smaller hard-linked files that the removal does not free. */
 export const REMOVE_CHECK = (idleHours: number, services = SERVICES) => `p="$1"; [ -d "$p" ] && [ ! -L "$p" ] || { echo gone; exit 3; }
-o=$(dirname "$p"); case "$o" in /root|/home/*/*|/Users/*/*) ;; /home/*|/Users/*) o="$p";; esac; [ "$o" = /root ] && o="$p"; for u in ${services}; do [ -e "$u" ] || continue
-  if grep -rhF -- "$o" "$u" 2>/dev/null | awk -v o="$o" '{s=$0; while (i=index(s, o)) {c=substr(s, i+length(o), 1); if (c !~ /[A-Za-z0-9._-]/) f=1; s=substr(s, i+length(o))}} END {exit !f}'; then echo "a service names its folder"; exit 9; fi; done
-if [ -n "$(find "$p" -maxdepth 2 -mmin -${idleHours * 60} -print -quit 2>/dev/null)" ]; then echo recent; exit 4; fi
+o=$(dirname "$p"); case "$o" in /root|/home/*/*|/Users/*/*) ;; /home/*|/Users/*) o="$p";; esac; [ "$o" = /root ] && o="$p"
+PY=$(command -v python3 2>/dev/null || echo /usr/bin/python3)
 mounts=$(mount 2>/dev/null); [ -n "$mounts" ] || { echo "mounts unknown"; exit 7; }
 case "$mounts" in *" on $p "*|*" on $p/"*) echo mounted; exit 7;; esac
-if [ -n "$(find "$p" -xdev -type f -links +1 -size +1M -print -quit 2>/dev/null)" ]; then echo shared; exit 6; fi
 command -v lsof >/dev/null || { echo "open files unknown"; exit 5; }
 open=$(lsof -nP 2>/dev/null); [ -n "$open" ] || { echo "open files unknown"; exit 5; }
 if printf '%s\\n' "$open" | awk -v p="$p" 'index($0, p) {f=1} END {exit !f}'; then echo open; exit 5; fi
-# The same folder may be bind-mounted under another name, and a process may hold it open there (Linux).
+res=$("$PY" -I - "$p" "${idleHours}" "$o" ${services} <<'PY'
+${dc.REMOVE_PY}
+PY
+); rc=$?; [ "$rc" -eq 0 ] || { printf '%s\\n' "$res"; exit "$rc"; }; linked="$res"
 trim=''; if [ -r /proc/self/mountinfo ]; then
   aliases=$(awk -v p="$p" '{split($0, h, " - "); split(h[2], t, " "); d[NR]=$3; r[NR]=$4; m[NR]=$5; n=NR; q=($5=="/" ? "" : $5); if (index(p"/", q"/")==1 && length($5)>=best) {best=length($5); w=NR}}
     END {q=(m[w]=="/" ? "" : m[w]); s=(r[w]=="/" ? "" : r[w]) substr(p, length(q)+1); for (i=1; i<=n; i++) if (i!=w && d[i]==d[w]) {x=(r[i]=="/" ? "" : r[i]);
       if (r[i]==s || index(r[i], s"/")==1) print m[i]; else if (index(s, x"/")==1) print (m[i]=="/" ? "" : m[i]) substr(s, length(x)+1)}}' /proc/self/mountinfo)
   if [ -n "$aliases" ] && printf '%s\\n' "$aliases" | { r=1; while IFS= read -r a; do printf '%s\\n' "$open" | awk -v p="$a" 'index($0, p) {f=1} END {exit !f}' && r=0; done; exit $r; }; then echo "open under another mount"; exit 5; fi
-  # In an image file (loop device) the host gains space only when the filesystem gives the freed blocks back.
-  src=$(df -P "$p" 2>/dev/null | awk 'NR==2 {print $1}'); case "$src" in /dev/loop*) trim=$(df -P "$p" | awk 'NR==2 {print $6}'); back=$(losetup -nO BACK-FILE "$src" 2>/dev/null);; esac
+  src=$(df -P "$p" 2>/dev/null | awk 'NR==2 {print $1}'); case "$src" in /dev/loop*) trim=$(df -P "$p" | awk 'NR==2 {print $6}'); back=$(cat "/sys/block/\${src#/dev/}/loop/backing_file" 2>/dev/null);; esac
 fi
-linked=$(find "$p" -xdev -type f -links +1 -exec du -k {} + 2>/dev/null | awk '{s+=$1} END {print s+0}')
 avail() { df -Pk "$1" 2>/dev/null | awk 'NR==2 {print $4}'; }
 up=$(dirname "$p"); [ -n "$trim" ] && [ -f "$back" ] && up=$(dirname "$back"); before=$(avail "$up")
 rm -rf -- "$p" || { echo "remove failed"; exit 8; }
