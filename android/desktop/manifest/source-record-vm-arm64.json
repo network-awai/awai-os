@@ -307,7 +307,7 @@
     },
     {
      "path": "awai-standard-apps/AwaiStandardBurauza.apk",
-     "sha256": "2cc876e91553e9c156d8e6ee1bce35a04ce9f684810c66ebb5b9baeb1d09a11e",
+     "sha256": "6b9febb542d1d7c2fa2e7c697818f23c1201a94a79322461ca22c792f96001c0",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -367,7 +367,7 @@
     },
     {
      "path": "awai-standard-apps/SHA256SUMS",
-     "sha256": "6f88eec5c69ae92077df9285adebb65854b8d8afc06bb49539ce5c4446980ec6",
+     "sha256": "5a1a593806909408b8f02186d5ed23bfee937b185104903f7f554579f13f42f6",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -382,7 +382,7 @@
     },
     {
      "path": "awai-standard-apps/receipt.json",
-     "sha256": "849c1c87acd92f888dc39f458ab8c1d6d5e3b9ff4e1dfdaf64c3fbafa0d732c4",
+     "sha256": "49d5820d44b006a68aaa7f1b1ae295b070538db3f0a3a6160fc5b24f8e680c8d",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
