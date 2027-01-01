@@ -77,6 +77,19 @@ test("the age group during a slow, an overtaken and a failed read, and after the
   }
 });
 
+test("the calendar added from the Store opens from Home and from the Store, and only the reviewed file does", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "calendar-"));
+  const stubs = file("java/calendar/");
+  try {
+    execFileSync("javac", ["--release", "17", "-encoding", "UTF-8", "-d", dir, "-sourcepath", stubs,
+      ...["AccountGate", "AgeClasses", "Integrity", "LaunchRule"].map((name) => file(`${shared}${name}.java`)),
+      path.join(stubs, "network", "awai", "platform", "CalendarCases.java")]);
+    assert.equal(execFileSync("java", ["-cp", dir, "network.awai.platform.CalendarCases"], { encoding: "utf8", timeout: 60_000 }).trim(), "OK");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("a tap during the first read says that Home is reading, and opens the app only through the rule", () => {
   const provider = read(home + "LaunchRuleProvider.java");
   assert.match(provider, /reading \? ClosedApp\.READING : ClosedApp\.sentence\(context, why\)/);
