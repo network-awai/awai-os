@@ -492,8 +492,7 @@ export function cleanRun(d: QueueDeps, runId: string, why: string): void {
 
 /** Puts a request in the queue. The same job of the same commit keeps the place of a client that went away. */
 export function takeTicket(d: QueueDeps, r: CiRequest): Ticket {
-  const now = d.now();
-  const { waitedMs = 0, ...job } = r;
+  const now = d.now(), { waitedMs = 0, ...job } = r;
   let requestedAtMs = now - waitedMs;
   for (const t of readTickets(d)) {
     const gone = t.state === "left" || (t.state === "waiting" && !d.alive(t.holder));
