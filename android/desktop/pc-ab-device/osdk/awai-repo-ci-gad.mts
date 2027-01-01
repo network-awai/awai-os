@@ -538,7 +538,7 @@ export function parseRequest(raw: string): CiRequest {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.repo) || !/^[0-9a-f]{40}$/.test(r.sha) || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(r.job)) throw new Error("request");
   if (!Number.isInteger(r.memoryMiB) || r.memoryMiB < MIN_JOB_MEMORY_MIB || r.memoryMiB > JOB_MEMORY_MIB) throw new Error("memoryMiB");
   if (r.pr !== undefined && (!Number.isInteger(r.pr) || r.pr < 1)) throw new Error("pr");
-  if (r.waitedMs !== undefined && (!Number.isInteger(r.waitedMs) || r.waitedMs < 0 || r.waitedMs > 24 * 3600_000)) throw new Error("waitedMs");
+  if (r.waitedMs !== undefined && (!Number.isInteger(r.waitedMs) || r.waitedMs < 0 || r.waitedMs > 48 * 3600_000)) throw new Error("waitedMs");
   return { runId: r.runId, repo: r.repo, sha: r.sha, job: r.job, memoryMiB: r.memoryMiB, ...(r.pr === undefined ? {} : { pr: r.pr }), ...(r.waitedMs === undefined ? {} : { waitedMs: r.waitedMs }) };
 }
 

@@ -128,6 +128,18 @@ test("a newer head is asked for every fifth minute, the line is said every minut
   assert.deepEqual(asked, [5, 10]);
 });
 
+test("a command that keeps saying something runs longer than the quiet limit (AWAI-5172)", async () => {
+  assert.equal(await command("bash", ["-c", "for i in 1 2 3 4 5 6 7 8 9 10; do echo moving >&2; sleep 0.2; done; echo done"], 60_000, { idleMs: 1000 }), "done\n");
+});
+
+test("a silent command is ended with its children, and the error says why and how much was sent (AWAI-5172)", async () => {
+  const began = Date.now();
+  // the child holds the pipes, so the error comes only once it is gone too
+  await assert.rejects(command("bash", ["-c", "echo 'x, 12.00 MiB | 1 KiB/s' >&2; sleep 30; true"], 60_000, { idleMs: 500 }), /ended: nothing moved for 0\.5 seconds; 12 MiB sent/);
+  await assert.rejects(command("bash", ["-c", "while :; do echo moving >&2; sleep 0.1; done"], 1000, { idleMs: 60_000 }), /ended: longer than 1 seconds; no size reported/);
+  assert.ok(Date.now() - began < 10_000);
+});
+
 test("the size on its way is read from git's progress", () => {
   assert.equal(progressMiB("Writing objects:  45% (1/2), 12.50 MiB | 500.00 KiB/s\rWriting objects:  90% (2/2), 1.50 GiB | 1.00 MiB/s"), 1536);
   assert.equal(progressMiB("Writing objects: 100% (3/3), 300 bytes | 300.00 KiB/s, done."), null);
