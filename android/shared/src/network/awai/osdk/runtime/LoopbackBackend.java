@@ -148,6 +148,28 @@ public final class LoopbackBackend implements Backend {
     }
 
     @SuppressWarnings("unchecked")
+    @Override public Page listLinkedObjects(OntologyClient client, ObjectTypeSpec sourceType, Object primaryKey,
+                                            String linkApiName, String expectedTargetType, int pageSize, String pageToken) {
+        LinkTypeSpec.Directed directed = client.resolveLink(sourceType.apiName, linkApiName, expectedTargetType);
+        Object pk = LinkOps.validatePrimaryKey(sourceType.apiName, primaryKey);
+        String query = LinkOps.formatLinkQuery(pageSize, pageToken);
+        String path = "/api/v2/ontologies/" + rid(client) + "/objects/" + enc(sourceType.apiName)
+                + "/" + enc(pk) + "/links/" + enc(directed.apiName) + "?" + query;
+        Object out = call("GET", path, null);
+        if (out == null) return new Page(new ArrayList<Map<String, Object>>(), null);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        String next = null;
+        if (out instanceof Map) {
+            Object data = ((Map<String, Object>) out).get("data");
+            if (data instanceof List) for (Object o : (List<Object>) data) if (o instanceof Map) rows.add((Map<String, Object>) o);
+            Object token = ((Map<String, Object>) out).get("nextPageToken");
+            next = token instanceof String ? (String) token : null;
+        }
+        LinkOps.checkSingleRowResponse(directed, rows);
+        return new Page(rows, next);
+    }
+
+    @SuppressWarnings("unchecked")
     @Override public ActionResponse applyAction(OntologyClient client, ActionTypeSpec action, Map<String, Object> params, ActionMode mode, ReturnEditsMode edits) {
         ValidateActionResponse local = action.validate(params, null);
         if (!local.isValid()) return new ActionResponse(local, null);

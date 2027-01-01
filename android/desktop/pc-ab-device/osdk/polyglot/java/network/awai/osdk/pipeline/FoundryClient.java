@@ -4,19 +4,53 @@ package network.awai.osdk.pipeline;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import network.awai.osdk.runtime.ActionTypeSpec;
 import network.awai.osdk.runtime.Backend;
+import network.awai.osdk.runtime.LinkTypeSpec;
+import network.awai.osdk.runtime.ObjectFactory;
 import network.awai.osdk.runtime.ObjectTypeSpec;
 import network.awai.osdk.runtime.OntologyClient;
+import network.awai.osdk.runtime.OntologyObject;
 
 /** Client of awai-os-cicscd-toc. The backend defaults to an in-process MemoryBackend. */
 public final class FoundryClient extends OntologyClient {
     public static final String ONTOLOGY_API_NAME = "awai-os-cicscd-toc";
     public static final List<ObjectTypeSpec> OBJECT_TYPES = Collections.unmodifiableList(Arrays.<ObjectTypeSpec>asList(PipelineRun.SPEC, CiBuildStage.SPEC, CsSecurityGate.SPEC, CdDeliveryCandidate.SPEC, CdDeploymentRollout.SPEC, RobotnixCapabilitySnapshot.SPEC, RobotnixCacheLayer.SPEC, TocBottleneckSnapshot.SPEC, DailyPipelineImprovement.SPEC, PipelinePolicyContract.SPEC, AwaiPrCheckReceipt.SPEC, LegacyPipelineReplacement.SPEC));
     public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(CreateObjectPipelineRunActionRequest.SPEC, ModifyObjectPipelineRunActionRequest.SPEC, CreateObjectCiBuildStageActionRequest.SPEC, CreateObjectCsSecurityGateActionRequest.SPEC, CreateObjectCdDeliveryCandidateActionRequest.SPEC, ModifyObjectCdDeliveryCandidateActionRequest.SPEC, CreateObjectCdDeploymentRolloutActionRequest.SPEC, ModifyObjectCdDeploymentRolloutActionRequest.SPEC, CreateObjectRobotnixCapabilitySnapshotActionRequest.SPEC, CreateObjectRobotnixCacheLayerActionRequest.SPEC, CreateObjectTocBottleneckSnapshotActionRequest.SPEC, CreateObjectDailyPipelineImprovementActionRequest.SPEC, CreateObjectLegacyPipelineReplacementActionRequest.SPEC, ModifyObjectLegacyPipelineReplacementActionRequest.SPEC, ModifyObjectPipelinePolicyContractActionRequest.SPEC, CreateObjectAwaiPrCheckReceiptActionRequest.SPEC, ModifyPipelineExecutionStageActionRequest.SPEC));
+    public static final List<LinkTypeSpec> LINK_TYPES = Collections.unmodifiableList(Arrays.<LinkTypeSpec>asList(
+            new LinkTypeSpec("delivery-candidate-rollouts", "CdDeliveryCandidate", "CdDeploymentRollout", "candidateId", "candidateId", "deploymentRollouts", "deliveryCandidate", true),
+            new LinkTypeSpec("pipeline-run-ci-stages", "PipelineRun", "CiBuildStage", "runId", "runId", "ciStages", "pipelineRun", true),
+            new LinkTypeSpec("pipeline-run-cs-gates", "PipelineRun", "CsSecurityGate", "runId", "runId", "csGates", "pipelineRun", true),
+            new LinkTypeSpec("pipeline-run-delivery-candidates", "PipelineRun", "CdDeliveryCandidate", "runId", "runId", "deliveryCandidates", "pipelineRun", true),
+            new LinkTypeSpec("pipeline-run-robotnix-cache-layers", "PipelineRun", "RobotnixCacheLayer", "runId", "runId", "robotnixCacheLayers", "pipelineRun", true),
+            new LinkTypeSpec("pipeline-run-robotnix-snapshots", "PipelineRun", "RobotnixCapabilitySnapshot", "runId", "runId", "robotnixSnapshots", "pipelineRun", true),
+            new LinkTypeSpec("pipeline-run-toc-snapshots", "PipelineRun", "TocBottleneckSnapshot", "runId", "runId", "tocSnapshots", "pipelineRun", true),
+            new LinkTypeSpec("policy-awai-pr-check-receipts", "PipelinePolicyContract", "AwaiPrCheckReceipt", "policyId", "policyId", "awaiPrCheckReceipts", "policy", true),
+            new LinkTypeSpec("policy-governed-runs", "PipelinePolicyContract", "PipelineRun", "policyId", "policyId", "governedRuns", "policy", true),
+            new LinkTypeSpec("policy-legacy-replacements", "PipelinePolicyContract", "LegacyPipelineReplacement", "policyId", "policyId", "legacyReplacements", "policy", true),
+            new LinkTypeSpec("toc-snapshot-daily-improvements", "TocBottleneckSnapshot", "DailyPipelineImprovement", "snapshotId", "snapshotId", "dailyImprovements", "tocSnapshot", true)));
+    private static final Map<String, ObjectFactory<? extends OntologyObject>> OBJECT_FACTORIES = buildFactories();
+    private static Map<String, ObjectFactory<? extends OntologyObject>> buildFactories() {
+        Map<String, ObjectFactory<? extends OntologyObject>> m = new LinkedHashMap<>();
+        m.put("PipelineRun", PipelineRun::fromMap);
+        m.put("CiBuildStage", CiBuildStage::fromMap);
+        m.put("CsSecurityGate", CsSecurityGate::fromMap);
+        m.put("CdDeliveryCandidate", CdDeliveryCandidate::fromMap);
+        m.put("CdDeploymentRollout", CdDeploymentRollout::fromMap);
+        m.put("RobotnixCapabilitySnapshot", RobotnixCapabilitySnapshot::fromMap);
+        m.put("RobotnixCacheLayer", RobotnixCacheLayer::fromMap);
+        m.put("TocBottleneckSnapshot", TocBottleneckSnapshot::fromMap);
+        m.put("DailyPipelineImprovement", DailyPipelineImprovement::fromMap);
+        m.put("PipelinePolicyContract", PipelinePolicyContract::fromMap);
+        m.put("AwaiPrCheckReceipt", AwaiPrCheckReceipt::fromMap);
+        m.put("LegacyPipelineReplacement", LegacyPipelineReplacement::fromMap);
+        return Collections.unmodifiableMap(m);
+    }
 
-    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }
+    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES, LINK_TYPES, OBJECT_FACTORIES); }
 
     public Ontology ontology() { return new Ontology(this); }
 

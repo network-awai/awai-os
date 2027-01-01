@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import network.awai.osdk.runtime.ObjectTypeSpec;
+import network.awai.osdk.runtime.OntologyClient;
 import network.awai.osdk.runtime.OntologyObject;
 import network.awai.osdk.runtime.PropertySpec;
 import network.awai.osdk.runtime.PropertyType;
@@ -62,6 +63,7 @@ public final class OsComponent implements OntologyObject {
 
     @Override public String $apiName() { return "OsComponent"; }
     @Override public Object $primaryKey() { return componentId; }
+    public OsComponentLinks $link(OntologyClient client) { return OsComponentLinks.forObject(client, this); }
 
     /** The object as ontology JSON: property api names, unset properties omitted. */
     @Override public Map<String, Object> toMap() {

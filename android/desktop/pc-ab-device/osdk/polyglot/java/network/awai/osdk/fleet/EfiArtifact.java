@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import network.awai.osdk.runtime.ObjectTypeSpec;
+import network.awai.osdk.runtime.OntologyClient;
 import network.awai.osdk.runtime.OntologyObject;
 import network.awai.osdk.runtime.PropertySpec;
 import network.awai.osdk.runtime.PropertyType;
@@ -74,6 +75,7 @@ public final class EfiArtifact implements OntologyObject {
 
     @Override public String $apiName() { return "EfiArtifact"; }
     @Override public Object $primaryKey() { return artifactId; }
+    public EfiArtifactLinks $link(OntologyClient client) { return EfiArtifactLinks.forObject(client, this); }
 
     /** The object as ontology JSON: property api names, unset properties omitted. */
     @Override public Map<String, Object> toMap() {

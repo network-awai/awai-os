@@ -4,19 +4,45 @@ package network.awai.osdk.fleet;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import network.awai.osdk.runtime.ActionTypeSpec;
 import network.awai.osdk.runtime.Backend;
+import network.awai.osdk.runtime.LinkTypeSpec;
+import network.awai.osdk.runtime.ObjectFactory;
 import network.awai.osdk.runtime.ObjectTypeSpec;
 import network.awai.osdk.runtime.OntologyClient;
+import network.awai.osdk.runtime.OntologyObject;
 
 /** Client of awai-7735hs-fleet. The backend defaults to an in-process MemoryBackend. */
 public final class FoundryClient extends OntologyClient {
     public static final String ONTOLOGY_API_NAME = "awai-7735hs-fleet";
     public static final List<ObjectTypeSpec> OBJECT_TYPES = Collections.unmodifiableList(Arrays.<ObjectTypeSpec>asList(FleetUnit.SPEC, EfiArtifact.SPEC, FactoryImage.SPEC, FleetOperation.SPEC, FleetOperationTransition.SPEC, FleetInstallStep.SPEC, BootObservation.SPEC));
     public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(RegisterFleetUnitActionRequest.SPEC, UpdateFleetUnitActionRequest.SPEC, RecordEfiArtifactActionRequest.SPEC, RecordEfiSigningActionRequest.SPEC, RecordFactoryImageActionRequest.SPEC, PlanFleetOperationActionRequest.SPEC, ApplyFleetOperationTransitionActionRequest.SPEC, RecordFleetInstallStepActionRequest.SPEC, RecordBootObservationActionRequest.SPEC));
+    public static final List<LinkTypeSpec> LINK_TYPES = Collections.unmodifiableList(Arrays.<LinkTypeSpec>asList(
+            new LinkTypeSpec("efi-artifact-boot-observations", "EfiArtifact", "BootObservation", "artifactId", "gblArtifactId", "bootObservations", "gblArtifact", false),
+            new LinkTypeSpec("efi-artifact-factory-images", "EfiArtifact", "FactoryImage", "artifactId", "gblArtifactId", "factoryImages", "gblArtifact", false),
+            new LinkTypeSpec("factory-image-units", "FactoryImage", "FleetUnit", "imageId", "installedImageId", "installedUnits", "installedImage", false),
+            new LinkTypeSpec("fleet-operation-boot-observations", "FleetOperation", "BootObservation", "operationId", "operationId", "bootObservations", "operation", false),
+            new LinkTypeSpec("fleet-operation-transitions", "FleetOperation", "FleetOperationTransition", "operationId", "operationId", "transitions", "operation", false),
+            new LinkTypeSpec("fleet-unit-boot-observations", "FleetUnit", "BootObservation", "unitId", "unitId", "bootObservations", "unit", false),
+            new LinkTypeSpec("fleet-unit-install-steps", "FleetUnit", "FleetInstallStep", "unitId", "unitId", "installSteps", "unit", false),
+            new LinkTypeSpec("fleet-unit-operations", "FleetUnit", "FleetOperation", "unitId", "unitId", "operations", "unit", false)));
+    private static final Map<String, ObjectFactory<? extends OntologyObject>> OBJECT_FACTORIES = buildFactories();
+    private static Map<String, ObjectFactory<? extends OntologyObject>> buildFactories() {
+        Map<String, ObjectFactory<? extends OntologyObject>> m = new LinkedHashMap<>();
+        m.put("FleetUnit", FleetUnit::fromMap);
+        m.put("EfiArtifact", EfiArtifact::fromMap);
+        m.put("FactoryImage", FactoryImage::fromMap);
+        m.put("FleetOperation", FleetOperation::fromMap);
+        m.put("FleetOperationTransition", FleetOperationTransition::fromMap);
+        m.put("FleetInstallStep", FleetInstallStep::fromMap);
+        m.put("BootObservation", BootObservation::fromMap);
+        return Collections.unmodifiableMap(m);
+    }
 
-    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }
+    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES, LINK_TYPES, OBJECT_FACTORIES); }
 
     public Ontology ontology() { return new Ontology(this); }
 

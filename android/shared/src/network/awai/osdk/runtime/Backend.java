@@ -21,6 +21,16 @@ public interface Backend {
     /** Compute Foundry v2 aggregations over the matching object set. */
     AggregateResponse aggregate(OntologyClient client, ObjectTypeSpec type, Filter where, List<Aggregation> aggregations);
 
+    /** One page of linked objects for {@code primaryKey} along {@code linkApiName}. */
+    default Page listLinkedObjects(OntologyClient client, ObjectTypeSpec sourceType, Object primaryKey,
+                                   String linkApiName, int pageSize, String pageToken) {
+        return listLinkedObjects(client, sourceType, primaryKey, linkApiName, null, pageSize, pageToken);
+    }
+
+    /** One page of linked objects with optional expected target type verification (fail-closed). */
+    Page listLinkedObjects(OntologyClient client, ObjectTypeSpec sourceType, Object primaryKey,
+                           String linkApiName, String expectedTargetType, int pageSize, String pageToken);
+
     ActionResponse applyAction(OntologyClient client, ActionTypeSpec action, Map<String, Object> params, ActionMode mode, ReturnEditsMode edits);
 
     final class Page {

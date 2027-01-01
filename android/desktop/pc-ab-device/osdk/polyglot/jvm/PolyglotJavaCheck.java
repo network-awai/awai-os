@@ -23,9 +23,16 @@ import network.awai.osdk.fleet.BootObservation;
 import network.awai.osdk.fleet.BootObservationFilter;
 import network.awai.osdk.fleet.EfiArtifact;
 import network.awai.osdk.fleet.EfiArtifactFilter;
+import network.awai.osdk.fleet.FleetOperation;
+import network.awai.osdk.fleet.FleetOperationFilter;
+import network.awai.osdk.fleet.FleetOperationLinks;
+import network.awai.osdk.fleet.FleetOperationTransition;
 import network.awai.osdk.fleet.FleetUnit;
 import network.awai.osdk.fleet.FleetUnitFilter;
+import network.awai.osdk.fleet.FleetUnitLinks;
 import network.awai.osdk.fleet.FoundryClient;
+import network.awai.osdk.fleet.ApplyFleetOperationTransitionActionRequest;
+import network.awai.osdk.fleet.PlanFleetOperationActionRequest;
 import network.awai.osdk.fleet.RecordBootObservationActionRequest;
 import network.awai.osdk.fleet.RecordEfiArtifactActionRequest;
 import network.awai.osdk.fleet.RegisterFleetUnitActionRequest;
@@ -88,9 +95,11 @@ public final class PolyglotJavaCheck {
         objects();
         actions();
         orderByAndAggregations();
+        links();
         journal();
         home();
         loopback();
+        loopbackLinks();
         System.out.println("ok " + checks);
     }
 
@@ -357,5 +366,166 @@ public final class PolyglotJavaCheck {
                 + "{\"type\":\"avg\",\"field\":\"bootIndex\",\"name\":\"avg_bootIndex\"},"
                 + "{\"type\":\"exactDistinct\",\"field\":\"avbColor\",\"name\":\"exactDistinct_avbColor\"}],"
                 + "\"where\":{\"type\":\"eq\",\"field\":\"unitId\",\"value\":\"u1\"}}"), seen.get(5));
+    }
+
+    private static void seedFleetLinks(FoundryClient client) {
+        client.ontology().actions().registerFleetUnit().apply(RegisterFleetUnitActionRequest.builder().unitId("u1").fleetId("f1").build());
+        client.ontology().actions().registerFleetUnit().apply(RegisterFleetUnitActionRequest.builder().unitId("u2").fleetId("f2").build());
+        client.ontology().actions().planFleetOperation().apply(PlanFleetOperationActionRequest.builder().operationId("op2").unitId("u1").state("done").build());
+        client.ontology().actions().planFleetOperation().apply(PlanFleetOperationActionRequest.builder().operationId("op1").unitId("u1").state("planned").build());
+        client.ontology().actions().planFleetOperation().apply(PlanFleetOperationActionRequest.builder().operationId("op3").unitId("u1").state("done").build());
+        client.ontology().actions().applyFleetOperationTransition().apply(ApplyFleetOperationTransitionActionRequest.builder().operation("op2").transitionId("tr2").operationId("op2").toState("done").build());
+        client.ontology().actions().applyFleetOperationTransition().apply(ApplyFleetOperationTransitionActionRequest.builder().operation("op1").transitionId("tr1").operationId("op1").toState("planned").build());
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder().observationId("o2").unitId("u1").operationId("op1").bootIndex(3).avbColor("green").build());
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder().observationId("o1").unitId("u1").operationId("op2").bootIndex(1).avbColor("yellow").build());
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder().observationId("o3").unitId("u1").operationId("op1").bootIndex(2).avbColor("green").build());
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder().observationId("o4").bootIndex(9).avbColor("red").build());
+    }
+
+    private static void verifyFleetLinks(FoundryClient client, String label) {
+        FleetUnit u1 = client.ontology().objects().FleetUnit().fetch("u1").get();
+        FleetUnit u2 = client.ontology().objects().FleetUnit().fetch("u2").get();
+        ObjectSet<FleetOperation> ops = u1.$link(client).operations();
+        check(ops.fetchStream().map(FleetOperation::operationId).collect(Collectors.toList()).equals(Arrays.asList("op1", "op2", "op3")), label + " forward pk asc");
+        check(client.ontology().links().FleetUnit("u1").operations().take(2).size() == 2, label + " links().operations().take");
+        network.awai.osdk.runtime.Backend.Page p1 = ops.page(2, null);
+        network.awai.osdk.runtime.Backend.Page p2 = ops.page(2, p1.nextPageToken);
+        check(p1.data.size() == 2 && p2.data.size() == 1 && p2.nextPageToken == null, label + " link paging");
+        check(u2.$link(client).operations().fetchList().isEmpty() && u2.$link(client).operations().count() == 0, label + " empty link set");
+        check("u1".equals(client.ontology().links().FleetOperation("op1").unit().get().unitId()), label + " reverse manyToOne");
+        check(!client.ontology().links().BootObservation("o4").unit().isPresent(), label + " null fk reverse");
+        check(ops.fetch("op2").isPresent() && !u2.$link(client).operations().fetch("op2").isPresent(), label + " linked fetch membership");
+        check(ops.where(FleetOperationFilter.state().eq("done")).orderBy(FleetOperationFilter.operationId().desc())
+                .fetchStream().map(FleetOperation::operationId).collect(Collectors.toList()).equals(Arrays.asList("op3", "op2")), label + " linked where+orderBy");
+        ObjectSet<BootObservation> obs = u1.$link(client).bootObservations();
+        check(obs.count() == 3 && Math.abs(obs.sum(BootObservationFilter.bootIndex()).get() - 6.0) < 1e-9
+                && Integer.valueOf(1).equals(obs.min(BootObservationFilter.bootIndex()).get())
+                && Integer.valueOf(3).equals(obs.max(BootObservationFilter.bootIndex()).get())
+                && obs.exactDistinct(BootObservationFilter.avbColor()) == 2L, label + " linked aggregates");
+        List<String> trIds = client.ontology().objects().FleetUnit().where(FleetUnitFilter.unitId().eq("u1"))
+                .pivotTo(FleetUnitLinks.OPERATIONS).pivotTo(FleetOperationLinks.TRANSITIONS)
+                .fetchStream().map(FleetOperationTransition::transitionId).collect(Collectors.toList());
+        check(trIds.equals(Arrays.asList("tr1", "tr2")), label + " multi-hop pivotTo");
+        List<String> backIds = ops.pivotTo("unit").fetchStream().map(o -> ((FleetUnit) o).unitId()).collect(Collectors.toList());
+        check(backIds.equals(Arrays.asList("u1")), label + " reverse pivotTo dedup");
+        check(client.ontology().objects().FleetUnit().where(FleetUnitFilter.unitId().eq("none")).pivotTo("operations").fetchList().isEmpty(), label + " empty pivotTo");
+        check("UNKNOWN_LINK".equals(refusal(() -> client.ontology().objects().FleetUnit().pivotTo("missing"))), label + " unknown link");
+        check("UNKNOWN_LINK".equals(refusal(() -> client.ontology().objects().FleetUnit().pivotTo("unit"))), label + " wrong direction");
+        check("INVALID_PRIMARY_KEY".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("", "operations", 10, null))), label + " empty pk");
+        check("INVALID_PRIMARY_KEY".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked(null, "operations", 10, null))), label + " null pk");
+        check("INVALID_PRIMARY_KEY".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked(Boolean.TRUE, "operations", 10, null))), label + " bool pk");
+        check("INVALID_ARGUMENT".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("u1", "operations", 0, null))), label + " pageSize 0");
+        check("INVALID_ARGUMENT".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("u1", "operations", 5, ""))), label + " empty token");
+        check("INVALID_ARGUMENT".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("u1", "operations", 5, "-1"))), label + " negative token");
+        check("INVALID_ARGUMENT".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("u1", "operations", 5, "abc"))), label + " non-digit token");
+        check("LINK_TYPE_MISMATCH".equals(refusal(() -> client.ontology().objects().FleetUnit().pivotTo(
+                new network.awai.osdk.runtime.LinkDescriptor<>("unit", "FleetOperation", "FleetUnit",
+                        network.awai.osdk.runtime.LinkCardinality.MANY_TO_ONE, "fleet-unit-operations",
+                        FleetUnit.SPEC, FleetUnit::fromMap)))), label + " source mismatch");
+    }
+
+    private static void links() throws Exception {
+        int total = FoundryClient.LINK_TYPES.size()
+                + network.awai.osdk.decision.FoundryClient.LINK_TYPES.size()
+                + network.awai.osdk.disk.FoundryClient.LINK_TYPES.size()
+                + network.awai.osdk.maturity.FoundryClient.LINK_TYPES.size()
+                + network.awai.osdk.ownership.FoundryClient.LINK_TYPES.size()
+                + network.awai.osdk.pipeline.FoundryClient.LINK_TYPES.size()
+                + network.awai.osdk.agentos.FoundryClient.LINK_TYPES.size()
+                + network.awai.osdk.dapppackage.FoundryClient.LINK_TYPES.size();
+        check(FoundryClient.LINK_TYPES.size() == 8 && network.awai.osdk.decision.FoundryClient.LINK_TYPES.size() == 7
+                && network.awai.osdk.disk.FoundryClient.LINK_TYPES.size() == 2 && network.awai.osdk.maturity.FoundryClient.LINK_TYPES.size() == 2
+                && network.awai.osdk.ownership.FoundryClient.LINK_TYPES.size() == 6 && network.awai.osdk.pipeline.FoundryClient.LINK_TYPES.size() == 11
+                && network.awai.osdk.agentos.FoundryClient.LINK_TYPES.size() == 5 && network.awai.osdk.dapppackage.FoundryClient.LINK_TYPES.size() == 11
+                && total == 52, "52 linkTypes across 8 ontologies: " + total);
+        FoundryClient mem = FoundryClient.builder().backend(new MemoryBackend()).build();
+        seedFleetLinks(mem);
+        verifyFleetLinks(mem, "memory");
+        Path dir = Files.createTempDirectory("polyglot-java-links-");
+        try {
+            FoundryClient first = FoundryClient.builder().backend(new JournalBackend(dir.toFile())).build();
+            seedFleetLinks(first);
+            FoundryClient reopened = FoundryClient.builder().backend(new JournalBackend(dir.toFile())).build();
+            verifyFleetLinks(reopened, "journal");
+        } finally {
+            File[] files = dir.toFile().listFiles();
+            if (files != null) for (File f : files) f.delete();
+            dir.toFile().delete();
+        }
+        network.awai.osdk.disk.FoundryClient disk = network.awai.osdk.disk.FoundryClient.builder().build();
+        disk.ontology().actions().recordHostVolume().apply(network.awai.osdk.disk.RecordHostVolumeActionRequest.builder().volumeId("v1").build());
+        disk.ontology().actions().recordDiskConsumer().apply(network.awai.osdk.disk.RecordDiskConsumerActionRequest.builder().consumerId("c1").volumeId("v1").build());
+        disk.ontology().actions().recordDiskAdmission().apply(network.awai.osdk.disk.RecordDiskAdmissionActionRequest.builder().admissionId("a1").volumeId("v1").build());
+        check(disk.ontology().links().HostVolume("v1").consumers().count() == 1 && disk.ontology().links().HostVolume("v1").admissions().count() == 1, "disk swapped links");
+        MemoryBackend dpMem = new MemoryBackend().put(network.awai.osdk.dapppackage.DappPackage.builder().packageId("p1").build());
+        network.awai.osdk.dapppackage.FoundryClient dp = network.awai.osdk.dapppackage.FoundryClient.builder().backend(dpMem).build();
+        dp.ontology().actions().generateArtifact().apply(network.awai.osdk.dapppackage.GenerateArtifactActionRequest.builder().artifactId("art1").packageId("p1").build());
+        check("p1".equals(dp.ontology().links().PackageArtifact("art1").package_().get().packageId()), "dapp_package reserved keyword package_");
+        check("UNKNOWN_LINK".equals(refusal(() -> network.awai.osdk.home.FoundryClient.builder().build().ontology().objects().HomeApp().pivotTo("nope"))), "home no links");
+    }
+
+    private static void loopbackLinks() throws Exception {
+        final List<String> seen = new ArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String path = exchange.getRequestURI().getRawPath();
+            String query = exchange.getRequestURI().getRawQuery();
+            String full = path + (query == null ? "" : "?" + query);
+            String body;
+            try (InputStream in = exchange.getRequestBody()) {
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                byte[] chunk = new byte[4096];
+                for (int n; (n = in.read(chunk)) > 0; ) buf.write(chunk, 0, n);
+                body = new String(buf.toByteArray(), StandardCharsets.UTF_8);
+            }
+            synchronized (seen) { seen.add(exchange.getRequestMethod() + " " + full + " " + exchange.getRequestHeaders().getFirst("Authorization") + " " + body); }
+            String reply;
+            if (path.equals("/api/v2/ontologies")) reply = "{\"data\":[{\"apiName\":\"awai-7735hs-fleet\",\"rid\":\"ri.fleet\"}]}";
+            else if (full.equals("/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1"))
+                reply = "{\"data\":[{\"operationId\":\"op1\",\"unitId\":\"u1\"}],\"nextPageToken\":\"tok2\"}";
+            else if (full.equals("/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1&pageToken=tok2"))
+                reply = "{\"data\":[{\"operationId\":\"op2\",\"unitId\":\"u1\"}],\"nextPageToken\":null}";
+            else if (path.equals("/api/v2/ontologies/ri.fleet/objects/FleetOperation/op1/links/unit"))
+                reply = "{\"data\":[{\"unitId\":\"u1\"}],\"nextPageToken\":null}";
+            else if (path.equals("/api/v2/ontologies/ri.fleet/objects/FleetOperation/bad/links/unit"))
+                reply = "{\"data\":[{\"unitId\":\"u1\"},{\"unitId\":\"u2\"}],\"nextPageToken\":null}";
+            else if (path.equals("/api/v2/ontologies/ri.fleet/objects/BootObservation/search"))
+                reply = "{\"data\":[{\"observationId\":\"o1\",\"unitId\":\"u1\",\"bootIndex\":2}],\"nextPageToken\":null}";
+            else if (path.equals("/api/v2/ontologies/ri.fleet/objects/BootObservation/aggregate"))
+                reply = "{\"excludedItems\":0,\"accuracy\":\"ACCURATE\",\"data\":[{\"group\":{},\"metrics\":[{\"name\":\"sum_bootIndex\",\"value\":2}]}]}";
+            else if (path.equals("/api/v2/ontologies/ri.fleet/objects/FleetUnit/search"))
+                reply = body.contains("\"empty\"") ? "{\"data\":[],\"nextPageToken\":null}" : "{\"data\":[{\"unitId\":\"u1\"}],\"nextPageToken\":null}";
+            else if (path.equals("/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations"))
+                reply = "{\"data\":[{\"operationId\":\"op1\",\"unitId\":\"u1\"}],\"nextPageToken\":null}";
+            else reply = null;
+            byte[] data = (reply == null ? "{}" : reply).getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(reply == null ? 404 : 200, data.length);
+            try (OutputStream out = exchange.getResponseBody()) { out.write(data); }
+        });
+        server.start();
+        try {
+            FoundryClient client = FoundryClient.builder().backend(new LoopbackBackend("http://127.0.0.1:" + server.getAddress().getPort(), "secret")).build();
+            network.awai.osdk.runtime.Backend.Page p1 = client.ontology().links().FleetUnit("u1").operations().page(1, null);
+            network.awai.osdk.runtime.Backend.Page p2 = client.ontology().links().FleetUnit("u1").operations().page(1, p1.nextPageToken);
+            check(p1.data.size() == 1 && "tok2".equals(p1.nextPageToken) && p2.data.size() == 1 && p2.nextPageToken == null, "loopback link pagination");
+            check(client.ontology().links().FleetUnit("missing").operations().page(5, null).data.isEmpty(), "loopback link 404 empty");
+            check("u1".equals(client.ontology().links().FleetOperation("op1").unit().get().unitId()), "loopback reverse link");
+            check("INVALID_LINK_RESPONSE".equals(refusal(() -> client.ontology().links().FleetOperation("bad").unit())), "loopback manyToOne >1 refused");
+            ObjectSet<BootObservation> obs = client.ontology().links().FleetUnit("u1").bootObservations()
+                    .where(BootObservationFilter.avbColor().eq("green")).orderBy(BootObservationFilter.bootIndex().desc());
+            check(obs.fetchList().size() == 1 && Math.abs(obs.sum(BootObservationFilter.bootIndex()).get() - 2.0) < 1e-9, "loopback linked where+orderBy+sum");
+            check(client.ontology().objects().FleetUnit().where(FleetUnitFilter.unitId().eq("empty")).pivotTo("operations").fetchList().isEmpty(), "loopback empty pivotTo");
+            check(client.ontology().objects().FleetUnit().where(FleetUnitFilter.unitId().eq("u1")).pivotTo("operations").fetchList().size() == 1, "loopback pivotTo");
+            int before = seen.size();
+            check("UNKNOWN_LINK".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("u1", "nope", 5, null))), "loopback unknown link before HTTP");
+            check("INVALID_PRIMARY_KEY".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("", "operations", 5, null))), "loopback empty pk before HTTP");
+            check("INVALID_ARGUMENT".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("u1", "operations", 0, null))), "loopback pageSize 0 before HTTP");
+            check("INVALID_ARGUMENT".equals(refusal(() -> client.ontology().objects().FleetUnit().listLinked("u1", "operations", 5, ""))), "loopback empty token before HTTP");
+            check(seen.size() == before, "loopback link validation made no HTTP calls");
+        } finally {
+            server.stop(0);
+        }
+        check(seen.get(1).equals("GET /api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1 Bearer secret "), seen.get(1));
+        check(seen.get(2).equals("GET /api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1&pageToken=tok2 Bearer secret "), seen.get(2));
     }
 }

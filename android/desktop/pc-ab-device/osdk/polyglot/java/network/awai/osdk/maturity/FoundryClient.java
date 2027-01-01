@@ -4,19 +4,44 @@ package network.awai.osdk.maturity;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import network.awai.osdk.runtime.ActionTypeSpec;
 import network.awai.osdk.runtime.Backend;
+import network.awai.osdk.runtime.LinkTypeSpec;
+import network.awai.osdk.runtime.ObjectFactory;
 import network.awai.osdk.runtime.ObjectTypeSpec;
 import network.awai.osdk.runtime.OntologyClient;
+import network.awai.osdk.runtime.OntologyObject;
 
 /** Client of awai-os-maturity. The backend defaults to an in-process MemoryBackend. */
 public final class FoundryClient extends OntologyClient {
     public static final String ONTOLOGY_API_NAME = "awai-os-maturity";
     public static final List<ObjectTypeSpec> OBJECT_TYPES = Collections.unmodifiableList(Arrays.<ObjectTypeSpec>asList(OsRelease.SPEC, Unit.SPEC, OsComponent.SPEC, App.SPEC, Bot.SPEC, InferenceNode.SPEC, InferenceMetric.SPEC, MaturityAssessment.SPEC, Blocker.SPEC, RouteEdge.SPEC, OsdkCoverageArea.SPEC, OsdkCoverageItem.SPEC));
     public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(RecordUnitActionRequest.SPEC, RecordOsComponentActionRequest.SPEC, RecordMaturityAssessmentActionRequest.SPEC, RecordOsdkCoverageAreaActionRequest.SPEC));
+    public static final List<LinkTypeSpec> LINK_TYPES = Collections.unmodifiableList(Arrays.<LinkTypeSpec>asList(
+            new LinkTypeSpec("release-units", "OsRelease", "Unit", "releaseId", "releaseId", "units", "release", true),
+            new LinkTypeSpec("unit-components", "Unit", "OsComponent", "unitId", "unitId", "components", "unit", true)));
+    private static final Map<String, ObjectFactory<? extends OntologyObject>> OBJECT_FACTORIES = buildFactories();
+    private static Map<String, ObjectFactory<? extends OntologyObject>> buildFactories() {
+        Map<String, ObjectFactory<? extends OntologyObject>> m = new LinkedHashMap<>();
+        m.put("OsRelease", OsRelease::fromMap);
+        m.put("Unit", Unit::fromMap);
+        m.put("OsComponent", OsComponent::fromMap);
+        m.put("App", App::fromMap);
+        m.put("Bot", Bot::fromMap);
+        m.put("InferenceNode", InferenceNode::fromMap);
+        m.put("InferenceMetric", InferenceMetric::fromMap);
+        m.put("MaturityAssessment", MaturityAssessment::fromMap);
+        m.put("Blocker", Blocker::fromMap);
+        m.put("RouteEdge", RouteEdge::fromMap);
+        m.put("OsdkCoverageArea", OsdkCoverageArea::fromMap);
+        m.put("OsdkCoverageItem", OsdkCoverageItem::fromMap);
+        return Collections.unmodifiableMap(m);
+    }
 
-    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }
+    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES, LINK_TYPES, OBJECT_FACTORIES); }
 
     public Ontology ontology() { return new Ontology(this); }
 
