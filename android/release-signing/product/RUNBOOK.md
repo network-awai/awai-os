@@ -170,6 +170,9 @@ From here on the two products do not wait for each other and run side by side.
 | 11 | Close | `product-signing.stop -- --session pc-DATE` | `… --session arm64-DATE` |
 | 12 | Check | "The checks after signing" | the same, and the disk |
 
+**If step 8 stops with "the signing agent refused ROLE: signing failed"**, one call on the Mac failed. Repeat that `sign-target-files` only; the session stays open, and the owner is not needed.
+The log of the session has the exit code under `sign-failed`. An archive needs about 960 of the 4,000 signatures of a session.
+
 The chain has to be kept at the sitting. It cannot be made later without signing again, and the release check refuses a target without it.
 
 **The target-files are never published**, neither the unsigned nor the signed ones. No publishing step uploads such an archive, and the release check refuses one.

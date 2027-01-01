@@ -196,6 +196,7 @@ class Agent:
         signed = with_key(["openssl", "pkeyutl", "-sign", "-inkey", "KEY", "-pkeyopt", "rsa_padding_mode:pkcs1", "-pkeyopt", f"digest:{algorithm}"],
                           self.keys[role], bytes.fromhex(digest))
         if signed.returncode or not signed.stdout:
+            self.write(event="sign-failed", role=role, exit=signed.returncode)  # a negative number is a signal; the error text could hold key bytes
             return {"error": "signing failed"}
         return {"signature": signed.stdout.hex()}
 
