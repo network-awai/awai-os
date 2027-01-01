@@ -576,6 +576,7 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         is("the fast CPU library", "fast CPU library (AVX2)", Cpu.says("libggml-cpu-fast.so", String.format(flags, "avx2")));
         is("the plain one on a new CPU", "plain CPU library: the fast one did not load", Cpu.says("libggml-cpu.so", String.format(flags, "avx2")));
         is("the plain one on an old CPU", "plain CPU library: this CPU has no AVX2", Cpu.says("libggml-cpu.so", String.format(flags, "avx2_not")));
+        is("the plain one on a CPU nobody could ask", "plain CPU library", Cpu.says("libggml-cpu.so", ""));
         Show.Page phone = Show.of(Json.of("server", false), 0);
         is("a device with a battery", List.of("p_not_server", true), List.of(phone.banners().get(0).title(), phone.own() == null && phone.lend() == null));
         for (String[] j : new String[][] {{"delivered", "settled", "r_done"}, {"delivered", "null", "r_waiting"}, {"delivered", "refunded", "r_back"}, {"abandoned", "null", "r_back_wait"}, {"late", "taken", "r_back_wait"}, {"abandoned", "refunded", "r_back"}, {"taken", "null", "r_working"}}) is("job " + j[0] + " " + j[1], j[2], Show.job(Json.of("status", j[0], "ledger", j[1])));

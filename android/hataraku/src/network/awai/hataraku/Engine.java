@@ -109,6 +109,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
         }
         return false;
     }
+    /** Empty when it cannot be read: a sentence for the log must not end the reader of the engine's words. */
+    private static String cpuinfo() { try { return Files.readString(Path.of("/proc/cpuinfo")); } catch (IOException | RuntimeException e) { return ""; } }
     /** What the engine writes is not kept. Until it answers, its last line says why it does not; no question has reached it by then. */
     private void listen(Process p) {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
@@ -117,7 +119,7 @@ final class Engine implements Chat.Engine, AutoCloseable {
                 Matcher layers = LAYERS.matcher(l), cpu = CPU_LIBRARY.matcher(l);
                 if (layers.find()) gpuLayers = Integer.parseInt(layers.group(1));
                 if (ready) continue;
-                if (cpu.find()) Log.i(TAG, name + ": " + Cpu.says(cpu.group(1), Files.readString(Path.of("/proc/cpuinfo"))));
+                if (cpu.find()) Log.i(TAG, name + ": " + Cpu.says(cpu.group(1), cpuinfo()));
                 // It looked at both libraries, and the CPU lacks something that each of them needs.
                 if (l.endsWith("no CPU backend found")) wrongCpu = true;
             }
