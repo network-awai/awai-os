@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import type { World } from "./awai-pr-check-agent.mts";
-import { MAX_PAGES, STALE_MS, chatOf, daily, endOf, lackOf, pass, readGitHub, readState, say, stateAt, tell, type State } from "./awai-unchecked-merges.mts";
+import { MAX_PAGES, STALE_MS, chatOf, commandCheck, daily, endOf, lackOf, pass, readGitHub, readState, say, stateAt, tell, type State } from "./awai-unchecked-merges.mts";
 
 const REPO = "cloud-itonami/itonami", NOW = Date.parse("2027-01-01T00:00:00Z"), MERGED = "2026-12-31T23:30:00Z";
 const sha = (c: string) => c.repeat(40);
@@ -365,4 +365,13 @@ test("a broken memory stops the program instead of starting everything again", (
   assert.deepEqual(readState(JSON.stringify(s), NOW), { since: "2026-12-18T00:00:00.000Z", fine: [], checks: [], merges: [], looks: {}, found: [] });
   assert.equal(lackOf(["web"], [st("web")], MERGED), null);
   assert.deepEqual(endOf(["web"], []), { open: ["web"], red: [] });
+});
+
+test("the daily comment says when commands of agents are not checked, and no path", () => {
+  const fine = "Every rule is installed and refuses what it has to, and every settings file calls the check and no missing program.\n";
+  const says = (status: number | null, text: string) => commandCheck({ status, text });
+  assert.match(commandCheck(null), /NOT installed/);
+  assert.match(says(0, fine), /works: every rule was tried/);
+  for (const [status, text] of [[0, ""], [0, "other"], [1, fine], [null, ""]] as const) assert.match(says(status, text), /does NOT work everywhere[^]*- It gave no answer that can be read\.$/);
+  assert.deepEqual(says(1, "2 missing programs are called by the settings\n/made/up/a.json is not there.\n").split("\n").slice(2), ["- 2 missing programs are called by the settings"]);
 });

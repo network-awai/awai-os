@@ -41,6 +41,16 @@ test("the browser of the base is judged like an app of Awai's list, and links do
   assert.doesNotMatch(read(shared + "HostActivity.java"), /org\.lineageos\.jelly/);
 });
 
+test("the browser button of Home opens the browser that Android uses for links, and the rule is asked", () => {
+  const host = read(shared + "HostActivity.java");
+  const button = host.slice(host.indexOf("public void launchCategory("), host.indexOf("public void chooseHome("));
+  // A browser's start screen does not declare the default category, so a search for CATEGORY_APP_BROWSER with MATCH_DEFAULT_ONLY finds nothing.
+  assert.match(button, /"browser"\.equals\(category\)\?new Intent\(Intent\.ACTION_VIEW,Uri\.fromParts\("http","",null\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
+  assert.ok(!button.includes("CATEGORY_APP_BROWSER"));
+  assert.match(button, /MATCH_DEFAULT_ONLY\);if\(r==null\)throw new SecurityException\(\);launchPackage\(r\.activityInfo\.packageName\)/);
+  assert.ok(!button.includes("startActivity("), "only launchPackage starts the app, after the rule");
+});
+
 test("a changed age group or account never leaves the old answer behind", () => {
   const preferences = read(home + "AccountPreferences.java");
   assert.ok(preferences.indexOf("LaunchAge.forget();") > 0 && preferences.indexOf("LaunchAge.forget();") < preferences.indexOf("change.apply()"));
@@ -79,6 +89,19 @@ test("the age group during a slow, an overtaken and a failed read, and after the
     execFileSync("javac", ["--release", "17", "-encoding", "UTF-8", "-d", dir, "-sourcepath", stubs, file(shared + "LaunchRule.java"), file(home + "LaunchAge.java"),
       path.join(stubs, "network", "awai", "home", "LaunchAgeCases.java")]);
     assert.equal(execFileSync("java", ["-cp", dir, "network.awai.home.LaunchAgeCases"], { encoding: "utf8", timeout: 60_000 }).trim(), "OK");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the calendar added from the Store opens from Home and from the Store, and only the reviewed file does", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "calendar-"));
+  const stubs = file("java/calendar/");
+  try {
+    execFileSync("javac", ["--release", "17", "-encoding", "UTF-8", "-d", dir, "-sourcepath", stubs,
+      ...["AccountGate", "AgeClasses", "Integrity", "LaunchRule"].map((name) => file(`${shared}${name}.java`)),
+      path.join(stubs, "network", "awai", "platform", "CalendarCases.java")]);
+    assert.equal(execFileSync("java", ["-cp", dir, "network.awai.platform.CalendarCases"], { encoding: "utf8", timeout: 60_000 }).trim(), "OK");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

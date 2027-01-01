@@ -215,3 +215,64 @@ export const AWAI_5011_DECISION: RecordedDesignDecision = {
   expectedOutcome: "agent-executes",
   expectedInputsDigest: "d8ad9e6bbeec86ef187da7edc49b087d7aca3c0d620e73384479ffa588428c96",
 };
+
+const MODEL_PLACE_INPUT: DesignDecisionInput = {
+  decisionId: "awai-5014.where-the-model-lies",
+  question: "How does the AI model get onto a 7735HS that is sold, so that the machine answers after it is switched on and nobody has to do anything else?",
+  scope: "codex:AWAI-4961",
+  criteriaSetId: CRITERIA_SET_ID,
+  options: [
+    { id: "a-in-the-image", title: "A model of at most 4B inside the image of Awai OS", gate: { features: NO_OWNER_GATE } },
+    { id: "b-own-read-only-area", title: "A partition of its own, written by the installer and mounted read only, outside the two slots", gate: { features: NO_OWNER_GATE } },
+    { id: "c-copied-on-the-bench", title: "Copied onto each running machine before it is sent", gate: { features: NO_OWNER_GATE } },
+    { id: "d-customer-downloads", title: "The customer downloads it after the first start", gate: { features: NO_OWNER_GATE } },
+  ],
+  scores: [
+    ...scores("a-in-the-image", [
+      [7, "a like form answered on a virtual device (AWAI-4961); in build 1796450147 a slot has about 4.3 GiB left, so 8B and 14B do not fit"],
+      [5, "comes off only with another OS image"],
+      [8, "the place exists and the app reads it (/product/etc/hataraku/models); covered by verified boot"],
+      [5, "every update of the OS carries the model, about 2.5 GB more than the 1.3 GB of today"],
+      [8, "no new part in the installer or in the start"],
+      [5, "2.5 GB more for every machine and every update"],
+    ]),
+    ...scores("b-own-read-only-area", [
+      [7, "16 GiB that no machine uses today hold 8B and 14B, not 30B-A3B; read in the sources on 2027-01-01, not tried"],
+      [7, "an older build starts and ignores it, without an AI; a newer model goes into the data of the app, because an OTA cannot write the area"],
+      [6, "not covered by verified boot, so the app checks the SHA-256; the boot loader, its keys and the rule of the TPM stay as they are"],
+      [8, "the slots, the OTA and the user data do not change; when the area is missing the start has to go on, which a test has to show"],
+      [4, "a step in the signed installer, a mount after the first boot stage, SELinux labels, and the model as a file beside the image at every installation"],
+      [9, "takes the unused 16 GiB; an update of the OS gets no bigger"],
+    ]),
+    ...scores("c-copied-on-the-bench", [
+      [4, "somebody has to do it for each machine, and the machine has to run for it"],
+      [8, "a file in the data of the app"],
+      [6, "no new part, but a step by hand that no record of the image shows"],
+      [8, "one machine at a time"],
+      [3, "work by hand on every machine, and again after a reset"],
+      [5, "no fee; the time of a person for each machine"],
+    ]),
+    ...scores("d-customer-downloads", [
+      [3, "needs a network, a consent and 5 to 9 GB before the first answer, so switching on is not enough"],
+      [9, "a file in the data of the app; it can be deleted"],
+      [7, "the way Murakumo Net already takes, with consent for each download"],
+      [8, "nothing is in the image"],
+      [7, "nothing to do before the machine is sent"],
+      [7, "no fee; the line of the customer"],
+    ]),
+  ],
+  hold: false,
+  observedAt: "2027-01-01T01:45:00.000Z",
+  secretsLogged: false,
+  mutatesPort8788: false,
+};
+
+/** Only the way. Writing the area needs an installer signed with the owner's approval, and a first test on the virtual PC; no image gets the app or a model before the owner agrees. */
+export const AWAI_5014_DECISION: RecordedDesignDecision = {
+  input: MODEL_PLACE_INPUT,
+  evaluatedAt: "2027-01-01T01:50:00.000Z",
+  expectedWinner: "b-own-read-only-area",
+  expectedTotals: { "a-in-the-image": 100, "b-own-read-only-area": 114, "c-copied-on-the-bench": 92, "d-customer-downloads": 104 },
+  expectedOutcome: "agent-executes",
+  expectedInputsDigest: "287f1dffdfc013c807c932f1bc339e72668280970531cb151f46186f6bd44f6f",
+};

@@ -121,7 +121,8 @@ negative control. Synthetic data only.
 - **Screen:** `InferenceRequestActivity` sets `FLAG_SECURE` on its own window and on the confirmation
   dialog's window, and turns off its Recents snapshot. The prompt excerpt stays out of screenshots, screen
   recording and the Recents thumbnail.
-- **Errors and logs:** the inference path logs nothing. Errors leave only as a fixed code from
+- **Errors and logs:** the inference path logs nothing. (`CpuLibrary` is not on it: when the engine is loaded it
+  writes one of three fixed sentences, which CPU library the text engine uses.) Errors leave only as a fixed code from
   `ErrorCodes.kt`; an exception's message is compared with that list, never passed on. The JNI entry
   points catch every C++ exception, so a failed request does not reach `std::terminate` (whose message
   goes to logcat and the tombstone). The image engine no longer writes to logcat either.
@@ -130,7 +131,7 @@ negative control. Synthetic data only.
   path's PNG/JSON files have a deletion and retention rule (privacy review §4 item 8).
 - **Lint:** `scripts/phi-path-lint.mts` (test: `test/phi-path.test.mts`) fails on Android logging,
   `console.*`, printing, network APIs (java.net, OkHttp, sockets, fetch, sendBeacon, std::net …) and
-  non-fixed error text in the 15 files the prompt passes through, from `packages/awai-inference` to the
+  non-fixed error text in the files the prompt passes through, from `packages/awai-inference` to the
   JNI engines. A new source file in those directories fails the lint until it is listed in `FILES` or,
   with a reason, in `NOT_ON_PATH`.
 - **Native libraries:** `scripts/build-native.py` builds the text engine reproducibly (host paths mapped
@@ -141,6 +142,12 @@ negative control. Synthetic data only.
   unchanged, so an APK carries the pinned bytes. The image engine (`libawai_diffusion.so`,
   `scripts/build-image-native.py`) is pinned under `imageEngine`: it may be absent, but must match when
   present. A change to `native/` needs a Linux rebuild and new pins in the same PR.
+- **Two CPU libraries (x86_64):** `libggml-cpu.so` runs on every CPU that Android supports.
+  `libggml-cpu-fast.so` is the same code built for AVX2, FMA, F16C and BMI2. When the engine is loaded,
+  `native/cpu_library.cpp` asks the CPU, loads the fast one from the folder of the engine's own library
+  and nowhere else, and only then puts the plain one away. A CPU without AVX2, or a fast library that
+  does not load, leaves the plain one in use. arm64 has one library, as before.
+  `test/engine/check.mts` checks all of this on a virtual device.
 - **No INTERNET:** this app's merged manifest requests no `android.permission.INTERNET`.
   `scripts/check-release.py --no-internet APK` (any build type; the operator lane `ci/android/run.mjs` runs it),
   `--merged-manifest XML` (Gradle's merged manifest), `--apk` (release) and `--source` check it. The negative

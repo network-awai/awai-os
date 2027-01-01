@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Pinned, reproducible Android build of the text engine (libawai_llama.so and its llama/ggml libraries).
 
+x86_64 gets two CPU libraries: libggml-cpu.so for every x86_64 Android, and libggml-cpu-fast.so with AVX, AVX2, FMA,
+F16C and BMI2. native/cpu_library.cpp picks one when the engine is loaded. arm64 has one.
+
 Never connects to a device, downloads a model or starts a host model. Downloads only the pinned
 llama.cpp archive, checks it and every extracted file, then builds with flags that keep host paths
 out of the binaries, so the same source and NDK give the same bytes on macOS and Linux.
@@ -46,24 +49,30 @@ if 'Pkg.Revision = '+NDK_VERSION not in props:raise SystemExit(f'ndk-{NDK_VERSIO
 host={'Darwin':'darwin-x86_64','Linux':'linux-x86_64'}.get(platform.system()) or sys.exit('unsupported-host')
 llvm=ndk/'toolchains/llvm/prebuilt'/host
 make=shutil.which('make') or sys.exit('make-required')
+FAST=['AVX','AVX2','FMA','F16C','BMI2']
 for abi in args or ABIS:
  if abi not in ABIS:raise SystemExit('unsupported-abi')
  build=out/'llama-android'/abi
- if build.exists():shutil.rmtree(build)
+ fast=out/'llama-android'/(abi+'-fast')
+ for old in (build,fast):
+  if old.exists():shutil.rmtree(old)
  # Host paths (source, app, build directory) must not reach the binaries: __FILE__ in GGML_ASSERT and
  # the debug info would otherwise differ per checkout. The libraries are stripped below as well.
- maps=' '.join(f'-ffile-prefix-map={p}={n}' for p,n in [(source,'llama'),(app/'native','native'),(build,'build')])
- # LLD computes the Build ID before stripping DWARF. Map NDK header paths
- # as well, so moving the same toolchain cannot change the shipped Build ID.
- maps += f' -fdebug-prefix-map={ndk}=android-ndk'
- cmake=['cmake','-S',str(app/'native'),'-B',str(build),'-G','Unix Makefiles','-DCMAKE_MAKE_PROGRAM='+make,'-DCMAKE_BUILD_TYPE=Release','-DCMAKE_TOOLCHAIN_FILE='+str(ndk/'build/cmake/android.toolchain.cmake'),'-DANDROID_ABI='+abi,'-DANDROID_PLATFORM=android-35','-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON','-DLLAMA_SOURCE='+str(source),'-DCMAKE_C_FLAGS='+maps,'-DCMAKE_CXX_FLAGS='+maps,'-DLLAMA_BUILD_NUMBER=0','-DLLAMA_BUILD_COMMIT='+pins['engine']['revision'][:7]]
- if abi=='x86_64':cmake+=['-DGGML_AVX=OFF','-DGGML_AVX2=OFF','-DGGML_FMA=OFF','-DGGML_F16C=OFF']
+ def cmake(build,*flags):
+  maps=' '.join(f'-ffile-prefix-map={p}={n}' for p,n in [(source,'llama'),(app/'native','native'),(build,'build')])
+  # LLD computes the Build ID before stripping DWARF. Map NDK header paths
+  # as well, so moving the same toolchain cannot change the shipped Build ID.
+  maps += f' -fdebug-prefix-map={ndk}=android-ndk'
+  return ['cmake','-S',str(app/'native'),'-B',str(build),'-G','Unix Makefiles','-DCMAKE_MAKE_PROGRAM='+make,'-DCMAKE_BUILD_TYPE=Release','-DCMAKE_TOOLCHAIN_FILE='+str(ndk/'build/cmake/android.toolchain.cmake'),'-DANDROID_ABI='+abi,'-DANDROID_PLATFORM=android-35','-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON','-DLLAMA_SOURCE='+str(source),'-DCMAKE_C_FLAGS='+maps,'-DCMAKE_CXX_FLAGS='+maps,'-DLLAMA_BUILD_NUMBER=0','-DLLAMA_BUILD_COMMIT='+pins['engine']['revision'][:7],*flags]
  env={**os.environ,'SOURCE_DATE_EPOCH':'0','LC_ALL':'C','TZ':'UTC'}
- subprocess.run(cmake,check=True,env=env);subprocess.run(['cmake','--build',str(build),'--target','awai_llama','-j','6'],check=True,env=env)
+ plain=['-DGGML_AVX=OFF','-DGGML_AVX2=OFF','-DGGML_FMA=OFF','-DGGML_F16C=OFF'] if abi=='x86_64' else []
+ subprocess.run(cmake(build,*plain),check=True,env=env);subprocess.run(['cmake','--build',str(build),'--target','awai_llama','-j','6'],check=True,env=env)
+ if abi=='x86_64':
+  subprocess.run(cmake(fast,'-DAWAI_FAST_CPU=ON','-DGGML_SSE42=ON',*(f'-DGGML_{x}=ON' for x in FAST)),check=True,env=env);subprocess.run(['cmake','--build',str(fast),'--target','ggml-cpu','-j','6'],check=True,env=env)
  dest=dest_root/abi;dest.mkdir(parents=True,exist_ok=True)
  for old in dest.glob('*.so'):
   if old.name!='libawai_diffusion.so':old.unlink()
- libs=sorted({p.name:p for p in build.rglob('*.so')}.items())
+ libs=sorted(({p.name:p for p in build.rglob('*.so')}|({'libggml-cpu-fast.so':next(fast.rglob('libggml-cpu.so'))} if abi=='x86_64' else {})).items())
  for name,lib in libs:
   shutil.copyfile(lib,dest/name);subprocess.run([str(llvm/'bin/llvm-strip'),'--strip-unneeded',str(dest/name)],check=True)
  triple='aarch64-linux-android'if abi=='arm64-v8a'else'x86_64-linux-android'

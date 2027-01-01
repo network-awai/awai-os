@@ -560,5 +560,22 @@ class StageStandardAppsHomeTest(unittest.TestCase):
                 self.assertFalse((self.source / STAGER.STAGE).exists())
 
 
+class MurakumoPins(unittest.TestCase):
+    """native-pins.json follows the source, so the Murakumo in a lock needs the pins of its own commit (AWAI-4953)."""
+
+    def test_every_locked_murakumo_has_its_pins(self):
+        root = HERE.parents[2]
+        pins = root / "apps/murakumo/released-pins"
+        recipes = (root / "android/desktop/pc-ab-device/osdk/build-recipes.mts").read_text()
+        for lock in sorted(HERE.glob("lock-*.json")):
+            for app in json.loads(lock.read_text())["apps"]:
+                if app["package"] != "network.awai.murakumo":
+                    continue
+                with self.subTest(lock=lock.name):
+                    self.assertTrue((pins / f"{app['sha256']}.json").is_file(), "no released-pins file for the signed APK")
+                    self.assertIn(f"| `{app['sha256'][:8]}…` | {app['versionCode']} ", (pins / "README.md").read_text())
+                    self.assertIn(f'"apps/murakumo/released-pins/{app["sha256"]}.json"', recipes)
+
+
 if __name__ == "__main__":
     unittest.main()

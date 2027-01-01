@@ -64,6 +64,11 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 `engine/build-engine.mts` makes the model engine on Linux, `build.mts` puts the APK together on any computer with the Android
 SDK in a few seconds. The head of each file says how to start it.
 
+The engine has two CPU libraries: a fast one for a CPU with AVX2, FMA, F16C and BMI2, and a plain one for every other x86_64 CPU that
+Android runs on. It asks the CPU at each start, and takes the plain one too when the fast one does not load. The log says which one it took.
+When the CPU can run neither, the screen says so in one sentence. `check/cpu.mts` tries all of this on a virtual device, also on one
+without AVX2 (`check/device.mts start --old-cpu`).
+
 The APK carries the SDK's debug signature. Without `--network` it knows no desk and cannot lend. It carries no model: it looks for
 a file of `apps/murakumo/catalog.json` in its own folder `files/models` and in `/product/etc/hataraku/models`.
 
@@ -94,8 +99,9 @@ Before a real image gets the app, these are open, and the owner has to know them
 node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's records, HPKE, the door, the encrypted way with somebody in between, the decisions
 ```
 
-The container of the official check has no network, so `test/connect.test.mts` is skipped there and says so. Run the same command on a
-computer with a private address before a change of `connect/`, `core/Face`, `core/Tls` or `core/Lan` is merged.
+What `connect/connect.mts` protects is checked at 127.0.0.1 by `test/connect-alone.test.mts`, in the official check too. The door of the app
+needs an address of a private network, and the container of the official check has none, so `test/connect.test.mts` is skipped there and says so.
+Run the same command on a computer with a private address before a change of `connect/`, `core/Face`, `core/Tls` or `core/Lan` is merged.
 
 `test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the

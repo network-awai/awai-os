@@ -134,6 +134,7 @@
     <string name="p_clock_body">Please check the date and time in the settings. It goes on by itself when they are right.</string>
     <string name="p_engine">The model could not be started</string>
     <string name="p_engine_body">It tries again by itself.</string>
+    <string name="p_cpu">The processor of this computer cannot run the AI model.</string>
     <string name="p_power">The most power it can use is not known</string>
     <string name="p_other_model">The model is not the one you agreed to</string>
     <string name="p_other_model_body">To use this model, take back the agreement and start again.</string>

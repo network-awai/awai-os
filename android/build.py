@@ -440,8 +440,6 @@ def main():
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
-    ap.add_argument('--approved-yotei', action='append', default=[], metavar='SHA256=APK',
-                    help='Pin an already approved offline Yotei APK without changing its signer')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
     ap.add_argument('--burauza-signer-sha256', default=None,
                     help='Optional pinned Burauza publisher certificate SHA-256 for AwaiHome openAccountLink routing')
@@ -758,6 +756,8 @@ def main():
             # Exactly the origin declared by torihiki.js; HostActivity.torihikiRead/torihikiTx narrow it to the declared routes.
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://torihiki-node.04-feasts-minded.workers.dev")
             (staged_assets/'index.html').write_text(html)
+        if kind in ('home','store'): # both open the Store's calendar only when that very file is on this list (AccountGate.isApprovedCalendar)
+            shutil.copyfile(ROOT/'android'/'home'/'reviewed-calendar-approvals.json',staged_assets/'calendar-approvals.json')
         if kind=='home':
             agent_home_bundle = generated/'agent-home.js'
             if not agent_home_bundle.is_file() or agent_home_bundle.stat().st_size == 0:

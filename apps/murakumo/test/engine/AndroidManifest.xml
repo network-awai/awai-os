@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="network.awai.murakumo.enginecheck" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="37" />
+  <instrumentation android:name="network.awai.murakumo.EngineCheck" android:targetPackage="network.awai.murakumo.enginecheck" />
+  <application android:extractNativeLibs="false" android:hasCode="true" android:label="Engine check" />
+</manifest>

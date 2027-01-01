@@ -139,7 +139,7 @@ android {
     // (scripts/verify-native-pins.py --apk).
     packaging {
         jniLibs {
-            keepDebugSymbols += listOf("**/libawai_llama.so", "**/libllama.so", "**/libggml.so", "**/libggml-base.so", "**/libggml-cpu.so", "**/libc++_shared.so")
+            keepDebugSymbols += listOf("**/libawai_llama.so", "**/libllama.so", "**/libggml.so", "**/libggml-base.so", "**/libggml-cpu.so", "**/libggml-cpu-fast.so", "**/libc++_shared.so")
         }
     }
 }

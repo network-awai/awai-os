@@ -134,6 +134,7 @@
     <string name="p_clock_body">日付と時刻の設定を確かめてください。正しくなったら自動で続けます。</string>
     <string name="p_engine">モデルを動かせませんでした</string>
     <string name="p_engine_body">自動でやり直しています。</string>
+    <string name="p_cpu">このコンピューターの CPU では、AI モデルを動かせません。</string>
     <string name="p_power">電力の上限がわかりません</string>
     <string name="p_other_model">同意したときとモデルが違います</string>
     <string name="p_other_model_body">いまのモデルを使うには、同意を取り消してから、もう一度始めてください。</string>

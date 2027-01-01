@@ -6,6 +6,7 @@
  *   node awai-unchecked-merges.mts look [--only org/repo]    # what is there now; starts, writes and sends nothing
  *   node awai-unchecked-merges.mts pass [--only org/repo] [--tell <address> --as <address>]
  *   node awai-unchecked-merges.mts daily [--issue KEY]       # the last 24 hours in some lines; with --issue as a comment there
+ *                                                            # also says when the check in front of agents' commands is broken
  *   node awai-unchecked-merges.mts status                    # what was found, and whether it is on
  *   node awai-unchecked-merges.mts off | on
  *
@@ -21,6 +22,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -332,6 +334,22 @@ export function daily(state: State, repos: string[], now: number): string {
   return [`Merges without all official checks in the 24 hours before ${new Date(now).toISOString()}:`, "", ...lines].join("\n");
 }
 
+/** The sentence the check writes when it tried every rule and found no fault. Any other answer is no yes. */
+const COMMANDS_CHECKED = "Every rule is installed and refuses what it has to, and every settings file calls the check and no missing program.";
+/** What the check in front of agents' commands says about itself. `got` is null when it is not installed. */
+export function commandCheck(got: { status: number | null; text: string } | null): string {
+  if (!got) return "The check in front of agents' commands is NOT installed: no command is checked.";
+  const text = got.text.trim(), faults = text.split("\n").filter((l) => /^\d+ [a-z ]+$/.test(l));
+  if (got.status === 0 && text === COMMANDS_CHECKED) return "The check in front of agents' commands works: every rule was tried, and the settings call it.";
+  return ["The check in front of agents' commands does NOT work everywhere. `agent-command-guard-cli.mts status` on that computer says where.", "", ...(faults.length ? faults : ["It gave no answer that can be read."]).map((l) => `- ${l}`)].join("\n");
+}
+
+function askCommandCheck(): string {
+  const program = join(homedir(), ".local/share/agent-command-guard/current/agent-command-guard-cli.mts");
+  const r = existsSync(program) ? spawnSync(process.execPath, ["--no-warnings", program, "status", "--short"], { encoding: "utf8", timeout: 60_000 }) : null;
+  return commandCheck(r && { status: r.status, text: r.stdout ?? "" });
+}
+
 export function readState(text: string | null, now: number): State {
   if (text === null) return { since: new Date(now - FIRST_LOOK_MS).toISOString(), found: [], fine: [], checks: [], merges: [], looks: {} };
   const s = json<State>(text);
@@ -373,7 +391,7 @@ async function main(): Promise<number> {
     renameSync(`${file}.new`, file);
   };
   if (cmd === "daily") {
-    const issue = flag("--issue"), text = daily(read(), repos, Date.now());
+    const issue = flag("--issue"), text = `${daily(read(), repos, Date.now())}\n\n${askCommandCheck()}`;
     if (!issue) return console.log(text), 0;
     if (!/^[A-Z]+-\d+$/.test(issue)) throw new Error("--issue must be a key like ABC-1");
     if (existsSync(off)) return console.log("it is switched off"), 1;

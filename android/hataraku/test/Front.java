@@ -57,7 +57,6 @@ public final class Front {
                     // As after a start of the app: with the certificate of the last time, without it, with that of another address and with that of another key.
                     case "start again" -> { byte[] last = tls(mine, place.here()).certificate().getEncoded(); InetAddress there = InetAddress.getByAddress(new byte[] {(byte) 192, 0, 2, 7}); System.out.println(Json.text(Json.of("last", Crypto.hex(last), "kept", Crypto.hex(tls(mine, place.here(), last).certificate().getEncoded()), "none", Crypto.hex(tls(mine, place.here()).certificate().getEncoded()), "elsewhere", Crypto.hex(tls(mine, there, last).certificate().getEncoded()), "other", Crypto.hex(tls(pair(), place.here(), last).certificate().getEncoded()), "broken", Crypto.hex(tls(mine, place.here(), new byte[] {1, 2}).certificate().getEncoded())))); continue; }
                     case "plain" -> { lan.open(key, true, lan.pressed()); tls = null; }
-                    case "somebody else" -> { KeyPair p = pair(); System.out.println(Json.text(Json.of("certificate", pem("CERTIFICATE", tls(p, place.here()).certificate().getEncoded()), "secret", pem("PRIVATE KEY", p.getPrivate().getEncoded())))); continue; }
                     default -> throw new IllegalArgumentException(c);
                 }
                 face.network(place, lan.way(), tls);

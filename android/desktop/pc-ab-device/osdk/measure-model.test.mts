@@ -115,8 +115,14 @@ test("a plan names every file, and another file is not measured", async () => {
   const [p] = PLAN.programs as [Program], no = async (x: Partial<Plan>): Promise<string> => (await wrongWith({ ...PLAN, ...x })).join("; ");
   assert.match(await no({ programs: [{ ...p, files: { [PROGRAM]: "0".repeat(64) } }] }), /is another file/); assert.match(await no({ programs: [{ ...p, files: { ...p.files, "libmore.so": "0" } }] }), /other files than in the plan/);
   assert.match(await no({ model: { ...PLAN.model, sha256: "0" } }), /the model is another file/); assert.match(await no({ programs: [{ ...p, commit: "main" }] }), /commit is not 40 letters/);
-  assert.match(await no({ programs: [{ ...p, role: "trial" }] }), /has to be the one of the image/); assert.match(await no({ programs: [p, { ...p, name: "b" }] }), /only that one/); assert.match(await no({ threads: 0, longMinutes: 60 }), /threads; longMinutes/);
+  assert.match(await no({ programs: [p, { ...p, name: "b" }] }), /only one program can be the one of the image/); assert.match(await no({ threads: 0, longMinutes: 60 }), /threads; longMinutes/);
   assert.match(await no({ heatSensor: false, longMinutes: 4 }), /at most 3 minutes/); assert.equal(await no({ heatSensor: false, longMinutes: 3 }), "");
+});
+test("the fast program can come first or alone, and is never taken for the one of the image", async () => {
+  const fast = (await planOf({ ...PLAN, model: join(here, "model.gguf"), programs: [FAST, IMAGE] })).programs; assert.deepEqual(await wrongWith({ ...PLAN, programs: fast }), []); assert.deepEqual(await wrongWith({ ...PLAN, programs: [fast[0]!] }), []);
+  const sales = async (programs: Plan["programs"]): Promise<[string, string][]> => (await pretend({ hardware: "hawk", installed: `app network.awai.hataraku\n${createHash("sha256").update("engine image").digest("hex")}  lib/x86_64/${PROGRAM}\n` }).run({ programs }, { run: REAL })).programs.map((x: { name: string; forSales: string }) => [x.name, x.forSales]);
+  const both = await sales(fast); assert.deepEqual(both.map(([n]) => n), ["fast", "image"]); assert.match(both[0]![1], /^only after the image contains this program/); assert.match(both[1]![1], /^only with its settings beside it/);
+  assert.match((await sales([fast[0]!]))[0]![1], /^only after the image contains this program/);
 });
 
 test("the readings of a power meter go to their phases, and too few are not a measurement", () => {
@@ -223,6 +229,13 @@ test("a machine that is a guest is virtual, whatever its name is", async () => {
 test("the numbers of the program in the image need the files of the image", () => {
   const files = { "a.so": "1".repeat(64), "b.so": "2".repeat(64) }, text = `app network.awai.hataraku\n${"3".repeat(64)}  /data/app/x/lib/x86_64/a.so\napp network.awai.murakumo\n${"1".repeat(64)}  lib/x86_64/a.so\n`;
   assert.deepEqual(installedAs(files, text), { app: "network.awai.murakumo", same: ["a.so"], other: [], notThere: ["b.so"], more: [] }); assert.equal(installedAs(files, ""), null);
+});
+
+test("an app with two CPU libraries: the program with the fast one is what it runs, the plain one alone is not", () => {
+  const [plain, fast] = ["1".repeat(64), "2".repeat(64)], both = `app network.awai.murakumo\n${plain}  lib/x86_64/libggml-cpu.so\n${fast}  lib/x86_64/libggml-cpu-fast.so\n`, as = (sum: string) => installedAs({ "libggml-cpu.so": sum }, both)!, none = { same: [], other: [], notThere: [], more: [] };
+  assert.deepEqual(as(fast), { ...none, app: "network.awai.murakumo", same: ["libggml-cpu.so"] });
+  assert.deepEqual(as(plain), { ...none, app: "network.awai.murakumo", same: ["libggml-cpu.so"], more: ["libggml-cpu-fast.so"] });
+  assert.deepEqual(as("3".repeat(64)), { ...none, app: "network.awai.murakumo", other: ["libggml-cpu.so"], more: ["libggml-cpu-fast.so"] });
 });
 
 test("heat in the middle of a phase ends it at once, and the hottest moment is kept", async () => {

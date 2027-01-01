@@ -12,6 +12,14 @@ public final class PropertyFilter<V> {
         this.type = type;
     }
 
+    public String apiName() { return apiName; }
+
+    public PropertyType type() { return type; }
+
+    public OrderBy.Field asc() { return OrderBy.field(apiName, OrderDirection.ASC); }
+
+    public OrderBy.Field desc() { return OrderBy.field(apiName, OrderDirection.DESC); }
+
     private Filter leaf(String op, V value) {
         if (value == null) throw new OsdkException("INVALID_ARGUMENT", apiName + ": compare with isNull() instead of null");
         String failed = type.check(value);
