@@ -67,7 +67,7 @@ public final class AccountGate {
         } catch (SecurityException outsideStore) {
             listed = YOTEI.equals(id);
         }
-        return LaunchRule.decide(listed, inSystemImage(context, id), approvedMinimum(context, id), declaredAge.now(context));
+        return LaunchRule.decide(LaunchRule.judges(id, listed), inSystemImage(context, id), approvedMinimum(context, id), declaredAge.now(context));
     }
 
     /** The class the owner approved for this app of this publisher; null when there is none or it cannot be read. */

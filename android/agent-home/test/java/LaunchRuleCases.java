@@ -30,6 +30,15 @@ public final class LaunchRuleCases {
         same("18 and over, not declared", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 18, Declared.NONE));
         same("18 and over, unreadable", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 18, Declared.UNREADABLE));
         same("no answer at all", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 13, null));
+        // The browser of the base has no row in the age table: closed for a minor and without an age group, open for an adult.
+        String browser = "org.lineageos.jelly";
+        for (Declared who : Declared.values()) {
+            Outcome expected = who == Declared.ADULT ? Outcome.OPEN
+                    : who == Declared.NONE || who == Declared.UNREADABLE ? Outcome.DECLARE_AGE : Outcome.NOT_REVIEWED;
+            same("browser of the base, " + who, expected, LaunchRule.decide(LaunchRule.judges(browser, false), true, null, who));
+            for (String other : new String[] {"org.lineageos.glimpse", "org.lineageos.jelly.other", "com.android.settings", ""})
+                same(other + ", " + who, Outcome.OPEN, LaunchRule.decide(LaunchRule.judges(other, false), true, null, who));
+        }
         // Control: the old rule kept an adult out of an app of the system image.
         if (before(true) || LaunchRule.decide(true, true, null, Declared.ADULT) != Outcome.OPEN) {
             failed++; System.out.println("control: the old rule and the new one agree about an adult");

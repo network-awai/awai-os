@@ -34,6 +34,13 @@ test("every place in Home that opens another app's launcher screen asks the rule
   assert.ok(bridge.indexOf("AccountGate.launch(owner, pkg)") > 0 && bridge.indexOf("AccountGate.launch(owner, pkg)") < bridge.indexOf("SessionLaunch.start("));
 });
 
+test("the browser of the base is judged like an app of Awai's list, and links do not ask", () => {
+  const gate = read(shared + "AccountGate.java");
+  assert.match(gate, /LaunchRule\.decide\(LaunchRule\.judges\(id, listed\), inSystemImage\(context, id\)/);
+  // A link is an ACTION_VIEW intent, not a start of the app's own screen: no place names this browser to keep a link from it.
+  assert.doesNotMatch(read(shared + "HostActivity.java"), /org\.lineageos\.jelly/);
+});
+
 test("a changed age group or account never leaves the old answer behind", () => {
   const preferences = read(home + "AccountPreferences.java");
   assert.ok(preferences.indexOf("LaunchAge.forget();") > 0 && preferences.indexOf("LaunchAge.forget();") < preferences.indexOf("change.apply()"));

@@ -18,8 +18,14 @@ public final class LaunchRule {
 
     private LaunchRule() {}
 
+    /** The browser of the Android base. It shows the same web as Awai's own browser, so it is not open when that one is closed. */
+    static final String BASE_BROWSER = "org.lineageos.jelly";
+
+    /** Does the rule judge this app: one of Awai's own list, or the browser of the base? */
+    public static boolean judges(String id, boolean inAwaiList) { return inAwaiList || BASE_BROWSER.equals(id); }
+
     /**
-     * @param listed the package is in Awai's own app list; Android's other apps are not judged here
+     * @param listed the answer of judges(); Android's other apps open for everybody
      * @param system the app is part of the signed system image (Android accepts an update of it from the same signer only)
      * @param reviewedMinimum the approved age class of this app, or null when nobody approved one
      */

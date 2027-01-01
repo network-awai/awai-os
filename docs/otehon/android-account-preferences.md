@@ -127,7 +127,14 @@ One rule, `LaunchRule`, decides for every way to open an app from Home:
 | --- | --- | --- | --- |
 | In Awai's app list and part of the signed system image | opens | opens when its approved age class allows it | opens when its approved class is all ages |
 | In Awai's app list, installed later | stays closed | stays closed | stays closed |
+| The browser of the Android base (`org.lineageos.jelly`) | opens | stays closed | stays closed |
 | Any other Android app | opens | opens | opens |
+
+The browser of the base shows the same web as Awai's own browser, so `LaunchRule`
+judges it too. It has no row in `reviewed-age-classes.json`: without an approved
+class a minor does not open it, and an adult does. This is about opening the
+browser itself. A web link, also the one that links an account, still goes to a
+browser without this question.
 
 Android keeps the image's signer for every update of a system app, so an update
 does not change the first row. A closed app is explained in one sentence, with a
