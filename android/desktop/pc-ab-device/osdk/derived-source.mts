@@ -3,7 +3,7 @@
 //
 // Such an image shows a commit only when code finds a reason for every difference to the full build it goes back to. `derived` in
 // android/desktop/manifest/builds/<target>-<build>.json holds the comparison; derivedReasons reads both commits and explains it again.
-// Files compiled again (recompile-parts.mts), with a patch or with a newer file of this repository, are explained by the record of
+// Files compiled again (recompile-parts.mts), with a patch or with a newer file of this repository, and the keyboard table are explained by the record of
 // that step, and by nothing else. An image can have several such records.
 // One file without a reason, or one changed input that is not named, and the image stays "not shown".
 //
@@ -13,13 +13,14 @@
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { PART_ENTRY, PARTS, pinnedRevision, type RecompiledPart } from "./recompile-parts.mts";
+import { KEY_TABLE, PART_ENTRY, PARTS, pinnedRevision, type PatchedFile, type RecompiledPart } from "./recompile-parts.mts";
 import { repoBuildSource, repoHistory, sourceInputs, type BuildSource, type SourceHistory } from "./build-source.mts";
 
 export type Difference = { path: string; causes: { cause: string; shown: string[] }[]; /** the file of this image */ sha256?: string; /** the file of the full build, for a file compiled again */ was?: string; /** the changed lines of a list */ lines?: string[] };
 /** An input that is no app and is not the same at both commits. `was` and `is` pin the two versions this explanation is for. */
 export type ChangedInput = { input: string; was: string; is: string; /** the file of the image that shows it, or null when it has no effect in this image */ image: string | null; why: string };
-export type Derived = { from: string; referenceSha256: string; equal: number; differences: Difference[]; inputs: ChangedInput[]; /** the records of the files that were compiled again */ compiled?: RecompiledPart | RecompiledPart[] };
+type Again = RecompiledPart | PatchedFile;
+export type Derived = { from: string; referenceSha256: string; equal: number; differences: Difference[]; inputs: ChangedInput[]; /** the records of the files that were compiled again */ compiled?: Again | Again[] };
 export type Comparison = {
   schema: string; reference: { sha256: string }; candidate: { sha256: string }; equal: number; onlyInReference: string[];
   onlyInCandidate: string[]; onlyInCandidateSha256?: Record<string, string>;
@@ -37,13 +38,19 @@ const FROM_OTHERS = new Set(["META/care_map.pb", "META/vbmeta_digest.txt", ...["
 /** vendor_boot.img has the first ramdisk and the kernel modules in it, so nothing but its AVB footer may differ. */
 const FOOTER = "only the AVB footer";
 const ENTRY = new RegExp(`^${PART_ENTRY}$`);
-/** The launcher's own files, as the source record names them. */
-const LAUNCHER = "packages/apps/Launcher3", LAUNCHER_FILES = `projects/${LAUNCHER}/files/`;
+/** The files that the launcher and Agent access are compiled from: a change of one needs the record that it was compiled again. */
+const LAUNCHER = "packages/apps/Launcher3", AGENT = "packages/apps/AwaiAgentAccess";
+const COMPILED_FROM: [name: string, files: RegExp][] = [["the launcher", /^(?:android\/desktop\/mainline-generic\/itonami-launcher\/|projects\/packages\/apps\/Launcher3\/files\/)/],
+  ["Agent access", /^(?:android\/desktop\/pc-ab-device\/agent-access|projects\/packages\/apps\/AwaiAgentAccess\/files)\/(?!README\.md$)/]];
 const PRODUCT: Record<string, string> = { "7735hs": "lineage_Generic_x86_64_awai_ab", "vm-arm64": "lineage_Generic_arm64_awai_ab" };
 const LISTS = new Set(["META/apkcerts.txt", "META/filesystem_config.txt"]);
 const BUILDER = /^[-+] ro\.build\.(?:host|user)=[a-z]+$/;
 
-const records = (c: Derived["compiled"]): RecompiledPart[] => c ? [c].flat() : [];
+const records = (c: Derived["compiled"]): Again[] => c ? [c].flat() : [];
+const sourcesOf = (c: Again) => c.schema === "awai.recompiled-part.v1" ? c.sources ?? [] : [];
+/** The part that has this file of the source tree, and the name of the file in the source record. */
+const partOf = (target: string, path: string) => Object.values(PARTS).flatMap((p) => "sources" in p && p.product === PRODUCT[target] && path in p.sources ? [p] : [])[0];
+const inputOf = (path: string): string => { const p = [LAUNCHER, AGENT].find((x) => path.startsWith(`${x}/`)); return p ? `projects/${p}/files/${path.slice(p.length + 1)}` : path; };
 const digest = (v: unknown): string => createHash("sha256").update(JSON.stringify(v) ?? "").digest("hex");
 
 /** Everything a target is built from at one commit: name -> digest. The apps have the digest of their file. */
@@ -79,13 +86,21 @@ export function changedInputs(target: string, from: string, to: string, git: Sou
 }
 
 /** Why the record of the files compiled again does not hold: the archive, the sources, the patches, the compiler, and the proof of the run without a patch. */
-function compiledReasons(c: RecompiledPart, s: BuildSource, full: BuildSource, git: SourceHistory): string[] {
+function compiledReasons(c: Again, s: BuildSource, full: BuildSource, git: SourceHistory): string[] {
   const out: string[] = [], no = (t: string) => { out.push(`${s.target}: ${t}`); }, hex = (v: unknown) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
   type Patches = Record<string, { patches?: { patch: string; sha256: string }[]; files?: { path?: string; sha256?: string }[] }>;
   const projects = (commit: string) => (JSON.parse(git.text(commit, `android/desktop/manifest/source-record-${s.target}.json`)) as { projects: Patches }).projects;
   const before = projects(full.awaiOs!), now = projects(s.awaiOs!), pins = git.text(s.awaiOs!, "android/desktop/manifest/pinned-manifest.xml");
-  if (c.schema !== "awai.recompiled-part.v1" || !c.files.length || !c.projects.length && !c.sources?.length) no("no record of files compiled again");
+  if (!["awai.recompiled-part.v1", "awai.patched-file.v1"].includes(c.schema) || !c.files.length || !c.projects.length && !sourcesOf(c).length) no("no record of files compiled again");
   if (c.targetFilesSha256 !== full.targetFilesSha256) no(`the files were not compiled from the archive of ${s.derived!.from}`);
+  if (c.schema === "awai.patched-file.v1") {
+    const [p] = c.projects, [f] = c.files, list = (x: Patches) => x[KEY_TABLE.project]?.patches?.map((y) => [y.patch, y.sha256]) ?? [];
+    if (c.projects.length !== 1 || p.project !== KEY_TABLE.project || p.patch !== KEY_TABLE.patch || p.commit !== pinnedRevision(pins, p.project)) no("the keyboard table was not made from its pinned commit");
+    if (c.files.length !== 1 || f.entry !== KEY_TABLE.entry || f.was !== KEY_TABLE.was || f.without !== f.was || f.sha256 !== KEY_TABLE.is) no("the record has another keyboard table");
+    if (JSON.stringify(list(now)) !== JSON.stringify([...list(before), [p.patch, p.patchSha256]])) no(`${p.project} has other patches than that one`);
+    else if (createHash("sha256").update(git.text(s.awaiOs!, p.patch)).digest("hex") !== p.patchSha256) no(`${p.patch} is another file`);
+    return out;
+  }
   for (const p of c.projects) {
     if (p.commit !== pinnedRevision(pins, p.project)) no(`${p.project} was not compiled from its pinned commit`);
     if (before[p.project]?.patches?.length) no(`${p.project} already had patches in ${s.derived!.from}`);
@@ -94,7 +109,7 @@ function compiledReasons(c: RecompiledPart, s: BuildSource, full: BuildSource, g
   }
   const sha = (commit: string, f: string) => createHash("sha256").update(git.text(commit, f)).digest("hex");
   for (const x of c.sources ?? []) {
-    const part = Object.values(PARTS).flatMap((p) => "sources" in p ? [p] : []).find((p) => p.product === PRODUCT[s.target]), of = part?.sources[x.path], project = part?.copies.find((p) => x.path.startsWith(`${p}/`));
+    const part = partOf(s.target, x.path), of = part?.sources[x.path], project = part?.copies.find((p) => x.path.startsWith(`${p}/`));
     if (of?.source !== x.source) { no(`${x.source} is no source of a part`); continue; }
     // Where the stage step of this target edits the file, the source record has the SHA-256 of the edited one.
     const staged = now[project!]?.files?.find((f) => f.path === x.path.slice(project!.length + 1))?.sha256, text = git.text(s.awaiOs!, x.source);
@@ -120,7 +135,7 @@ export function derivedReasons(s: BuildSource, source: Source, git: SourceHistor
   const changed = changedInputs(s.target, full.awaiOs, s.awaiOs!, git), now = inputsAt(s.target, s.awaiOs!, git), byPath = new Map(d.differences.map((x) => [x.path, x]));
   if (byPath.size !== d.differences.length) no("a file is named twice");
   const parts = records(d.compiled), compiled = new Map(parts.flatMap((c) => c.files).filter((f) => f.sha256 !== f.was).map((f) => [f.entry, f])), projects = new Set(parts.flatMap((c) => c.projects.map((p) => p.project)));
-  const sources = new Set(parts.flatMap((c) => c.sources?.flatMap((x) => [x.source, x.path.replace(`${LAUNCHER}/`, LAUNCHER_FILES)]) ?? []));
+  const sources = new Set(parts.flatMap((c) => sourcesOf(c).flatMap((x) => [x.source, inputOf(x.path)])));
   for (const c of parts) out.push(...compiledReasons(c, s, full, git));
   if (new Set(parts.flatMap((c) => c.files.map((f) => f.entry))).size !== parts.reduce((n, c) => n + c.files.length, 0)) no("two records name the same file");
   for (const f of compiled.keys()) if (!byPath.has(f)) no(`${f} was compiled again and is unchanged in the image`);
@@ -128,10 +143,11 @@ export function derivedReasons(s: BuildSource, source: Source, git: SourceHistor
   for (const c of changed) {
     const app = /\/awai-standard-apps\/([A-Za-z0-9]+)\.apk$/.exec(c.input);
     if (APP_INPUT.test(c.input)) { if (app) apps.add(app[1]); continue; }
+    const from = COMPILED_FROM.find(([, files]) => files.test(c.input))?.[0];
     const told = d.inputs.find((i) => i.input === c.input && i.was === c.was && i.is === c.is);
     if (!told || told.why.length < 20) no(`${c.input} changed since ${d.from} and the record does not say what that does`);
     else if (/^projects\/(.+)\/patches$/.test(c.input) && parts.length && !projects.has(c.input.slice(9, -8))) no(`${c.input} changed, and that project was not compiled again`);
-    else if (["android/desktop/mainline-generic/itonami-launcher/", LAUNCHER_FILES].some((p) => c.input.startsWith(p)) && !sources.has(c.input)) no(`${c.input} changed, and the launcher was not compiled again with it`);
+    else if (from && !sources.has(c.input)) no(`${c.input} changed, and ${from} was not compiled again with it`);
     else if (told.image !== null) { shownBy.add(told.image); if (!byPath.has(told.image)) no(`${c.input} should show in ${told.image}, which is unchanged`); }
   }
   const there = new Set([...byPath.keys()].map((p) => APP.exec(p)?.[1]));

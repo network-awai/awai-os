@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { repoBuildSource, repoHistory, sourceReasons, type BuildSource } from "./build-source.mts";
-import { PARTS, pinnedRevision, type RecompiledPart } from "./recompile-parts.mts";
+import { KEY_TABLE, PARTS, pinnedRevision, type PatchedFile, type RecompiledPart } from "./recompile-parts.mts";
 import { changedInputs, derivedReasons, derivedSource, type Comparison } from "./derived-source.mts";
 import { AWAI_4953_DECISION, computeInputsDigest, computeTotals } from "./derived-source-decision.mts";
 
@@ -158,4 +158,34 @@ for (const [target, build, full] of IMAGES) test(`${target} ${build}: the launch
   // Another file of the launcher that changed, even when it is named.
   const g = later(WORDS), hot = changedInputs(target, base.awaiOs!, s.awaiOs!, g).find((c) => c.input === WORDS)!;
   assert.match(say((d) => { d.inputs.push({ ...hot, image: entries[0], why: "named, but not compiled again with it" }); }, g), /strings\.xml changed, and the launcher was not compiled again with it/);
+});
+
+for (const [target, build, full] of IMAGES) test(`${target} ${build}: the keyboard table and Agent access have their own records, and any other change in /vendor is refused (AWAI-5170)`, () => {
+  const s = repoBuildSource(target, build)!, base = repoBuildSource(target, full)!, part = PARTS[`agent-access-${target}`], H = (c: string) => c.repeat(64), sha = (x: string) => createHash("sha256").update(x).digest("hex");
+  const file = (f: string) => readFileSync(new URL(`../../../../${f}`, import.meta.url), "utf8"), record = `android/desktop/manifest/source-record-${target}.json`, java = Object.entries(part.sources), patch = file(KEY_TABLE.patch);
+  const own = [KEY_TABLE.patch, `projects/${KEY_TABLE.project}/patches`, ...java.map(([, x]) => x.source)], README = "android/desktop/pc-ab-device/agent-access/README.md", WORDS = "android/desktop/pc-ab-device/agent-access/res/values/strings.xml";
+  // The source of that image with the table and the two files of today.
+  const later = (also?: string): typeof git => ({ ...git, text: (c, p) => { if (c !== s.awaiOs) return git.text(c, p); if (own.includes(p)) return file(p); const t = git.text(c, p); if (p !== record) return t;
+    const r = JSON.parse(t); r.projects[KEY_TABLE.project].patches.push({ patch: KEY_TABLE.patch, sha256: sha(patch), origin: "x" }); return JSON.stringify(r); },
+    blobs: (c, paths) => { const m = new Map(git.blobs(c, paths.filter((p) => p !== KEY_TABLE.patch))); if (c === s.awaiOs) for (const p of [...own, also]) if (p && paths.includes(p)) m.set(p, "1".repeat(40)); return m; } });
+  const pins = git.text(s.awaiOs!, "android/desktop/manifest/pinned-manifest.xml"), entries = Object.keys(part.files), again = (path: string, was: string, is: string) => ({ path, causes: [{ cause: "compiled again with a patch", shown: [] }], was, sha256: is });
+  const table: PatchedFile = { schema: "awai.patched-file.v1", part: KEY_TABLE.part, targetFilesSha256: base.targetFilesSha256!, projects: [{ project: KEY_TABLE.project, commit: pinnedRevision(pins, KEY_TABLE.project), patch: KEY_TABLE.patch, patchSha256: sha(patch) }],
+    files: [{ entry: KEY_TABLE.entry, was: KEY_TABLE.was, without: KEY_TABLE.was, sha256: KEY_TABLE.is }] };
+  const app: RecompiledPart = { schema: "awai.recompiled-part.v1", part: `agent-access-${target}`, targetFilesSha256: base.targetFilesSha256!, projects: [], sources: java.map(([path, { source }]) => ({ path, source, was: sha(git.text(base.awaiOs!, source)), sha256: sha(file(source)) })),
+    compiler: { path: "prebuilts/jdk/jdk21/linux-x86/bin/javac", sha256: H("c") }, commands: { run: 15, sha256: H("d") }, unchanged: { outputs: 20, different: 0, onlyTheFolder: 0 }, files: entries.map((entry) => ({ entry, was: H("a"), without: H("a"), sha256: H("b") })) };
+  const good = changed(s, (d) => { d.compiled = [...[d.compiled ?? []].flat(), app, table]; d.differences.push(again(KEY_TABLE.entry, KEY_TABLE.was, KEY_TABLE.is), ...entries.map((e) => again(e, H("a"), H("b"))));
+    for (const c of changedInputs(target, base.awaiOs!, s.awaiOs!, later())) if (own.includes(c.input)) d.inputs.push({ ...c, image: c.input.includes("agent-access") ? entries[0] : KEY_TABLE.entry, why: "Esc is Esc again, and the bar says what is true" }); });
+  const say = (edit: (d: NonNullable<BuildSource["derived"]>, t: PatchedFile, a: RecompiledPart) => void, g = later()) => derivedReasons(changed(good, (d) => { const c = [d.compiled!].flat(); edit(d, c.at(-1) as PatchedFile, c.at(-2) as RecompiledPart); }), repoBuildSource, g).join("\n");
+  assert.equal(say(() => {}), "");
+  for (const p of ["VENDOR/usr/keylayout/gpio-keys.kl", "VENDOR/etc/init/hw/init.rc", "SYSTEM/system_ext/priv-app/AwaiAgentAccess/Other.apk"]) assert.equal(say((d) => { d.differences.push(again(p, H("a"), H("b"))); }), `${target}: nothing explains the difference in ${p}`);
+  assert.match(say((d, t) => { t.files[0].sha256 = H("0"); d.differences.find((x) => x.path === KEY_TABLE.entry)!.sha256 = H("0"); }), /the record has another keyboard table/);
+  assert.match(say((_, t) => { t.files.push({ entry: "VENDOR/bin/sh", was: H("a"), without: H("a"), sha256: H("b") }); }), /the record has another keyboard table/);
+  assert.match(say((_, t) => { t.projects[0].commit = "0".repeat(40); }), /not made from its pinned commit/);
+  assert.match(say((_, t) => { t.projects[0].patchSha256 = H("0"); }), /has other patches than that one/);
+  assert.match(say((d) => { d.compiled = [d.compiled!].flat().slice(0, -1); }), /that project was not compiled again[^]*nothing explains the difference in VENDOR\/usr\/keylayout/);
+  assert.match(say((d) => { d.inputs = d.inputs.filter((i) => i.input !== KEY_TABLE.patch); }), /keyboard-esc\.patch changed since .* does not say/);
+  assert.match(say((_, __, a) => { a.sources!.pop(); }), /LeaseOverlayService\.java changed, and Agent access was not compiled again with it/);
+  const named = (f: string) => { const c = changedInputs(target, base.awaiOs!, s.awaiOs!, later(f)).find((x) => x.input === f)!; return say((d) => { d.inputs.push({ ...c, image: null, why: "named, but not compiled again with it" }); }, later(f)); };
+  assert.match(named(WORDS), /strings\.xml changed, and Agent access was not compiled again with it/);
+  assert.equal(named(README), "");
 });

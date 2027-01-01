@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { BUILD_ACTIONS, STAGE_TARGET_FILES_STEP, type BuildActionSpec } from "./build-ops.mts";
-import { PART_ENTRY, PARTS } from "./recompile-parts.mts";
+import { KEY_TABLE, PART_ENTRY, PARTS } from "./recompile-parts.mts";
 
 const spec = BUILD_ACTIONS["recompile-parts"] as BuildActionSpec, sha = (b: string | Buffer) => createHash("sha256").update(b).digest("hex");
 const step = spec.impl.kind === "hosted" ? spec.impl.step : "", LIB = "VENDOR/lib64/libminigbm_gralloc_upstream.so", MAPPER = "VENDOR/lib64/hw/mapper.minigbm_upstream.so";
@@ -120,10 +120,11 @@ os.unlink(x); os.unlink(y)`], { encoding: "utf8" });
   assert.equal(out.trim(), "True False");
 });
 
-test("only the graphics files of the arm64 VM and the three files of the launcher can come from here", () => {
+test("only the named files of the graphics, the launcher, Agent access and the keyboard table can come from here", () => {
   const entry = new RegExp(`^${PART_ENTRY}$`);
   for (const p of Object.values(PARTS)) for (const f of Object.keys(p.files)) assert.match(f, entry);
-  for (const f of ["VENDOR/bin/sh", "VENDOR/apex/com.android.vndk.apex", "VENDOR/lib64/libc.so", "SYSTEM/lib64/libminigbm_gralloc_upstream.so", "VENDOR/lib64/../libminigbm_x.so", "SYSTEM/system_ext/priv-app/Launcher3QuickStep/Other.apk", "SYSTEM/system_ext/priv-app/SystemUI/SystemUI.apk", "SYSTEM/system_ext/priv-app/Launcher3QuickStep/oat/x86/Launcher3QuickStep.odex"]) assert.doesNotMatch(f, entry);
+  assert.match(KEY_TABLE.entry, entry);
+  for (const f of ["VENDOR/bin/sh", "VENDOR/apex/com.android.vndk.apex", "VENDOR/lib64/libc.so", "VENDOR/usr/keylayout/gpio-keys.kl", "VENDOR/usr/keylayout/Generic.kcm", "SYSTEM/usr/keylayout/Generic.kl", "SYSTEM/system_ext/priv-app/AwaiAgentAccess/Other.apk", "SYSTEM/lib64/libminigbm_gralloc_upstream.so", "VENDOR/lib64/../libminigbm_x.so", "SYSTEM/system_ext/priv-app/Launcher3QuickStep/Other.apk", "SYSTEM/system_ext/priv-app/SystemUI/SystemUI.apk", "SYSTEM/system_ext/priv-app/Launcher3QuickStep/oat/x86/Launcher3QuickStep.odex"]) assert.doesNotMatch(f, entry);
 });
 
 test("stage-target-files takes such a file only in place of the file it was made for", (t) => {
@@ -138,4 +139,27 @@ test("stage-target-files takes such a file only in place of the file it was made
   assert.match(run({ was: sha("x") }, "b").error, /another file than this part was made for/);
   assert.match(run({ was: undefined }, "c").error, /needs the SHA-256 of the file it replaces/);
   assert.match(run({ entry: "VENDOR/bin/sh" }, "d").error, /invalid replacement VENDOR\/bin\/sh/);
+});
+
+test("the keyboard table: one pinned file with one pinned change, and nothing else (AWAI-5170)", (t) => {
+  const table = BUILD_ACTIONS["patch-key-table"] as BuildActionSpec, code = table.impl.kind === "hosted" ? table.impl.step : "", patch = readFileSync(new URL(`../../../../${KEY_TABLE.patch}`, import.meta.url), "utf8");
+  assert.deepEqual(patch.split("\n").filter((l) => /^[-+](?![-+])/.test(l)), ["-key 1     BACK", "+key 1     ESCAPE"]);
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "key-table-"))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const at = (p: string) => path.join(dir, p), P = at(`src/${KEY_TABLE.project}`), before = "a\nkey 1     BACK\nb\n", after = before.replace("BACK", "ESCAPE");
+  const text = "--- a/k.kl\n+++ b/k.kl\n@@ -1,3 +1,3 @@\n a\n-key 1     BACK\n+key 1     ESCAPE\n b\n";
+  mkdirSync(P, { recursive: true }); writeFileSync(path.join(P, "k.kl"), before);
+  const git = (...a: string[]) => execFileSync("git", ["-C", P, "-c", "user.name=t", "-c", "user.email=t", ...a], { encoding: "utf8" });
+  git("init", "-q"); git("add", "."); git("commit", "-q", "-m", "x"); const commit = git("rev-parse", "HEAD").trim();
+  writeFileSync(at("step.py"), code);
+  const run = (n: string, over: object = {}, image = before) => {
+    execFileSync("python3", ["-c", "import sys,zipfile\nzipfile.ZipFile(sys.argv[1],'w').writestr(sys.argv[2],sys.argv[3])", at("tf.zip"), KEY_TABLE.entry, image]);
+    writeFileSync(at("in.json"), JSON.stringify({ workdir: dir, testMode: true, source: at("src"), targetFiles: at("tf.zip"), targetFilesSha256: sha(readFileSync(at("tf.zip"))), out: at(n), table: { ...KEY_TABLE, path: "k.kl", commit, text, was: sha(before), is: sha(after), ...over } }));
+    const r = spawnSync("python3", [at("step.py"), at("in.json"), at("out.json")], { encoding: "utf8" }); assert.ok(existsSync(at("out.json")), r.stderr); return JSON.parse(readFileSync(at("out.json"), "utf8"));
+  };
+  const good = run("a"); assert.equal(good.ok, true, good.error);
+  assert.deepEqual(good.record.files, [{ entry: KEY_TABLE.entry, was: sha(before), without: sha(before), sha256: sha(after) }]);
+  assert.deepEqual(good.record.projects, [{ project: KEY_TABLE.project, commit, patch: KEY_TABLE.patch, patchSha256: sha(text) }]);
+  assert.equal(readFileSync(at(`a/files/${KEY_TABLE.entry}`), "utf8"), after); assert.equal(readFileSync(path.join(P, "k.kl"), "utf8"), before);
+  assert.match(run("b", {}, "another\n").error, /the image or the pinned source has another/);
+  assert.match(run("c", { text: text.replace("+key 1     ESCAPE", "+key 1     HOME") }).error, /another file than the pinned one/);
 });

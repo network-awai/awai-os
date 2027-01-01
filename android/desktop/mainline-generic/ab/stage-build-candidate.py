@@ -288,6 +288,7 @@ PRODUCT_DEVICE := {name_of_device}
     for repo, revision, paths, patch in [
         (device, GENERIC, ["services/hardware_detect/hardware_detect.cpp",
                            "services/get_display_ppi/get_display_ppi.cpp"], "handle-display-probe-errors.patch"),
+        (device, GENERIC, ["configs/input/Generic.kl"], "keyboard-esc.patch"),
         (sepolicy, SEPOLICY, ["private/property_contexts"], "early-graphics-property-contexts.patch"),
         (core, SYSTEM_CORE, ["rootdir/init.rc"], "wait-for-graphics-coldboot.patch"),
     ]:

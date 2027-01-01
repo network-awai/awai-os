@@ -7,6 +7,7 @@
  * The bar stays FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL so background typing/focus is never
  * disrupted; global Esc x2 safe stop is dispatched from network.itonami.app/.ScreenNavigationService
  * (flagRequestFilterKeyEvents) via EscStopReceiver, and AgentAccessActivity also listens directly.
+ * Both surfaces speak of Esc only while that service is running.
  *
  * It is hidden while the consent screen is visible: the consent window also calls
  * setHideOverlayWindows(true), and its buttons keep setFilterTouchesWhenObscured(true)
@@ -16,6 +17,7 @@
  */
 package network.awai.agentaccess;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -32,12 +34,15 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.List;
 
 public class LeaseOverlayService extends Service {
     static final String ACTION_SHOW = "network.awai.agentaccess.action.OVERLAY_SHOW";
@@ -129,7 +134,7 @@ public class LeaseOverlayService extends Service {
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
                 .setContentTitle(getString(R.string.lease_on))
-                .setContentText(remainingText() + " · " + getString(R.string.lease_esc_hint))
+                .setContentText(statusText())
                 .setOngoing(true)
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null, getString(R.string.lease_stop), stop).build())
@@ -139,6 +144,15 @@ public class LeaseOverlayService extends Service {
     private String remainingText() {
         long minutes = (AgentLease.remainingMs(this) + 59_999) / 60_000;
         return getString(R.string.lease_remaining, minutes);
+    }
+
+    private String statusText() {
+        List<String> running = new ArrayList<>();
+        for (AccessibilityServiceInfo service : getSystemService(AccessibilityManager.class)
+                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            running.add(service.getId());
+        }
+        return EscStopPolicy.leaseLine(remainingText(), getString(R.string.lease_esc_hint), running);
     }
 
     private void attachBar() {
@@ -198,8 +212,7 @@ public class LeaseOverlayService extends Service {
             attachBar();
         }
         if (mBar == null) return;
-        mBarText.setText(getString(R.string.lease_on) + " · " + remainingText()
-                + " · " + getString(R.string.lease_esc_hint));
+        mBarText.setText(getString(R.string.lease_on) + " · " + statusText());
         mBar.setVisibility(mConsentVisible ? View.GONE : View.VISIBLE);
         mOverlayState = mConsentVisible ? "hidden-consent-visible" : "shown";
     }

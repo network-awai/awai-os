@@ -96,6 +96,11 @@
      "patch": "android/desktop/mainline-generic/ab/protected-v3/handle-display-probe-errors.patch",
      "sha256": "6dd66abc02cb3bb44cc486592b1d16777d515b7da9c1d9a5f6911cffad9fd757",
      "origin": "applied by stage-build-candidate"
+    },
+    {
+     "patch": "android/desktop/mainline-generic/ab/protected-v3/keyboard-esc.patch",
+     "sha256": "6fa91c1cc59a8ec622818e2b756520fdc38249be6136684779cc7fa160b0c7b2",
+     "origin": "applied by stage-build-candidate"
     }
    ],
    "files": [

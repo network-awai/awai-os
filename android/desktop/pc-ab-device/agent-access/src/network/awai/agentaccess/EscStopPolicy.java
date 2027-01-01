@@ -42,7 +42,15 @@ final class EscStopPolicy {
         }
     }
 
+    /** The only service that hears Esc in every window; AccessibilityServiceInfo.getId() of it. */
+    static final String ESC_SERVICE = ITONAMI_PACKAGE + "/.ScreenNavigationService";
+
     private EscStopPolicy() {}
+
+    /** The line on the bar and in the notification. It speaks of Esc only while ESC_SERVICE is running. */
+    static String leaseLine(String remaining, String escHint, List<String> runningServices) {
+        return runningServices.contains(ESC_SERVICE) ? remaining + " \u00b7 " + escHint : remaining;
+    }
 
     /**
      * Fails closed: only network.itonami.app (via shareIdentityEnabled), self, root, system, or
