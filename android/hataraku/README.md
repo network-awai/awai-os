@@ -99,8 +99,9 @@ Before a real image gets the app, these are open, and the owner has to know them
 node android/desktop/pc-ab-device/osdk/gates.mts ci hataraku    # the ontology's records, HPKE, the door, the encrypted way with somebody in between, the decisions
 ```
 
-The container of the official check has no network, so `test/connect.test.mts` is skipped there and says so. Run the same command on a
-computer with a private address before a change of `connect/`, `core/Face`, `core/Tls` or `core/Lan` is merged.
+What `connect/connect.mts` protects is checked at 127.0.0.1 by `test/connect-alone.test.mts`, in the official check too. The door of the app
+needs an address of a private network, and the container of the official check has none, so `test/connect.test.mts` is skipped there and says so.
+Run the same command on a computer with a private address before a change of `connect/`, `core/Face`, `core/Tls` or `core/Lan` is merged.
 
 `test/loop.mts` (its head says how to start it) plays the whole loop and everything that can go wrong in it with the real mailbox, the desk
 (`ontology/lib/agent-server-desk.mts`) and Anvil. It needs `anvil`, `forge` and a JDK, and it is not in CI. It replaces Android, the
