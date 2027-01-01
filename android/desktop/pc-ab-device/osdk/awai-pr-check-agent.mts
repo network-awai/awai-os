@@ -252,9 +252,12 @@ export async function pass(w: World, repos: string[], execute: boolean): Promise
   const turnFile = join(w.dir, "turn.json");
   const held = waiting ? heldSince(turnFile, w.now()) : null;
   const turn = held !== null && w.now() - held >= TURN_MS;
-  if (waiting) report.notes.push(turn ? `${waiting} other checks wait, and this agent had no turn for ${Math.floor((w.now() - held) / 60_000)} minutes: the next one queues behind them` : `${waiting} other checks wait: nothing is started before them`);
-  if (execute && held === null) rmSync(turnFile, { force: true });
-  else if (execute) save(turnFile, { since: new Date(held!).toISOString() });
+  if (waiting) report.notes.push(turn ? `${waiting} other checks wait, and this agent started nothing for ${Math.floor((w.now() - held) / 60_000)} minutes: the next one queues behind them` : `${waiting} other checks wait: nothing is started before them`);
+  // Without an answer nobody knows who waits, so the time goes on.
+  if (execute && queue) {
+    if (held === null) rmSync(turnFile, { force: true });
+    else save(turnFile, { since: new Date(held).toISOString() });
+  }
   if (running.length) report.notes.push("a check of this agent runs: the next one is started after it");
   if (execute && (!queue || full || queue.first || (waiting && !turn) || running.length)) return report;
   const knownFile = join(w.dir, "known.json");

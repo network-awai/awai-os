@@ -92,13 +92,14 @@ test("when others always wait, the next one queues behind them after 30 minutes 
   const busy: World = { ...w, queue: () => ({ tickets: [{ repo: "a/b", runId: "rci-x", state: "waiting", alive: true }], freeGiB: 40 }) };
   const after = async (minutes: number, by = busy) => { log.clock += minutes * 60_000; return pass(by, [REPO], true); };
   await after(0);
-  await after(29);
+  await after(20);
+  await after(9, { ...w, queue: () => null }); // no answer is not "nobody waits"
   assert.equal(log.started.length, 0);
   // Less than 35 GiB, or an Android build that goes first, still holds it back.
   await after(1, { ...w, queue: () => ({ tickets: busy.queue()!.tickets, freeGiB: 34 }) });
   await after(0, { ...w, queue: () => ({ ...busy.queue()!, first: "AWAI-4951" }) });
   assert.equal(log.started.length, 0);
-  assert.match((await after(0)).notes[0]!, /no turn for 30 minutes/);
+  assert.match((await after(0)).notes[0]!, /started nothing for 30 minutes/);
   assert.equal(log.started.length, 1);
   // The next one has its own 30 minutes, and waits for the end of this one.
   await after(5);
