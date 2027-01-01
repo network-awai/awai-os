@@ -5,11 +5,13 @@
 //   java PolyglotJavaCheck --home-wire FILE     what AwaiHost.snapshot() sends for those values (HomeObjects.deviceWire,
 //                                               agendaWire), as JSON
 import com.sun.net.httpserver.HttpServer;
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -17,19 +19,30 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import network.awai.osdk.fleet.BootObservation;
+import network.awai.osdk.fleet.BootObservationFilter;
+import network.awai.osdk.fleet.EfiArtifact;
+import network.awai.osdk.fleet.EfiArtifactFilter;
 import network.awai.osdk.fleet.FleetUnit;
 import network.awai.osdk.fleet.FleetUnitFilter;
 import network.awai.osdk.fleet.FoundryClient;
+import network.awai.osdk.fleet.RecordBootObservationActionRequest;
+import network.awai.osdk.fleet.RecordEfiArtifactActionRequest;
 import network.awai.osdk.fleet.RegisterFleetUnitActionRequest;
 import network.awai.osdk.fleet.UpdateFleetUnitActionRequest;
 import network.awai.osdk.home.HomeApp;
 import network.awai.osdk.runtime.ActionResponse;
 import network.awai.osdk.runtime.ActionValidationException;
+import network.awai.osdk.runtime.AggregateResponse;
+import network.awai.osdk.runtime.Aggregation;
+import network.awai.osdk.runtime.JournalBackend;
 import network.awai.osdk.runtime.Json;
 import network.awai.osdk.runtime.LoopbackBackend;
 import network.awai.osdk.runtime.MemoryBackend;
 import network.awai.osdk.runtime.ObjectEdit;
+import network.awai.osdk.runtime.ObjectSet;
 import network.awai.osdk.runtime.OntologyObject;
+import network.awai.osdk.runtime.OrderBy;
 import network.awai.osdk.runtime.OsdkException;
 import network.awai.osdk.runtime.ReturnEditsMode;
 import network.awai.osdk.runtime.ValidateActionResponse;
@@ -74,6 +87,8 @@ public final class PolyglotJavaCheck {
         }
         objects();
         actions();
+        orderByAndAggregations();
+        journal();
         home();
         loopback();
         System.out.println("ok " + checks);
@@ -132,6 +147,110 @@ public final class PolyglotJavaCheck {
                         .pipelineEvidenceSha256("e").pipelineRecordedAt("2026-12-16T00:00:00Z").build()))), "interface edits fail closed");
     }
 
+    private static void seedObservations(FoundryClient client) {
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder()
+                .observationId("o1").unitId("u1").bootIndex(2).avbColor("green").bootCompleted(true)
+                .observedAt("2026-12-16T09:00:00+09:00").build());
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder()
+                .observationId("o2").unitId("u1").bootIndex(1).avbColor("yellow").bootCompleted(false)
+                .observedAt("2026-12-16T00:00:00Z").build());
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder()
+                .observationId("o3").unitId("u1").bootIndex(2).avbColor("green").bootCompleted(true)
+                .observedAt("2026-12-16T00:00:00.500Z").build());
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder()
+                .observationId("o4").unitId("u1").observedAt("2026-12-16T01:00:00Z").build());
+        client.ontology().actions().recordBootObservation().apply(RecordBootObservationActionRequest.builder()
+                .observationId("o5").unitId("u2").bootIndex(5).avbColor("orange").build());
+        client.ontology().actions().recordEfiArtifact().apply(RecordEfiArtifactActionRequest.builder()
+                .artifactId("a1").unsignedBytes(10.5).build());
+        client.ontology().actions().recordEfiArtifact().apply(RecordEfiArtifactActionRequest.builder()
+                .artifactId("a2").unsignedBytes(20.0).build());
+        client.ontology().actions().recordEfiArtifact().apply(RecordEfiArtifactActionRequest.builder()
+                .artifactId("a3").unsignedBytes(-0.0).build());
+        client.ontology().actions().recordEfiArtifact().apply(RecordEfiArtifactActionRequest.builder()
+                .artifactId("a4").unsignedBytes(0.0).build());
+    }
+
+    private static void verifyOrderByAndAggs(FoundryClient client, String label) {
+        ObjectSet<BootObservation> u1 = client.ontology().objects().BootObservation().where(BootObservationFilter.unitId().eq("u1"));
+        List<String> asc = u1.orderBy(BootObservationFilter.bootIndex().asc()).fetchStream()
+                .map(BootObservation::observationId).collect(Collectors.toList());
+        List<String> desc = u1.orderBy(BootObservationFilter.bootIndex().desc()).fetchStream()
+                .map(BootObservation::observationId).collect(Collectors.toList());
+        check(asc.equals(Arrays.asList("o2", "o1", "o3", "o4")), label + " orderBy asc nulls last + PK tie-break: " + asc);
+        check(desc.equals(Arrays.asList("o1", "o3", "o2", "o4")), label + " orderBy desc nulls last + PK tie-break: " + desc);
+        List<String> multi = u1.orderBy(BootObservationFilter.bootIndex().desc()).orderBy(BootObservationFilter.observationId().desc())
+                .fetchStream().map(BootObservation::observationId).collect(Collectors.toList());
+        check(multi.equals(Arrays.asList("o3", "o1", "o2", "o4")), label + " orderBy multi-key: " + multi);
+        List<String> tsAsc = u1.orderBy(BootObservationFilter.observedAt().asc()).fetchStream()
+                .map(BootObservation::observationId).collect(Collectors.toList());
+        List<String> tsDesc = u1.orderBy(BootObservationFilter.observedAt().desc()).fetchStream()
+                .map(BootObservation::observationId).collect(Collectors.toList());
+        check(tsAsc.equals(Arrays.asList("o1", "o2", "o3", "o4")), label + " timestamp asc: " + tsAsc);
+        check(tsDesc.equals(Arrays.asList("o4", "o3", "o1", "o2")), label + " timestamp desc: " + tsDesc);
+        network.awai.osdk.runtime.Backend.Page p1 = u1.orderBy(BootObservationFilter.bootIndex().desc(), BootObservationFilter.observationId().desc()).page(2, null);
+        network.awai.osdk.runtime.Backend.Page p2 = u1.orderBy(BootObservationFilter.bootIndex().desc(), BootObservationFilter.observationId().desc()).page(2, p1.nextPageToken);
+        check(p1.data.size() == 2 && "o3".equals(p1.data.get(0).get("observationId")) && p2.nextPageToken == null, label + " orderBy paging");
+        check(u1.orderBy(BootObservationFilter.bootIndex().desc()).take(2).size() == 2, label + " take");
+        check(u1.min(BootObservationFilter.bootIndex()).get().equals(Integer.valueOf(1)), label + " min int");
+        check(u1.max(BootObservationFilter.bootIndex()).get().equals(Integer.valueOf(2)), label + " max int");
+        check(Math.abs(u1.sum(BootObservationFilter.bootIndex()).get() - 5.0) < 1e-9, label + " sum int");
+        check(Math.abs(u1.avg(BootObservationFilter.bootIndex()).get() - (5.0 / 3.0)) < 1e-9, label + " avg int");
+        check(u1.exactDistinct(BootObservationFilter.avbColor()) == 2L, label + " exactDistinct string");
+        check(u1.exactDistinct(BootObservationFilter.observedAt()) == 3L, label + " exactDistinct timestamp");
+        check(u1.min(BootObservationFilter.observedAt()).get().equals("2026-12-16T09:00:00+09:00"), label + " min timestamp");
+        check(u1.max(BootObservationFilter.observedAt()).get().equals("2026-12-16T01:00:00Z"), label + " max timestamp");
+        check(u1.min(BootObservationFilter.avbColor()).get().equals("green"), label + " min string");
+        check(u1.max(BootObservationFilter.avbColor()).get().equals("yellow"), label + " max string");
+        ObjectSet<EfiArtifact> efi = client.ontology().objects().EfiArtifact();
+        check(Math.abs(efi.sum(EfiArtifactFilter.unsignedBytes()).get() - 30.5) < 1e-9, label + " sum double");
+        check(efi.exactDistinct(EfiArtifactFilter.unsignedBytes()) == 3L, label + " exactDistinct -0.0 == 0.0");
+        AggregateResponse multiAgg = u1.aggregate(Aggregation.min(BootObservationFilter.bootIndex()),
+                Aggregation.sum(BootObservationFilter.bootIndex()), Aggregation.count());
+        check(Integer.valueOf(1).equals(multiAgg.metric("min_bootIndex"))
+                && Long.valueOf(5L).equals(multiAgg.metric("sum_bootIndex"))
+                && Long.valueOf(4L).equals(multiAgg.metric("count")), label + " multi aggregate");
+        ObjectSet<BootObservation> empty = client.ontology().objects().BootObservation().where(BootObservationFilter.unitId().eq("none"));
+        check(!empty.min(BootObservationFilter.bootIndex()).isPresent()
+                && !empty.max(BootObservationFilter.bootIndex()).isPresent()
+                && !empty.sum(BootObservationFilter.bootIndex()).isPresent()
+                && !empty.avg(BootObservationFilter.bootIndex()).isPresent()
+                && empty.exactDistinct(BootObservationFilter.avbColor()) == 0L, label + " empty aggs");
+        check("UNKNOWN_PROPERTY".equals(refusal(() -> u1.orderBy(OrderBy.asc("missing")))), label + " unknown orderBy");
+        check("INVALID_ARGUMENT".equals(refusal(() -> OrderBy.field("bootIndex", "ASC"))), label + " bad direction");
+        check("INVALID_ARGUMENT".equals(refusal(() -> OrderBy.of())), label + " empty orderBy");
+        check("INVALID_ARGUMENT".equals(refusal(() -> u1.sum("avbColor"))), label + " sum non-numeric");
+        check("INVALID_ARGUMENT".equals(refusal(() -> u1.avg("observedAt"))), label + " avg non-numeric");
+        check("INVALID_ARGUMENT".equals(refusal(() -> u1.min("bootCompleted"))), label + " min boolean");
+        check("UNKNOWN_PROPERTY".equals(refusal(() -> u1.min("missing"))), label + " unknown agg prop");
+        check("INVALID_ARGUMENT".equals(refusal(() -> u1.aggregate(Aggregation.min("bootIndex", "x"), Aggregation.max("bootIndex", "x")))),
+                label + " duplicate metric name");
+    }
+
+    private static void orderByAndAggregations() {
+        FoundryClient client = FoundryClient.builder().backend(new MemoryBackend()).build();
+        seedObservations(client);
+        verifyOrderByAndAggs(client, "memory");
+    }
+
+    private static void journal() throws Exception {
+        Path dir = Files.createTempDirectory("polyglot-java-journal-");
+        try {
+            FoundryClient first = FoundryClient.builder().backend(new JournalBackend(dir.toFile())).build();
+            seedObservations(first);
+            first.ontology().actions().registerFleetUnit().validate(RegisterFleetUnitActionRequest.builder().unitId("unwritten").build());
+            FoundryClient reopened = FoundryClient.builder().backend(new JournalBackend(dir.toFile())).build();
+            check(!reopened.ontology().objects().FleetUnit().fetch("unwritten").isPresent(), "journal skips VALIDATE_ONLY");
+            verifyOrderByAndAggs(reopened, "journal");
+            List<String> lines = Files.readAllLines(new File(dir.toFile(), "actions.jsonl").toPath(), StandardCharsets.UTF_8);
+            check(lines.size() == 9, "journal line count: " + lines.size());
+        } finally {
+            File[] files = dir.toFile().listFiles();
+            if (files != null) for (File f : files) f.delete();
+            dir.toFile().delete();
+        }
+    }
+
     private static void home() {
         HomeApp app = HomeObjects.app("network.itonami.app", "Itonami", "https://awai-home.invalid/awai/app-icon/x/1", false);
         check(app.role().get().equals("agent") && app.paused().get().equals("false"), "HomeApp from the host");
@@ -173,6 +292,17 @@ public final class PolyglotJavaCheck {
             String reply;
             if (path.equals("/api/v2/ontologies")) reply = "{\"data\":[{\"apiName\":\"awai-7735hs-fleet\",\"rid\":\"ri.fleet\"}]}";
             else if (path.equals("/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1")) reply = "{\"unitId\":\"u1\",\"fleetId\":\"f1\"}";
+            else if (path.endsWith("/objects/BootObservation/search")) reply = "{\"data\":[{\"observationId\":\"o2\",\"bootIndex\":2}],\"nextPageToken\":null}";
+            else if (path.endsWith("/objects/BootObservation/aggregate")) {
+                reply = body.contains("\"empty\"")
+                        ? "{\"data\":[],\"excludedItems\":0,\"accuracy\":\"ACCURATE\"}"
+                        : "{\"excludedItems\":0,\"accuracy\":\"ACCURATE\",\"data\":[{\"group\":{},\"metrics\":["
+                            + "{\"name\":\"min_bootIndex\",\"value\":1},"
+                            + "{\"name\":\"max_bootIndex\",\"value\":5},"
+                            + "{\"name\":\"sum_bootIndex\",\"value\":9},"
+                            + "{\"name\":\"avg_bootIndex\",\"value\":3.0},"
+                            + "{\"name\":\"exactDistinct_avbColor\",\"value\":2}]}]}";
+            }
             else if (path.endsWith("/search")) reply = "{\"data\":[{\"unitId\":\"u1\"}],\"nextPageToken\":null}";
             else if (path.endsWith("/apply")) reply = "{\"validation\":{\"result\":\"VALID\",\"submissionCriteria\":[],\"parameters\":{}}}";
             else reply = null;
@@ -188,14 +318,44 @@ public final class PolyglotJavaCheck {
             check(client.ontology().objects().FleetUnit().where(FleetUnitFilter.fleetId().eq("f1")).count() == 1, "loopback search");
             check(client.ontology().actions().registerFleetUnit().validate(RegisterFleetUnitActionRequest.builder().unitId("u9").build()).isValid(), "loopback validate");
             check(!client.ontology().actions().registerFleetUnit().validate(RegisterFleetUnitActionRequest.builder().unitId("u9").updatedAt("x").build()).isValid(), "local refusal first");
+            ObjectSet<BootObservation> obs = client.ontology().objects().BootObservation().where(BootObservationFilter.unitId().eq("u1"));
+            List<BootObservation> ordered = obs.orderBy(BootObservationFilter.bootIndex().desc(), BootObservationFilter.observationId().asc()).page(5, null).data.stream()
+                    .map(BootObservation::fromMap).collect(Collectors.toList());
+            check(ordered.size() == 1 && ordered.get(0).observationId().equals("o2"), "loopback orderBy search");
+            AggregateResponse agg = obs.aggregate(Aggregation.min(BootObservationFilter.bootIndex()),
+                    Aggregation.max(BootObservationFilter.bootIndex()), Aggregation.sum(BootObservationFilter.bootIndex()),
+                    Aggregation.avg(BootObservationFilter.bootIndex()), Aggregation.exactDistinct(BootObservationFilter.avbColor()));
+            check(Integer.valueOf(1).equals(agg.metric("min_bootIndex"))
+                    && Integer.valueOf(5).equals(agg.metric("max_bootIndex"))
+                    && Long.valueOf(9L).equals(agg.metric("sum_bootIndex"))
+                    && Double.valueOf(3.0).equals(agg.metric("avg_bootIndex"))
+                    && Long.valueOf(2L).equals(agg.metric("exactDistinct_avbColor")), "loopback aggregate");
+            AggregateResponse emptyAgg = client.ontology().objects().BootObservation().where(BootObservationFilter.unitId().eq("empty"))
+                    .aggregate(Aggregation.min(BootObservationFilter.bootIndex()), Aggregation.exactDistinct(BootObservationFilter.avbColor()));
+            check(emptyAgg.metric("min_bootIndex") == null && Long.valueOf(0L).equals(emptyAgg.metric("exactDistinct_avbColor")),
+                    "loopback empty aggregate");
+            int beforeRefuse = seen.size();
+            check("UNKNOWN_PROPERTY".equals(refusal(() -> obs.orderBy(OrderBy.asc("missing")))), "loopback invalid orderBy before HTTP");
+            check("INVALID_ARGUMENT".equals(refusal(() -> obs.sum("avbColor"))), "loopback non-numeric sum before HTTP");
+            check(seen.size() == beforeRefuse, "no HTTP call on invalid orderBy/aggregate");
             check(!backend.toString().contains("secret"), "token is not printed");
         } finally {
             server.stop(0);
         }
-        check(seen.size() == 4, "no request for a locally refused action: " + seen);
+        check(seen.size() == 7, "no request for locally refused calls: " + seen);
         check(seen.get(0).equals("GET /api/v2/ontologies Bearer secret "), seen.get(0));
         check(seen.get(2).endsWith("{\"pageSize\":1000,\"where\":{\"type\":\"eq\",\"field\":\"fleetId\",\"value\":\"f1\"}}"), seen.get(2));
         check(seen.get(3).equals("POST /api/v2/ontologies/ri.fleet/actions/register-fleet-unit/apply Bearer secret "
                 + "{\"parameters\":{\"unitId\":\"u9\"},\"options\":{\"mode\":\"VALIDATE_ONLY\",\"returnEdits\":\"NONE\"}}"), seen.get(3));
+        check(seen.get(4).endsWith("/objects/BootObservation/search Bearer secret "
+                + "{\"pageSize\":5,\"where\":{\"type\":\"eq\",\"field\":\"unitId\",\"value\":\"u1\"},"
+                + "\"orderBy\":{\"fields\":[{\"field\":\"bootIndex\",\"direction\":\"desc\"},{\"field\":\"observationId\",\"direction\":\"asc\"}]}}"), seen.get(4));
+        check(seen.get(5).endsWith("/objects/BootObservation/aggregate Bearer secret "
+                + "{\"aggregation\":[{\"type\":\"min\",\"field\":\"bootIndex\",\"name\":\"min_bootIndex\"},"
+                + "{\"type\":\"max\",\"field\":\"bootIndex\",\"name\":\"max_bootIndex\"},"
+                + "{\"type\":\"sum\",\"field\":\"bootIndex\",\"name\":\"sum_bootIndex\"},"
+                + "{\"type\":\"avg\",\"field\":\"bootIndex\",\"name\":\"avg_bootIndex\"},"
+                + "{\"type\":\"exactDistinct\",\"field\":\"avbColor\",\"name\":\"exactDistinct_avbColor\"}],"
+                + "\"where\":{\"type\":\"eq\",\"field\":\"unitId\",\"value\":\"u1\"}}"), seen.get(5));
     }
 }
