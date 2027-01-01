@@ -409,5 +409,5 @@ final class Machine {
                 "tally", s.get("tally"), "account", s.get("account-now"), "until", Consent.seconds(Json.str(Json.map(s.get("consent")), "validUntil")), "night", hours(s) != null, "wallet", Json.str(Json.map(s.get("wallet")), "address"), "walletNext", s.get("walletNext") != null, "signAgain", s.get("signAgain"), "signLate", s.get("signLate"), "open", node != null && node.needsLine(), "jobs", Node.recent(s, 6), "waiting", s.get("outbox") instanceof List<?> l ? (long) l.size() : 0L, "engine", engine(j)));
     }
     private static Object hours(Map<String, Object> s) { Map<String, Object> d = Json.map(s.get("consent")), t = d == null ? null : Json.map(d.get("server")); return t == null ? null : t.get("hours"); }
-    private static Map<String, Object> engine(Engine e) { return e == null ? null : Json.of("ready", e.ready(), "firstAnswerMs", e.readySince, "gpuLayers", (long) e.gpuLayers, "failed", (long) e.failed); }
+    private static Map<String, Object> engine(Engine e) { return e == null ? null : Json.of("ready", e.ready(), "firstAnswerMs", e.readySince, "gpuLayers", (long) e.gpuLayers, "failed", (long) e.failed, "wrongCpu", e.wrongCpu); }
 }

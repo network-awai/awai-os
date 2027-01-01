@@ -300,7 +300,7 @@ public final class MainActivity extends Activity {
         for (Show.Banner b : p.banners()) {
             if ("model".equals(b.act())) { modelBanner(b.title()); continue; }
             String title = b.title().equals("p_soon") ? getString(R.string.p_soon, date(until)) : say(b.title());
-            banner(b.tone(), title, say(b.body()), "agree".equals(b.act()) ? R.string.p_soon_again : 0, () -> { look = true; draw(); });
+            banner(b.tone(), title, b.body() == null ? null : say(b.body()), "agree".equals(b.act()) ? R.string.p_soon_again : 0, () -> { look = true; draw(); });
         }
         if (p.own() == null) return;
         LinearLayout two = wide() ? row(16) : column(16), a = card(), b = card();
