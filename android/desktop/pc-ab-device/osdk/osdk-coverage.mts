@@ -14,8 +14,9 @@
 //   doc-step every command line in a shell code block of a runbook or README: android/**/*.md and
 //            docs/**/*runbook*.md (docs/evidence is a record and archive/ is not an install path).
 //   ci-step  every command line of a CI gate: .awai/ci.json steps and .github/workflows run steps.
-//   In a doc-step and a workflow run step, lines that only move around or read the tree (TRIVIAL below: cd, git,
-//   grep, test and others), plain assignments and package installs are not counted.
+//   In a doc-step and a workflow run step, a line whose first word is in TRIVIAL below (cd, git, grep, for, test and
+//   others) is not counted, also when another command follows on the same line (`cd DIR && node X`). Plain
+//   assignments and package installs are not counted either.
 //
 // Covered:
 //   script   an OSDK Action module (an osdk/*.mts that carries VALIDATE_ONLY, or one it imports) names the

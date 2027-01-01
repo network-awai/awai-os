@@ -19,7 +19,7 @@ export const SPEC_CLAUSES: readonly SpecClause[] = [
   },
   {
     id: "coverage-skips-trivial-lines", spec: `${OSDK}/osdk-coverage.mts`,
-    says: "plain assignments and package installs are not counted.",
+    says: "is not counted, also when another command follows on the same line (`cd DIR && node X`).",
     code: [{ path: `${OSDK}/osdk-coverage.mts`, has: ["if (!w || TRIVIAL.has(w)) { if", "if (w && !TRIVIAL.has(w)) out.push("] }],
   },
   {

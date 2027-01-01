@@ -26,7 +26,8 @@ const INPUT: DesignDecisionInput = {
       [9, "a check in build-source.mts and one record for each image; a revert is a code revert and the image shows no commit again"],
       [8, "commit, lock and source record are read again from Git and compared with the image; that an unchanged file is what a new build would make rests on the full build"],
       // Note (2027-01-01, KOTOBA-1131): derived-source.mts also accepts another file when a changed input that the
-      // record explains names it and the file differs only in order or comments.
+      // record explains names it and the file differs only in order or comments, and a graphics file of the vendor
+      // image (PART_ENTRY in recompile-parts.mts) when the record shows how it was compiled again with its patch.
       [8, "the rule covers apps, build properties, two lists and the images made from these; any other file, a changed kernel or an unnamed input refuses the image"],
       [6, "one more program and a record of about 30 entries for each image"],
       [9, "no build; it runs on the archives that are there"],
