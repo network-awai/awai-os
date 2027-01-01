@@ -1,8 +1,11 @@
-"""The comparison of the VM's screen with a picture taken inside finds swapped colours (AWAI-4861)."""
+"""The checks of a trial image: swapped colours on the VM's screen (AWAI-4861) and the Esc key (AWAI-5170)."""
 from pathlib import Path
 import runpy
 import struct
+import subprocess
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 import zlib
 
 TOOL = runpy.run_path(str(Path(__file__).resolve().parent / "vm.py"))
@@ -72,6 +75,34 @@ class Colours(unittest.TestCase):
         rows = zlib.decompress(data[start + 4:start + 4 + struct.unpack(">I", data[start - 4:start])[0]])
         self.assertEqual(len(rows), 2 * (1 + 16 * 3))
         self.assertEqual((rows[1:4], rows[13:16]), (bytes((224, 32, 32)), bytes((32, 32, 224))))
+
+
+class Esc(unittest.TestCase):
+    def run_step(self, table, *args, ends=True):
+        pressed = []
+
+        def run(command, **_):
+            if "keylayout" in command[-1]:
+                return SimpleNamespace(stdout=table)
+            if "echo" in command[-1] and ends and pressed == ["esc", "esc"]:
+                raise subprocess.TimeoutExpired(command, 20)
+            return SimpleNamespace(stdout="here\n")
+
+        esc = TOOL["esc"]
+        with mock.patch.dict(esc.__globals__, serial_of=lambda _: "x"), mock.patch.object(subprocess, "run", run), mock.patch("time.sleep"):
+            return esc(None, SimpleNamespace(key=pressed.append), *args), pressed
+
+    def test_the_table_decides_what_the_key_is(self):
+        table = "# key 1 BACK\nkey 1     ESCAPE\nkey 11    0\nkey 158   BACK\n"
+        self.assertEqual(self.run_step(table), ("esc: ESCAPE", []))
+        for other in (table.replace("ESCAPE", "BACK"), "", table + "key 1 BACK\n"):
+            with self.assertRaisesRegex(RuntimeError, "not ESCAPE"):
+                self.run_step(other)
+
+    def test_twice_has_to_end_the_access(self):
+        self.assertEqual(self.run_step("key 1 ESCAPE\n", True)[1], ["esc", "esc"])
+        with self.assertRaisesRegex(RuntimeError, "adb still answers"):
+            self.run_step("key 1 ESCAPE\n", True, ends=False)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,8 @@ Secure Boot is on: the firmware is a Secure Boot build of AAVMF, and its variabl
                      ["picture", "/sdcard/Pictures/awai-colours.png"] puts a picture with red, green and blue areas there
                      ["colours", name] compares this VM's screen, read from outside, with a picture taken inside; the command
                      fails when red and blue are swapped (AWAI-4861). ["colours", name, "moving"] for a video
+                     ["esc"] fails when the keyboard table of this VM does not make ESCAPE of the Esc key (AWAI-5170).
+                     ["esc", "twice"] also presses it twice on the Agent access screen and fails when adb still answers
   status DIR         process, CPU time and resident memory
   stop DIR           ACPI power button, then waits; refuses to kill a VM that does not stop
   cut DIR            ends QEMU at once, as a power cut (the interrupted-update test)
@@ -249,6 +251,38 @@ def colours(directory, qmp, name, moving=False):
     return f"colours {name}: {json.dumps(result)}"
 
 
+def esc_key(table):
+    """What a keyboard table makes of the Esc key (scan code 1)."""
+    found = re.findall(r"(?m)^key\s+1\s+(\S+)", table)
+    return found[0] if len(found) == 1 else None
+
+
+def esc(directory, qmp, twice=False):
+    device = ["adb", "-s", serial_of(directory), "shell"]
+    shell = lambda command: subprocess.run([*device, command], capture_output=True, text=True, timeout=20)
+    # The first of these files is the one Android takes.
+    table = shell("for d in odm vendor system; do f=/$d/usr/keylayout/Generic.kl; [ -e $f ] && cat $f && break; done").stdout
+    if esc_key(table) != "ESCAPE":
+        raise RuntimeError(f"the Esc key is {esc_key(table)}, not ESCAPE")
+    if not twice:
+        return "esc: ESCAPE"
+    shell("am start -W -n network.awai.agentaccess/.AgentAccessActivity")
+    time.sleep(2)
+    if shell("echo here").stdout.strip() != "here":
+        raise RuntimeError("esc twice: adb did not answer before the key")
+    qmp.key("esc")
+    time.sleep(0.15)
+    qmp.key("esc")
+    time.sleep(4)
+    try:
+        answered = shell("echo here").stdout.strip() == "here"
+    except subprocess.TimeoutExpired:
+        answered = False
+    if answered:
+        raise RuntimeError("esc twice: adb still answers, the access did not end")
+    return "esc: ESCAPE, and twice ends the access"
+
+
 def do(directory, steps):
     qmp, done = Qmp(directory), []
     offset = (directory / "serial.log").stat().st_size
@@ -288,6 +322,8 @@ def do(directory, steps):
             done.append(adb("-s", serial_of(directory), "push", str(source), args[0])[-200:])
         elif name == "colours":
             done.append(colours(directory, qmp, args[0], args[1:] == ["moving"]))
+        elif name == "esc":
+            done.append(esc(directory, qmp, args == ["twice"]))
         elif name == "adb":
             output = adb("-s", serial_of(directory), *args)
             with (directory / "adb.log").open("a") as log:
