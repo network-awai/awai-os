@@ -64,9 +64,12 @@ test("the Home ontology's Java lands in the APK source set, the host ontologies'
 test("Python runtime and generated modules (stdlib only)", () => {
   const out = execFileSync("python3", ["-I", path.join(HERE, "python/test_awai_osdk.py")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   assert.equal(out, "");
-  for (const file of [...generateAll().keys()].filter((f) => f.endsWith(".py")).concat(`${"android/desktop/pc-ab-device/osdk/polyglot/python/awai_osdk"}/_runtime.py`)) {
+  for (const file of [...generateAll().keys()].filter((f) => f.endsWith(".py")).concat(
+    "android/desktop/pc-ab-device/osdk/polyglot/python/awai_osdk/_query.py",
+    "android/desktop/pc-ab-device/osdk/polyglot/python/awai_osdk/_runtime.py",
+  )) {
     const imports = readFileSync(path.join(REPO, file), "utf8").match(/^(?:from|import) [\w.]+/gm) ?? [];
-    for (const line of imports) assert.match(line, /^(from|import) (__future__|dataclasses|datetime|enum|json|math|os|re|typing|urllib\.\w+|\.|\._runtime)$/, `${file}: ${line}`);
+    for (const line of imports) assert.match(line, /^(from|import) (__future__|dataclasses|datetime|enum|json|math|os|re|typing|urllib\.\w+|\.|\._query|\._runtime)$/, `${file}: ${line}`);
   }
 });
 
@@ -166,6 +169,24 @@ print(json.dumps(out)) if len(sys.argv) < 2 else json.dump(out, open(sys.argv[2]
   execFileSync("python3", ["-I", path.join(dir, "step.py"), path.join(dir, "input.json"), path.join(dir, "result.json")]);
   assert.deepEqual(JSON.parse(readFileSync(path.join(dir, "result.json"), "utf8")), { ok: true, unit: { unitId: "u2", pxeState: "ignore" }, keys: ["unitId"] });
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(dir, "input.json"), "utf8"))), ["unitId"]);
+
+  // Bundled runtime includes _query.py so order_by and aggregations work under python3 -I.
+  const queryProgram = withOsdk(String.raw`
+import json, sys
+import awai_osdk.fleet as osdk
+_ = json.load(sys.stdin)
+c = osdk.FoundryClient(osdk.MemoryBackend())
+c.ontology.actions.record_boot_observation(observation_id="o1", boot_index=3, avb_color="green")
+c.ontology.actions.record_boot_observation(observation_id="o2", boot_index=1, avb_color="yellow")
+c.ontology.actions.record_boot_observation(observation_id="o3")
+B = osdk.BootObservation.object_type
+order = [o.observation_id for o in c.ontology.objects.BootObservation.order_by(B.boot_index.desc()).iterate()]
+print(json.dumps({"order": order, "sum": c.ontology.objects.BootObservation.sum(B.boot_index).compute(), "distinct": c.ontology.objects.BootObservation.exact_distinct(B.avb_color).compute()}))
+`, ["fleet"], "stdin");
+  assert.deepEqual(
+    JSON.parse(execFileSync("python3", ["-I", "-c", queryProgram], { input: JSON.stringify(attachOsdkBundle(queryProgram, {})), encoding: "utf8" })),
+    { order: ["o1", "o2", "o3"], sum: 4, distinct: 2 },
+  );
 });
 
 test("ValidateOnlyBackend checks parameters without a store and never executes", () => {
