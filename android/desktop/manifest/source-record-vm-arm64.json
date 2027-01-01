@@ -1019,7 +1019,7 @@
     },
     {
      "path": "quickstep/src/com/android/launcher3/taskbar/ItonamiTaskbar.java",
-     "sha256": "fa72bdc09cffa6995e5009f0eed27ed6d794d07daeea1474313cf19a888815d2",
+     "sha256": "70399354c56df04cf8a7c611914a757b9cc4fb58db262d9366e4ace2c78b3ef5",
      "stagedBy": "apply-source-patches with the profile vm-arm64 (vm-arm64/stage-vm-arm64.py): the device name"
     },
     {
