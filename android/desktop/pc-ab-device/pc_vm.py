@@ -72,13 +72,14 @@ def network(directory, hosts):
         return ["-netdev", "user,id=net0,restrict=on"]
     program = f"/usr/bin/python3 -I {NET}"
     with open(directory / "net.log", "a") as log:
-        subprocess.Popen([*program.split(), "dns", str(directory)], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        subprocess.Popen([*program.split(), "dns", str(directory), "+".join(hosts)], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
     limit = time.time() + 20
     while not (directory / "net-back").exists():
         if time.time() > limit:
             raise RuntimeError("the DNS of the false internet did not start")
         time.sleep(0.1)
-    front = "".join(f",guestfwd=tcp:{net.FRONT}:{port}-cmd:{program} conn {port} {directory} {'+'.join(hosts)}" for port in (80, 443))
+    places = [(net.FRONT, ""), *((address, f" {host}") for host, address in net.addresses(hosts).items())]
+    front = "".join(f",guestfwd=tcp:{address}:{port}-cmd:{program} conn {port} {directory}{host}" for address, host in places for port in (80, 443))
     # The guest's packets pass the filters from the last to the first, those to the guest from the first to the last.
     return ["-netdev", f"user,id=net0,restrict=on,ipv6=off,net={net.NET},dns={net.SERVER}{front}",
             *(v for name in ("net-from", "net-on", "net-back") for v in ("-chardev", f"socket,id={name},path={directory}/{name}")),

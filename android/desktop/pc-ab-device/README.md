@@ -968,7 +968,7 @@ Not yet run: any 7735HS.
 4. `command=stop` shuts down over ADB, `command=cut` ends the VM at once.
 
 `command=start network=recorded` gives it a false internet and writes every name that it asks for to `net.jsonl`; `network=linking` carries the relay for account links as well. With either, `allow=auth.awai.network` opens that host too, for this run only; the answer of `start` names every host that the VM reaches.
-It runs as gad and needs no root: QEMU's network stays closed, and [`pc_vm_net.py`](pc_vm_net.py) answers DNS and takes the connections. All names have one address there.
+It runs as gad and needs no root: QEMU's network stays closed, and [`pc_vm_net.py`](pc_vm_net.py) answers DNS and takes the connections. A host that is carried has an address of its own there, and all other names share one.
 
 It says nothing about a real PC's TPM, firmware, graphics, disk, radio or sound. After the VM's screen went off by itself, its pointer did not click any more until the next screen came by
 keyboard; so set a long screen timeout first. A real mouse takes another way in.
