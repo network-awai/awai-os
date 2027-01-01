@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, togetherPeakOf, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicStageFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, stageTimeoutMs, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, togetherPeakOf, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicArchiveFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
 import { DEBUG_KEYSTORE, debugKeyCommand } from "./awai-repo-ci-images.mts";
 
 const good = {
@@ -177,29 +177,17 @@ test("tiers (AWAI-117): a PR head owes pr jobs only; the default-branch head owe
   assert.equal(validateRepoCiSpec(spec("nightly")).ok, false);
 });
 
-test("the gad stage timeout is sized from the tarball, or set by AWAI_REPO_CI_STAGE_TIMEOUT_SEC", () => {
-  assert.equal(stageTimeoutMs(1_000_000, {}), 300_000);
-  // The 249 MB awai-os tarball took 7m49s; the sized timeout leaves about twice that.
-  assert.equal(stageTimeoutMs(249 * 1024 * 1024, {}), (249 * 4 + 120) * 1000);
-  assert.ok(stageTimeoutMs(249 * 1024 * 1024, {}) > 469_000 * 2);
-  assert.equal(stageTimeoutMs(1e12, {}), 4 * 3600_000);
-  assert.equal(stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: "1800" }), 1_800_000);
-  assert.equal(stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: "" }), 300_000);
-  for (const bad of ["59", "14401", "10m", "-1"]) assert.throws(() => stageTimeoutMs(1, { AWAI_REPO_CI_STAGE_TIMEOUT_SEC: bad }), /60\.\.14400/);
-});
-
 test("a public repository is fetched by gad over HTTPS and its tarball's commit id must be the target SHA", () => {
   const sha = "2247ce3dc2cb759182940120e86d504c0de085e0";
   assert.equal(publicTarballUrl("kotoba-lang/amu", sha), `https://codeload.github.com/kotoba-lang/amu/tar.gz/${sha}`);
   assert.throws(() => publicTarballUrl("kotoba-lang/amu;rm", sha));
   assert.throws(() => publicTarballUrl("kotoba-lang/amu", "main"));
   assert.throws(() => publicTarballUrl("../x/amu", sha));
-  const s = publicStageFetch("kotoba-lang/amu", sha, "/dev/shm/awai-repo-ci/rci-x", 900);
+  const s = publicArchiveFetch("kotoba-lang/amu", sha, "/var/x/.archives/rci-x.tgz", 900);
   assert.match(s, /curl -fsSL --proto =https --max-time 900 /);
+  // it only downloads and checks; unpacking is what the slot does
   assert.ok(s.includes(`git get-tar-commit-id)" = '${sha}'`), s);
-  // the commit-id check runs before the extraction, and the download is removed afterwards
-  assert.ok(s.indexOf("get-tar-commit-id") < s.indexOf("tar -xz"));
-  assert.ok(s.trimEnd().endsWith(".src.tgz'"), s);
+  assert.doesNotMatch(s, /tar -x/);
 });
 
 test("an artifact is stored under its hash and only counts when it reads back the same (AWAI-3834)", () => {
