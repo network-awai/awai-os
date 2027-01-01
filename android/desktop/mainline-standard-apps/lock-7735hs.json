@@ -68,10 +68,10 @@
     {
       "id": "kagitaba",
       "package": "network.awai.kagitaba",
-      "versionCode": 1003,
-      "sha256": "f73ceb9451d15beaf39cb6eb4d9732888f0a94b7b377920ac6292769c6b0f115",
+      "versionCode": 1004,
+      "sha256": "a8f7b6a47ed03803e5c96f2bcdabeaf2b5691b2fc11a40fab70001c7b6bf8ef7",
       "signerSha256": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
-      "path": "kagitaba-1003.apk"
+      "path": "kagitaba-1004.apk"
     },
     {
       "id": "burauza",
