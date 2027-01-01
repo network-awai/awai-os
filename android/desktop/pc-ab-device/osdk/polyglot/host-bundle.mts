@@ -20,7 +20,7 @@ export type OsdkBundle = { sha256: string; modules: Record<string, string> };
 export function osdkBundle(ontologies: readonly string[]): OsdkBundle {
   if (!ontologies.length || ontologies.some((o) => !/^[a-z_]+$/.test(o))) throw new Error(`bad ontology list ${ontologies.join(",")}`);
   const read = (file: string) => readFileSync(path.join(REPO, PYTHON_DIR, file), "utf8");
-  const modules: Record<string, string> = { "awai_osdk._runtime": read("_runtime.py"), awai_osdk: read("__init__.py") };
+  const modules: Record<string, string> = { "awai_osdk._query": read("_query.py"), "awai_osdk._runtime": read("_runtime.py"), awai_osdk: read("__init__.py") };
   for (const o of [...ontologies].sort()) modules[`awai_osdk.${o}`] = read(`${o}.py`);
   return { sha256: bundleDigest(modules), modules };
 }
@@ -60,7 +60,7 @@ def _awai_osdk(given, expect):
     if d.hexdigest() != expect or b.get("sha256") != expect:
         return False
     pkg = _t.ModuleType("awai_osdk"); pkg.__path__ = []; pkg.__package__ = "awai_osdk"; _s.modules["awai_osdk"] = pkg
-    for k in ["awai_osdk._runtime", "awai_osdk"] + sorted(x for x in m if x not in ("awai_osdk", "awai_osdk._runtime")):
+    for k in ["awai_osdk._query", "awai_osdk._runtime", "awai_osdk"] + sorted(x for x in m if x not in ("awai_osdk", "awai_osdk._query", "awai_osdk._runtime")):
         mod = pkg if k == "awai_osdk" else _t.ModuleType(k)
         mod.__package__ = "awai_osdk"; _s.modules[k] = mod
         exec(compile(m[k], "<" + k + ">", "exec"), mod.__dict__)

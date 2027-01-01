@@ -9,7 +9,8 @@ with `python3 -I` (no script directory on sys.path) loads the package by path, a
     fleet = importlib.import_module("awai_osdk.fleet")
 """
 from ._runtime import (  # noqa: F401
-    ActionConfig, ActionMode, ActionResponse, ActionValidationError, JournalBackend, LoopbackBackend, MemoryBackend,
-    ObjectEdit, OsdkError, ParameterEvaluationResult, ReturnEditsMode, ValidateActionResponse, ValidateOnlyBackend,
+    ActionConfig, ActionMode, ActionResponse, ActionValidationError, AggregateResponse, Aggregation, AggregationGroup,
+    AggregationType, JournalBackend, LoopbackBackend, MemoryBackend, MetricResult, ObjectEdit, OrderBy, OrderDirection,
+    OrderField, OsdkError, ParameterEvaluationResult, ReturnEditsMode, ValidateActionResponse, ValidateOnlyBackend,
     ValidationResult,
 )

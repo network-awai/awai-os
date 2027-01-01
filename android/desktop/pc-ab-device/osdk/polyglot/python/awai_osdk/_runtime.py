@@ -30,24 +30,23 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, Generic, Iterator, List, Mapping, Optional, Sequence, Tuple, Type, TypeVar
 
+from ._query import (
+    AggregateResponse, Aggregation, AggregationGroup, AggregationType, MetricResult, OrderBy, OrderDirection,
+    OrderField, OsdkError, coerce_order_by, compute_aggregations, parse_aggregate_response, sort_rows,
+    validate_aggregations, validate_order_by,
+)
+
 __all__ = [
-    "ActionConfig", "ActionMode", "ActionResponse", "ActionValidationError", "JournalBackend", "LoopbackBackend",
-    "MemoryBackend", "ObjectEdit", "OsdkError", "ParameterEvaluationResult", "ReturnEditsMode",
-    "ValidateActionResponse", "ValidateOnlyBackend", "ValidationResult",
+    "ActionConfig", "ActionMode", "ActionResponse", "ActionValidationError", "AggregateResponse", "Aggregation",
+    "AggregationGroup", "AggregationType", "JournalBackend", "LoopbackBackend", "MemoryBackend", "MetricResult",
+    "ObjectEdit", "OrderBy", "OrderDirection", "OrderField", "OsdkError", "ParameterEvaluationResult",
+    "ReturnEditsMode", "ValidateActionResponse", "ValidateOnlyBackend", "ValidationResult",
 ]
 
 T = TypeVar("T", bound="OntologyObject")
 
 
 # ------------------------------------------------------------------------------------------------ errors
-
-
-class OsdkError(Exception):
-    """A refusal with a stable code (INVALID_ARGUMENT, NOT_FOUND, ALREADY_EXISTS, NON_LOOPBACK_REFUSED, ...)."""
-
-    def __init__(self, code: str, message: str):
-        super().__init__(f"{code}: {message}")
-        self.code = code
 
 
 class ActionValidationError(OsdkError):
@@ -331,6 +330,12 @@ class PropertyDescriptor:
     def is_null(self, value: bool = True) -> Filter:
         return Filter({"type": "isNull", "field": self.api_name, "value": bool(value)})
 
+    def asc(self) -> OrderField:
+        return OrderField(self.api_name, OrderDirection.ASC)
+
+    def desc(self) -> OrderField:
+        return OrderField(self.api_name, OrderDirection.DESC)
+
     __hash__ = object.__hash__
 
 
@@ -342,11 +347,33 @@ class _Count:
         return sum(1 for _ in self._set.iterate())
 
 
-class ObjectSet(Generic[T]):
-    """client.ontology.objects.<Type>: get, where, iterate, take, page, count().compute()."""
+class _AggregateQuery:
+    def __init__(self, object_set: "ObjectSet[Any]", aggregations: Tuple[Aggregation, ...]):
+        self._set = object_set
+        self._aggregations = aggregations
 
-    def __init__(self, client: "FoundryClientBase", cls: Type[T], where: Optional[Filter] = None):
-        self._client, self._cls, self._where = client, cls, where
+    def compute(self) -> AggregateResponse:
+        spec = self._set._cls.__ontology_object_type__
+        where = self._set._where.wire if self._set._where else None
+        return self._set._client._backend.aggregate(self._set._client, spec, where, self._aggregations)
+
+
+class _MetricQuery:
+    def __init__(self, object_set: "ObjectSet[Any]", aggregation: Aggregation):
+        self._set = object_set
+        self._aggregation = aggregation
+
+    def compute(self) -> Any:
+        assert self._aggregation.name is not None
+        return self._set.aggregate(self._aggregation).compute().metric(self._aggregation.name)
+
+
+class ObjectSet(Generic[T]):
+    """client.ontology.objects.<Type>: get, where, order_by, iterate, take, page, count, aggregate, min/max/sum/avg/exact_distinct."""
+
+    def __init__(self, client: "FoundryClientBase", cls: Type[T], where: Optional[Filter] = None,
+                 order_by: Optional[OrderBy] = None):
+        self._client, self._cls, self._where, self._order_by = client, cls, where, order_by
 
     def get(self, primary_key: Any) -> T:
         spec = self._cls.__ontology_object_type__
@@ -359,11 +386,18 @@ class ObjectSet(Generic[T]):
         clause = self._where
         for f in filters:
             clause = f if clause is None else clause & f
-        return ObjectSet(self._client, self._cls, clause)
+        return ObjectSet(self._client, self._cls, clause, self._order_by)
+
+    def order_by(self, *fields: Any) -> "ObjectSet[T]":
+        spec = self._cls.__ontology_object_type__
+        combined = coerce_order_by(self._order_by, fields)
+        validate_order_by(spec, combined)
+        return ObjectSet(self._client, self._cls, self._where, combined)
 
     def page(self, page_size: int = 100, page_token: Optional[str] = None) -> Tuple[List[T], Optional[str]]:
         spec = self._cls.__ontology_object_type__
-        rows, token = self._client._backend.search(self._client, spec, self._where.wire if self._where else None, page_size, page_token)
+        rows, token = self._client._backend.search(
+            self._client, spec, self._where.wire if self._where else None, page_size, page_token, self._order_by)
         return [self._cls.from_dict(r) for r in rows], token
 
     def iterate(self) -> Iterator[T]:
@@ -384,6 +418,35 @@ class ObjectSet(Generic[T]):
 
     def count(self) -> _Count:
         return _Count(self)
+
+    def aggregate(self, *aggregations: Aggregation) -> _AggregateQuery:
+        spec = self._cls.__ontology_object_type__
+        return _AggregateQuery(self, validate_aggregations(spec, aggregations))
+
+    def min(self, prop: Any) -> _MetricQuery:
+        agg = Aggregation.min(prop)
+        validate_aggregations(self._cls.__ontology_object_type__, (agg,))
+        return _MetricQuery(self, agg)
+
+    def max(self, prop: Any) -> _MetricQuery:
+        agg = Aggregation.max(prop)
+        validate_aggregations(self._cls.__ontology_object_type__, (agg,))
+        return _MetricQuery(self, agg)
+
+    def sum(self, prop: Any) -> _MetricQuery:
+        agg = Aggregation.sum(prop)
+        validate_aggregations(self._cls.__ontology_object_type__, (agg,))
+        return _MetricQuery(self, agg)
+
+    def avg(self, prop: Any) -> _MetricQuery:
+        agg = Aggregation.avg(prop)
+        validate_aggregations(self._cls.__ontology_object_type__, (agg,))
+        return _MetricQuery(self, agg)
+
+    def exact_distinct(self, prop: Any) -> _MetricQuery:
+        agg = Aggregation.exact_distinct(prop)
+        validate_aggregations(self._cls.__ontology_object_type__, (agg,))
+        return _MetricQuery(self, agg)
 
 
 # ------------------------------------------------------------------------------------------------ validation
@@ -431,7 +494,12 @@ class Backend:
         raise NotImplementedError
 
     def search(self, client: "FoundryClientBase", spec: ObjectTypeSpec, where: Optional[Dict[str, Any]],
-               page_size: int, page_token: Optional[str]) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+               page_size: int, page_token: Optional[str],
+               order_by: Optional[OrderBy] = None) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        raise NotImplementedError
+
+    def aggregate(self, client: "FoundryClientBase", spec: ObjectTypeSpec, where: Optional[Dict[str, Any]],
+                  aggregations: Sequence[Aggregation]) -> AggregateResponse:
         raise NotImplementedError
 
     def apply_action(self, client: "FoundryClientBase", spec: ActionTypeSpec, params: Dict[str, Any],
@@ -462,13 +530,23 @@ class MemoryBackend(Backend):
         row = self._table(client, spec.api_name).get(pk)
         return dict(row) if row is not None else None
 
-    def search(self, client, spec, where, page_size, page_token):
+    def search(self, client, spec, where, page_size, page_token, order_by=None):
+        validate_order_by(spec, order_by)
         rows = [dict(r) for _, r in sorted(self._table(client, spec.api_name).items())]
         if where is not None:
             rows = [r for r in rows if _matches(where, r)]
+        if order_by is not None:
+            rows = sort_rows(spec, rows, order_by)
         start = int(page_token or 0)
         end = start + max(1, page_size)
         return rows[start:end], (str(end) if end < len(rows) else None)
+
+    def aggregate(self, client, spec, where, aggregations):
+        items = validate_aggregations(spec, aggregations)
+        rows = [dict(r) for _, r in sorted(self._table(client, spec.api_name).items())]
+        if where is not None:
+            rows = [r for r in rows if _matches(where, r)]
+        return compute_aggregations(spec, rows, items)
 
     def _record(self, spec: ActionTypeSpec, params: Dict[str, Any]) -> None:
         """Hook for JournalBackend: called after an executed action, before the store changes."""
@@ -509,7 +587,10 @@ class ValidateOnlyBackend(Backend):
     def get_object(self, client, spec, pk):
         raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
 
-    def search(self, client, spec, where, page_size, page_token):
+    def search(self, client, spec, where, page_size, page_token, order_by=None):
+        raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
+
+    def aggregate(self, client, spec, where, aggregations):
         raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
 
     def apply_action(self, client, spec, params, config):
@@ -606,14 +687,25 @@ class LoopbackBackend(Backend):
         q = urllib.parse.quote
         return self._call("GET", f"/api/v2/ontologies/{self._rid(client)}/objects/{q(spec.api_name, safe='')}/{q(str(pk), safe='')}")
 
-    def search(self, client, spec, where, page_size, page_token):
+    def search(self, client, spec, where, page_size, page_token, order_by=None):
+        validate_order_by(spec, order_by)
         body: Dict[str, Any] = {"pageSize": page_size}
         if where is not None:
             body["where"] = where
+        if order_by is not None:
+            body["orderBy"] = order_by.to_wire()
         if page_token:
             body["pageToken"] = page_token
         out = self._call("POST", f"/api/v2/ontologies/{self._rid(client)}/objects/{urllib.parse.quote(spec.api_name, safe='')}/search", body) or {}
         return list(out.get("data", [])), out.get("nextPageToken")
+
+    def aggregate(self, client, spec, where, aggregations):
+        items = validate_aggregations(spec, aggregations)
+        body: Dict[str, Any] = {"aggregation": [a.to_wire() for a in items]}
+        if where is not None:
+            body["where"] = where
+        out = self._call("POST", f"/api/v2/ontologies/{self._rid(client)}/objects/{urllib.parse.quote(spec.api_name, safe='')}/aggregate", body) or {}
+        return parse_aggregate_response(spec, out, items)
 
     def apply_action(self, client, spec, params, config):
         local = validate_action(spec, params, None)

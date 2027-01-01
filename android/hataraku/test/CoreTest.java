@@ -567,6 +567,16 @@ is("every message of the ontology is signed by the key it names", List.of(true, 
         is("no model", List.of("p_no_model", "c_attention", "c_attention"), List.of(none.banners().get(0).title(), none.own().chip(), none.lend().chip()));
         is("a wrong one", "p_wrong_model", page(Json.of(), Json.of(), "wrong-model-file").banners().get(0).title());
         is("nothing on, so nothing is asked for", 0, page(Json.of("on", false), Json.of("run", "new"), "no-model-file").banners().size());
+        Map<String, Object> old = Json.of("engine", Json.of("ready", false, "failed", 3L, "wrongCpu", true)), broken = Json.of("engine", Json.of("ready", false, "failed", 3L, "wrongCpu", false));
+        is("a CPU that runs neither library", List.of(new Show.Banner("bad", "p_cpu", null, null)), page(old, Json.of("run", "new"), null).banners());
+        is("its card", new Show.Part("bad", "c_attention", null, "stop"), page(old, Json.of("run", "new"), null).own());
+        is("the same while lending", "p_cpu", page(Json.of("on", false), old, null).banners().get(0).title());
+        is("an engine that fails for another reason", "p_engine", page(broken, Json.of("run", "new"), null).banners().get(0).title());
+        String flags = "processor\t: 0\nflags\t\t: fpu sse4_2 avx %s bmi2\nbugs\t\t: avx2_bug\n";
+        is("the fast CPU library", "fast CPU library (AVX2)", Cpu.says("libggml-cpu-fast.so", String.format(flags, "avx2")));
+        is("the plain one on a new CPU", "plain CPU library: the fast one did not load", Cpu.says("libggml-cpu.so", String.format(flags, "avx2")));
+        is("the plain one on an old CPU", "plain CPU library: this CPU has no AVX2", Cpu.says("libggml-cpu.so", String.format(flags, "avx2_not")));
+        is("the plain one on a CPU nobody could ask", "plain CPU library", Cpu.says("libggml-cpu.so", ""));
         Show.Page phone = Show.of(Json.of("server", false), 0);
         is("a device with a battery", List.of("p_not_server", true), List.of(phone.banners().get(0).title(), phone.own() == null && phone.lend() == null));
         for (String[] j : new String[][] {{"delivered", "settled", "r_done"}, {"delivered", "null", "r_waiting"}, {"delivered", "refunded", "r_back"}, {"abandoned", "null", "r_back_wait"}, {"late", "taken", "r_back_wait"}, {"abandoned", "refunded", "r_back"}, {"taken", "null", "r_working"}}) is("job " + j[0] + " " + j[1], j[2], Show.job(Json.of("status", j[0], "ledger", j[1])));

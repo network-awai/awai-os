@@ -64,6 +64,11 @@ Where it runs and why: `android/desktop/pc-ab-device/osdk/agent-server-decision.
 `engine/build-engine.mts` makes the model engine on Linux, `build.mts` puts the APK together on any computer with the Android
 SDK in a few seconds. The head of each file says how to start it.
 
+The engine has two CPU libraries: a fast one for a CPU with AVX2, FMA, F16C and BMI2, and a plain one for every other x86_64 CPU that
+Android runs on. It asks the CPU at each start, and takes the plain one too when the fast one does not load. The log says which one it took.
+When the CPU can run neither, the screen says so in one sentence. `check/cpu.mts` tries all of this on a virtual device, also on one
+without AVX2 (`check/device.mts start --old-cpu`).
+
 The APK carries the SDK's debug signature. Without `--network` it knows no desk and cannot lend. It carries no model: it looks for
 a file of `apps/murakumo/catalog.json` in its own folder `files/models` and in `/product/etc/hataraku/models`.
 

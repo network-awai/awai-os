@@ -13,7 +13,7 @@ public final class Show {
     private Show() {}
     /** `act` is what the part can be told: stop, again, look or start; null for nothing. `body` may be null. */
     public record Part(String tone, String chip, String body, String act) {}
-    /** `act`: model (choose a file), agree (read and sign again) or null. */
+    /** `act`: model (choose a file), agree (read and sign again) or null. `body` may be null. */
     public record Banner(String tone, String title, String body, String act) {}
     public record Page(Part own, Part lend, List<Banner> banners) {}
 
@@ -29,7 +29,7 @@ public final class Show {
         boolean ownOn = Boolean.TRUE.equals(own.get("on")), lends = "on".equals(run);
         if ("model-not-checked".equals(model)) model = null;
         if (model != null && (ownOn || lends)) top.add(new Banner("bad", model.equals("no-model-file") ? "p_no_model" : "p_wrong_model", "p_model_body", "model"));
-        else if (ownOn && fails(own) || lends && fails(lend)) top.add(new Banner("bad", "p_engine", "p_engine_body", null));
+        else if (ownOn && fails(own) || lends && fails(lend)) top.add(wrongCpu(own) || wrongCpu(lend) ? new Banner("bad", "p_cpu", null, null) : new Banner("bad", "p_engine", "p_engine_body", null));
         Part a = !ownOn ? new Part("off", "c_paused", "b_own_off", "start")
             : own.get("problem") != null ? new Part("bad", "c_attention", "b_door", "stop")
             : model != null || fails(own) ? new Part("bad", "c_attention", null, "stop")
@@ -51,6 +51,7 @@ public final class Show {
     }
     private static boolean ready(Map<String, Object> part) { Map<String, Object> e = Json.map(part.get("engine")); return e != null && Boolean.TRUE.equals(e.get("ready")); }
     private static boolean fails(Map<String, Object> part) { return !ready(part) && Json.num(Json.map(part.get("engine")), "failed", 0) > 0; }
+    private static boolean wrongCpu(Map<String, Object> part) { Map<String, Object> e = Json.map(part.get("engine")); return e != null && Boolean.TRUE.equals(e.get("wrongCpu")); }
 
     private static Part lending(Map<String, Object> l, String run, String model, long now, List<Banner> top) {
         if ("paused".equals(run)) return new Part("off", "c_paused", "b_paused", "again");

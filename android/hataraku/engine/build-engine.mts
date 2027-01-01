@@ -2,7 +2,9 @@
 /**
  * Builds the model engine of Hataraku for x86_64 Android: `llama-server` of the llama.cpp revision that
  * apps/murakumo/pins.json pins, with the CPU and the Vulkan backend as separate libraries. The engine takes Vulkan when the
- * device has it and the CPU otherwise, so one APK serves the 7735HS and a virtual device (AWAI-4961).
+ * device has it and the CPU otherwise, so one APK serves the 7735HS and a virtual device (AWAI-4961). For the CPU there are two
+ * libraries (AWAI-5104): `libggml-cpu-fast.so` for AVX2, FMA, F16C and BMI2, and `libggml-cpu.so` for every x86_64 CPU that
+ * Android runs on. ggml asks the CPU at each start and takes the fast one only when the CPU has all four.
  *
  *   node android/hataraku/engine/build-engine.mts --ndk <ndk 27.0.12077973> --work <dir> --out <dir> [--jobs 8]
  *
@@ -37,26 +39,29 @@ for (const s of sources) {
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
   run("tar", ["xzf", archive, "-C", dir, "--strip-components=1"]);
 }
-const spirv = join(work, "spirv-install"), build = join(work, "build"), llvm = join(ndk, "toolchains/llvm/prebuilt/linux-x86_64");
+const spirv = join(work, "spirv-install"), build = join(work, "build"), fast = join(work, "build-fast"), llvm = join(ndk, "toolchains/llvm/prebuilt/linux-x86_64");
 run("cmake", ["-S", join(work, "spirv-headers"), "-B", join(work, "spirv-build"), "-G", "Ninja", `-DCMAKE_INSTALL_PREFIX=${spirv}`, "-DSPIRV_HEADERS_ENABLE_TESTS=OFF"]);
 run("cmake", ["--install", join(work, "spirv-build")]);
-rmSync(build, { recursive: true, force: true });
-const maps = [[join(work, "llama"), "llama"], [build, "build"], [work, "work"]].map(([p, n]) => `-ffile-prefix-map=${p}=${n}`).join(" ") + ` -fdebug-prefix-map=${ndk}=android-ndk`;
+for (const d of [build, fast]) rmSync(d, { recursive: true, force: true });
+const maps = [[join(work, "llama"), "llama"], [fast, "build"], [build, "build"], [work, "work"]].map(([p, n]) => `-ffile-prefix-map=${p}=${n}`).join(" ") + ` -fdebug-prefix-map=${ndk}=android-ndk`;
 // Without LLAMA_USE_PREBUILT_UI=OFF the build fetches the newest chat page from the internet, which no pin covers.
 const flags: Record<string, string> = {
   CMAKE_TOOLCHAIN_FILE: join(ndk, "build/cmake/android.toolchain.cmake"), CMAKE_BUILD_TYPE: "Release", CMAKE_C_FLAGS: maps, CMAKE_CXX_FLAGS: `${maps} -I${join(work, "vulkan-headers/include")}`,
   ANDROID_ABI: "x86_64", ANDROID_PLATFORM: PLATFORM, ANDROID_STL: "c++_shared", ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES: "ON",
-  BUILD_SHARED_LIBS: "ON", GGML_BACKEND_DL: "ON", GGML_NATIVE: "OFF", GGML_OPENMP: "OFF", GGML_LLAMAFILE: "OFF", GGML_AVX: "ON", GGML_AVX2: "ON", GGML_FMA: "ON", GGML_F16C: "ON", GGML_BMI2: "ON",
+  BUILD_SHARED_LIBS: "ON", GGML_BACKEND_DL: "ON", GGML_NATIVE: "OFF", GGML_OPENMP: "OFF", GGML_LLAMAFILE: "OFF", GGML_CCACHE: "OFF",
   GGML_VULKAN: "ON", Vulkan_INCLUDE_DIR: join(work, "vulkan-headers/include"), Vulkan_LIBRARY: join(llvm, "sysroot/usr/lib/x86_64-linux-android/35/libvulkan.so"), Vulkan_GLSLC_EXECUTABLE: join(ndk, "shader-tools/linux-x86_64/glslc"), "SPIRV-Headers_DIR": join(spirv, "share/cmake/SPIRV-Headers"),
   LLAMA_BUILD_COMMON: "ON", LLAMA_BUILD_TOOLS: "ON", LLAMA_BUILD_SERVER: "ON", LLAMA_BUILD_APP: "OFF", LLAMA_BUILD_UI: "OFF", LLAMA_USE_PREBUILT_UI: "OFF", LLAMA_BUILD_TESTS: "OFF", LLAMA_BUILD_EXAMPLES: "OFF", LLAMA_OPENSSL: "OFF", LLAMA_BUILD_NUMBER: "0", LLAMA_BUILD_COMMIT: engine.revision.slice(0, 7),
 };
-run("cmake", ["-S", join(work, "llama"), "-B", build, "-G", "Ninja", ...Object.entries(flags).map(([k, v]) => `-D${k}=${v}`)]);
-run("cmake", ["--build", build, "--target", "llama-server", "ggml-cpu", "ggml-vulkan", "-j", a.jobs!]);
+const make = (to: string, all: Readonly<Record<string, string>>, ...targets: string[]): void => { run("cmake", ["-S", join(work, "llama"), "-B", to, "-G", "Ninja", ...Object.entries(all).map(([k, v]) => `-D${k}=${v}`)]); run("cmake", ["--build", to, "--target", ...targets, "-j", a.jobs!]); };
+// ggml looks for `libggml-cpu-*.so` first, and takes `libggml-cpu.so` when the CPU cannot run that one or when it does not load.
+const cpu = (yes: "ON" | "OFF"): Record<string, string> => Object.fromEntries(["AVX", "AVX2", "FMA", "F16C", "BMI2"].map((f) => [`GGML_${f}`, yes]));
+make(build, { ...flags, ...cpu("OFF") }, "llama-server", "ggml-cpu", "ggml-vulkan");
+make(fast, { ...flags, ...cpu("ON"), GGML_VULKAN: "OFF" }, "ggml-cpu");
 
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
 const bin = join(build, "bin"), strip = join(llvm, "bin/llvm-strip");
 // Android unpacks only files named lib*.so from an APK, so the program carries that name too.
-const files: [string, string][] = [[join(bin, "llama-server"), "libawai_llama_server.so"], ...readdirSync(bin).filter((f) => f.endsWith(".so")).map((f): [string, string] => [join(bin, f), f]), [join(llvm, "sysroot/usr/lib/x86_64-linux-android/libc++_shared.so"), "libc++_shared.so"]];
+const files: [string, string][] = [[join(bin, "llama-server"), "libawai_llama_server.so"], ...readdirSync(bin).filter((f) => f.endsWith(".so")).map((f): [string, string] => [join(bin, f), f]), [join(fast, "bin/libggml-cpu.so"), "libggml-cpu-fast.so"], [join(llvm, "sysroot/usr/lib/x86_64-linux-android/libc++_shared.so"), "libc++_shared.so"]];
 for (const [from, name] of files) { copyFileSync(from, join(out, name)); run(strip, ["--strip-unneeded", join(out, name)]); }
 const libraries = Object.fromEntries(files.map(([, n]) => [n, sha(readFileSync(join(out, n)))]).sort(([x], [y]) => (x! < y! ? -1 : 1)));
 writeFileSync(join(out, "engine.json"), `${JSON.stringify({ schema: "awai.agent-server.engine.v1", abi: "x86_64", ndk: NDK, llamaCpp: engine.revision, libraries }, null, 2)}\n`);
