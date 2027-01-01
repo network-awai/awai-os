@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import network.awai.hataraku.core.Chat;
+import network.awai.hataraku.core.Cpu;
 import network.awai.hataraku.core.Json;
 import network.awai.hataraku.core.Model;
 
@@ -28,7 +31,7 @@ import network.awai.hataraku.core.Model;
 final class Engine implements Chat.Engine, AutoCloseable {
     private static final String TAG = "hataraku";
     private static final int STOP = 19, CONT = 18, KILL = 9, START_SEC = 240;
-    private static final Pattern LAYERS = Pattern.compile("offloaded (\\d+)/\\d+ layers to GPU"), PID = Pattern.compile("pid=(\\d+)");
+    private static final Pattern CPU_LIBRARY = Pattern.compile("loaded CPU backend from \\S*/(libggml-cpu[\\w-]*\\.so)$"), LAYERS = Pattern.compile("offloaded (\\d+)/\\d+ layers to GPU"), PID = Pattern.compile("pid=(\\d+)");
     private static final Map<String, Object> QUESTION = Json.of("messages", List.of(Json.of("role", "user", "content", "What is 2+2? Answer with the number only.")), "temperature", 0L, "chat_template_kwargs", Json.of("enable_thinking", false));
 
     /** Remembers for this version of the app and of the system that the GPU gave no right answer. */
@@ -49,6 +52,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
     /** It gave no right answer, with the GPU or without. Set once until the next right one; the file is then read in full again. */
     volatile boolean doubt;
     private boolean doubted;
+    /** Neither of the two CPU libraries runs on this CPU. */
+    volatile boolean wrongCpu;
     private volatile String lastWords;
 
     Engine(String name, Model.Found model, File libraries, File folder, int context, int threads, GpuNote gpu) {
@@ -69,8 +74,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
                 good = begin(withGpu);
                 // Only when the CPU does what the GPU did not, it is the GPU's fault and not the model's.
                 if (!good && withGpu && !closed) { Log.w(TAG, name + ": no right answer with the GPU: " + lastWords); end(); good = begin(false); if (good) gpu.setBad(); }
-                if (good) { ready = true; failed = 0; doubted = false; process.waitFor(); rest = 1000; }
-                else if (!doubted && !closed) { doubted = doubt = true; }
+                if (good) { ready = true; failed = 0; doubted = wrongCpu = false; process.waitFor(); rest = 1000; }
+                else if (!wrongCpu && !doubted && !closed) { doubted = doubt = true; }
             } catch (IOException e) { Log.w(TAG, name + ": the engine did not start"); }
             catch (InterruptedException e) { return; }
             finally { ready = false; end(); }
@@ -84,7 +89,8 @@ final class Engine implements Chat.Engine, AutoCloseable {
         lastWords = null;
         // Android marks the libraries of an app as programs when it installs the app, but not those of an app that is part of the image. Its loader starts both.
         List<String> c = new ArrayList<>(program.canExecute() ? List.of() : List.of("/system/bin/linker64"));
-        c.addAll(List.of(program.getPath(), "-m", model.file().getPath(), "--alias", model.id(), "--host", socket.getPath(), "--parallel", "1", "--cache-ram", "0", "--no-slots", "--no-ui", "--offline", "--jinja", "-c", "" + context, "-t", "" + threads));
+        c.addAll(List.of(program.getPath(), "-m", model.file().getPath(), "--alias", model.id(), "--host", socket.getPath(), "--parallel", "1", "--cache-ram", "0", "--no-slots", "--no-ui", "--offline", "--jinja", "-lv", "4", "-c", "" + context, "-t", "" + threads));
+        // Without "-lv 4" it says neither which CPU library it took nor how many layers went to the GPU. It writes questions and answers from 5 on only.
         // The engine forgets a text only when it may also write one to a folder. Nothing in this app asks it to write.
         c.addAll(List.of("--slot-save-path", socket.getParent()));
         if (!withGpu) c.addAll(List.of("--device", "none"));
@@ -103,10 +109,20 @@ final class Engine implements Chat.Engine, AutoCloseable {
         }
         return false;
     }
+    /** Empty when it cannot be read: a sentence for the log must not end the reader of the engine's words. */
+    private static String cpuinfo() { try { return Files.readString(Path.of("/proc/cpuinfo")); } catch (IOException | RuntimeException e) { return ""; } }
     /** What the engine writes is not kept. Until it answers, its last line says why it does not; no question has reached it by then. */
     private void listen(Process p) {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-            for (String l; (l = r.readLine()) != null; ) { if (!ready) lastWords = l; Matcher m = LAYERS.matcher(l); if (m.find()) gpuLayers = Integer.parseInt(m.group(1)); }
+            for (String l; (l = r.readLine()) != null; ) {
+                if (!ready) lastWords = l;
+                Matcher layers = LAYERS.matcher(l), cpu = CPU_LIBRARY.matcher(l);
+                if (layers.find()) gpuLayers = Integer.parseInt(layers.group(1));
+                if (ready) continue;
+                if (cpu.find()) Log.i(TAG, name + ": " + Cpu.says(cpu.group(1), cpuinfo()));
+                // It looked at both libraries, and the CPU lacks something that each of them needs.
+                if (l.endsWith("no CPU backend found")) wrongCpu = true;
+            }
         } catch (IOException e) { /* the process ended */ }
     }
     private boolean answers(boolean withGpu) {
