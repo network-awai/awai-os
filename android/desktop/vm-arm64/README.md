@@ -65,6 +65,8 @@ The VM starts as the PC does: Secure Boot, the Awai GBL, its slot state and TPM 
 4. On the Mac, `vm-arm64-run`: `start` with the disk, a Secure Boot build of AAVMF and variables that trust the VM-only
    certificate, then `do`, `status`, `stop` and `cut`. The VM has no window; screens come from `["shot", name]`.
    Each VM gets its own adb port when it pairs, so two of them can run at the same time.
+   `["colours", name]` compares the VM's screen, read from QEMU, with a picture taken inside Android. It fails when red
+   and blue are swapped (AWAI-4861). The VM has to be paired for it.
 
 What the arm64 loader does differently is in [`arm64-handoff.patch`](../mainline-generic/efi/arm64-handoff.patch): the
 kernel gets the firmware's device tree, without its command line, because the images carry none. QEMU therefore runs

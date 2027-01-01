@@ -123,6 +123,8 @@ Only the last one takes long, and no key is loaded any more by then. Everything 
 1. **The charger of 67 W** is connected, best on the evening before. The arm64 VM starts at 50% and only while the level rises: from 7% that is 1 to 1½ hours, an estimate.
 2. **The arm64 image starts on the Mac**: every app, Home, the bar of the launcher after an unlock, Itonami, one restart. About 45 minutes, an estimate; the start itself takes half a minute. It has the final apps, but
    those of this sitting still under test keys, because their signatures are made in step 5.
+   **Its colours are compared by number** with `["colours", name]` of `vm.py` ([AWAI-4861](https://linear.app/kotobalabs/issue/AWAI-4861)): the test picture that `["picture", path]` makes, Home with the red bar of agent
+   access, a photo, a page in Burauza, Gaka, a video in a window, and a photo and a video that fill the screen with the bars hidden. Videos take `"moving"`. Each has to pass. One that fails is a failed arm64 image. The results are in `colours.jsonl` of the VM's folder.
 3. **Only then the owner is asked, and the keys are loaded.** If the arm64 image failed, the PC is signed alone: `--only apps,pc,index`, and the list has `targets: ["pc"]`. No arm64 key is loaded.
 
 - `product-signing.tests` passes on the commit that is used, and that commit is pushed.
