@@ -18,7 +18,7 @@ test("Home shows the phone and the camera button only when the device has an app
 });
 
 test("the buttons that are left share the width",()=>{
-  const dock=/\.ah-dock \{[^}]*\}/.exec(read("../agent-home.css"))![0];
+  const dock=/\n  \.ah-dock \{ position[^}]*\}/.exec(read("../agent-home.css"))![0];
   assert.match(dock,/grid-auto-flow:column; grid-auto-columns:minmax\(0,1fr\)/);
   assert.doesNotMatch(dock,/repeat\(4/);
 });
