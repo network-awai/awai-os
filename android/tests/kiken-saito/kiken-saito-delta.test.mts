@@ -41,6 +41,7 @@ const PURE_JAVA_SOURCES = [
   "KikenSaitoKeikokuPage.java",
   "KikenSaitoWebViewGuard.java",
   "SagiBougyoGaibuShokai.java",
+  "PrivateHosts.java",
   "AwaiCallScreeningGuard.java",
   "AwaiSmsGuard.java",
   "AwaiApkGuard.java",

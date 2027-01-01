@@ -47,6 +47,8 @@ public final class SagiBougyoV2GuardTest {
         }
 
         testSsrfFailClosed();
+        testPrivateHosts(Paths.get(args[0]).toAbsolutePath().getParent()
+                .resolve("../../../packages/awai-private-host/private-hosts.json"));
         testZeroPiiAndSecretRejection();
         testLocalOnlyZeroOutboundAndTimeoutFallback();
         testLicenseGovernanceAllFeeds();
@@ -84,6 +86,20 @@ public final class SagiBougyoV2GuardTest {
         }
         check(excluded > 1000 && total - excluded > 1000, "both answers occur: " + excluded + " of " + total);
         check(!ExcludedHosts.contains("mygftd.example.jp", 0) && !ExcludedHosts.contains("gftd-news.example.jp", 0), "a name that only contains the word stays open");
+    }
+
+    /** The address check answers as packages/awai-private-host/private-host.mts does, on the same list of hosts. */
+    private static void testPrivateHosts(java.nio.file.Path list) throws IOException {
+        Map<?, ?> hosts = (Map<?, ?>) KikenSaitoJson.parse(new String(Files.readAllBytes(list), StandardCharsets.UTF_8));
+        int asked = 0;
+        for (String kind : new String[] {"private", "translated", "public"}) {
+            for (Object host : (List<?>) hosts.get(kind)) {
+                boolean ok = SagiBougyoGaibuShokai.validateSsrfSafeHttpsUrl("https://" + host + "/v1").ok;
+                check(ok == "public".equals(kind), kind + " host " + host);
+                asked++;
+            }
+        }
+        check(asked == 50, "the whole list is asked: " + asked);
     }
 
     private static void testSsrfFailClosed() {
