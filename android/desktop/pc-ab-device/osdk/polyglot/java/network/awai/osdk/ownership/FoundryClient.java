@@ -4,19 +4,43 @@ package network.awai.osdk.ownership;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import network.awai.osdk.runtime.ActionTypeSpec;
 import network.awai.osdk.runtime.Backend;
+import network.awai.osdk.runtime.LinkTypeSpec;
+import network.awai.osdk.runtime.ObjectFactory;
 import network.awai.osdk.runtime.ObjectTypeSpec;
 import network.awai.osdk.runtime.OntologyClient;
+import network.awai.osdk.runtime.OntologyObject;
 
 /** Client of awai-ownership. The backend defaults to an in-process MemoryBackend. */
 public final class FoundryClient extends OntologyClient {
     public static final String ONTOLOGY_API_NAME = "awai-ownership";
     public static final List<ObjectTypeSpec> OBJECT_TYPES = Collections.unmodifiableList(Arrays.<ObjectTypeSpec>asList(Agent.SPEC, AgentSession.SPEC, OrcaWorktree.SPEC, LinearIssue.SPEC, PullRequest.SPEC, GitBranch.SPEC, WorkspaceOwnership.SPEC));
     public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(RecordAgentActionRequest.SPEC, RecordAgentSessionActionRequest.SPEC, RecordOrcaWorktreeActionRequest.SPEC, RecordLinearIssueActionRequest.SPEC, RecordPullRequestActionRequest.SPEC, RecordGitBranchActionRequest.SPEC, RecordWorkspaceOwnershipActionRequest.SPEC));
+    public static final List<LinkTypeSpec> LINK_TYPES = Collections.unmodifiableList(Arrays.<LinkTypeSpec>asList(
+            new LinkTypeSpec("agent-sessions", "Agent", "AgentSession", "agentId", "agentId", "sessions", "agent", true),
+            new LinkTypeSpec("issue-orca-worktrees", "LinearIssue", "OrcaWorktree", "issueKey", "linkedLinearIssue", "orcaWorktrees", "issue", true),
+            new LinkTypeSpec("issue-pull-requests", "LinearIssue", "PullRequest", "issueKey", "issueKey", "pullRequests", "issue", true),
+            new LinkTypeSpec("issue-workspaces", "LinearIssue", "WorkspaceOwnership", "issueKey", "issueKey", "workspaces", "issue", true),
+            new LinkTypeSpec("pull-request-branches", "PullRequest", "GitBranch", "prId", "prId", "branches", "pullRequest", true),
+            new LinkTypeSpec("session-owned-workspaces", "AgentSession", "WorkspaceOwnership", "sessionId", "ownerSessionId", "ownedWorkspaces", "ownerSession", true)));
+    private static final Map<String, ObjectFactory<? extends OntologyObject>> OBJECT_FACTORIES = buildFactories();
+    private static Map<String, ObjectFactory<? extends OntologyObject>> buildFactories() {
+        Map<String, ObjectFactory<? extends OntologyObject>> m = new LinkedHashMap<>();
+        m.put("Agent", Agent::fromMap);
+        m.put("AgentSession", AgentSession::fromMap);
+        m.put("OrcaWorktree", OrcaWorktree::fromMap);
+        m.put("LinearIssue", LinearIssue::fromMap);
+        m.put("PullRequest", PullRequest::fromMap);
+        m.put("GitBranch", GitBranch::fromMap);
+        m.put("WorkspaceOwnership", WorkspaceOwnership::fromMap);
+        return Collections.unmodifiableMap(m);
+    }
 
-    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }
+    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES, LINK_TYPES, OBJECT_FACTORIES); }
 
     public Ontology ontology() { return new Ontology(this); }
 

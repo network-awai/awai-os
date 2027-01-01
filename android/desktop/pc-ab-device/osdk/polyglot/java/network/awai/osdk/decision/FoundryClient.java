@@ -4,19 +4,46 @@ package network.awai.osdk.decision;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import network.awai.osdk.runtime.ActionTypeSpec;
 import network.awai.osdk.runtime.Backend;
+import network.awai.osdk.runtime.LinkTypeSpec;
+import network.awai.osdk.runtime.ObjectFactory;
 import network.awai.osdk.runtime.ObjectTypeSpec;
 import network.awai.osdk.runtime.OntologyClient;
+import network.awai.osdk.runtime.OntologyObject;
 
 /** Client of awai-7735hs-decisions. The backend defaults to an in-process MemoryBackend. */
 public final class FoundryClient extends OntologyClient {
     public static final String ONTOLOGY_API_NAME = "awai-7735hs-decisions";
     public static final List<ObjectTypeSpec> OBJECT_TYPES = Collections.unmodifiableList(Arrays.<ObjectTypeSpec>asList(DecisionQuestion.SPEC, DecisionOption.SPEC, PlanTask.SPEC, ScoreFunction.SPEC, DecisionFact.SPEC, ScoreSnapshot.SPEC, ScoreChange.SPEC, ScoreContribution.SPEC, DecisionRouting.SPEC));
     public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(RecordDecisionQuestionActionRequest.SPEC, RecordDecisionOptionActionRequest.SPEC, RecordPlanTaskActionRequest.SPEC, RecordOptionScoreActionRequest.SPEC, RecordRecommendationActionRequest.SPEC, RecordOwnerChoiceActionRequest.SPEC, RecordScoreFunctionActionRequest.SPEC, RecordDecisionFactActionRequest.SPEC, RecordScoreSnapshotActionRequest.SPEC, RecordScoreChangeActionRequest.SPEC, RecordScoreContributionActionRequest.SPEC, RecordDecisionRoutingActionRequest.SPEC));
+    public static final List<LinkTypeSpec> LINK_TYPES = Collections.unmodifiableList(Arrays.<LinkTypeSpec>asList(
+            new LinkTypeSpec("decision-fact-contributions", "DecisionFact", "ScoreContribution", "factId", "causeFactId", "causedContributions", "causeFact", false),
+            new LinkTypeSpec("decision-option-snapshots", "DecisionOption", "ScoreSnapshot", "optionId", "optionId", "snapshots", "option", false),
+            new LinkTypeSpec("decision-question-options", "DecisionQuestion", "DecisionOption", "questionId", "questionId", "options", "question", false),
+            new LinkTypeSpec("decision-question-tasks", "DecisionQuestion", "PlanTask", "questionId", "questionId", "tasks", "question", false),
+            new LinkTypeSpec("score-change-contributions", "ScoreChange", "ScoreContribution", "changeId", "changeId", "contributions", "change", false),
+            new LinkTypeSpec("score-snapshot-changes-from", "ScoreSnapshot", "ScoreChange", "snapshotId", "fromSnapshotId", "changesFrom", "fromSnapshot", false),
+            new LinkTypeSpec("score-snapshot-changes-to", "ScoreSnapshot", "ScoreChange", "snapshotId", "toSnapshotId", "changesTo", "toSnapshot", false)));
+    private static final Map<String, ObjectFactory<? extends OntologyObject>> OBJECT_FACTORIES = buildFactories();
+    private static Map<String, ObjectFactory<? extends OntologyObject>> buildFactories() {
+        Map<String, ObjectFactory<? extends OntologyObject>> m = new LinkedHashMap<>();
+        m.put("DecisionQuestion", DecisionQuestion::fromMap);
+        m.put("DecisionOption", DecisionOption::fromMap);
+        m.put("PlanTask", PlanTask::fromMap);
+        m.put("ScoreFunction", ScoreFunction::fromMap);
+        m.put("DecisionFact", DecisionFact::fromMap);
+        m.put("ScoreSnapshot", ScoreSnapshot::fromMap);
+        m.put("ScoreChange", ScoreChange::fromMap);
+        m.put("ScoreContribution", ScoreContribution::fromMap);
+        m.put("DecisionRouting", DecisionRouting::fromMap);
+        return Collections.unmodifiableMap(m);
+    }
 
-    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }
+    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES, LINK_TYPES, OBJECT_FACTORIES); }
 
     public Ontology ontology() { return new Ontology(this); }
 

@@ -4,19 +4,54 @@ package network.awai.osdk.dapppackage;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import network.awai.osdk.runtime.ActionTypeSpec;
 import network.awai.osdk.runtime.Backend;
+import network.awai.osdk.runtime.LinkTypeSpec;
+import network.awai.osdk.runtime.ObjectFactory;
 import network.awai.osdk.runtime.ObjectTypeSpec;
 import network.awai.osdk.runtime.OntologyClient;
+import network.awai.osdk.runtime.OntologyObject;
 
 /** Client of awai-dapp-package. The backend defaults to an in-process MemoryBackend. */
 public final class FoundryClient extends OntologyClient {
     public static final String ONTOLOGY_API_NAME = "awai-dapp-package";
     public static final List<ObjectTypeSpec> OBJECT_TYPES = Collections.unmodifiableList(Arrays.<ObjectTypeSpec>asList(DappPackage.SPEC, InstallTarget.SPEC, PackageArtifact.SPEC, McpAppScreen.SPEC, InstallRequest.SPEC, AwaiAppOperation.SPEC, ItonamiMcpAppConnection.SPEC, AgentProtocolCapability.SPEC, McpToolMapping.SPEC, AgUiMapping.SPEC, A2UiMapping.SPEC, AgentPluginInstallTarget.SPEC, AppProtocolCompatibility.SPEC));
     public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(GenerateArtifactActionRequest.SPEC, RequestInstallActionRequest.SPEC, AnswerInstallActionRequest.SPEC, RecordInstallActionRequest.SPEC, RecordProtocolCapabilityActionRequest.SPEC, RecordMcpToolMappingActionRequest.SPEC, RecordAgUiMappingActionRequest.SPEC, RecordA2uiMappingActionRequest.SPEC, RecordAgentPluginTargetActionRequest.SPEC, RecordAppProtocolCompatibilityActionRequest.SPEC));
+    public static final List<LinkTypeSpec> LINK_TYPES = Collections.unmodifiableList(Arrays.<LinkTypeSpec>asList(
+            new LinkTypeSpec("package-a2-ui-mappings", "DappPackage", "A2UiMapping", "packageId", "packageId", "a2UiMappings", "package", true),
+            new LinkTypeSpec("package-ag-ui-mappings", "DappPackage", "AgUiMapping", "packageId", "packageId", "agUiMappings", "package", true),
+            new LinkTypeSpec("package-agent-plugin-targets", "DappPackage", "AgentPluginInstallTarget", "packageId", "packageId", "agentPluginTargets", "package", true),
+            new LinkTypeSpec("package-artifacts", "DappPackage", "PackageArtifact", "packageId", "packageId", "artifacts", "package", true),
+            new LinkTypeSpec("package-compatibility", "DappPackage", "AppProtocolCompatibility", "packageId", "packageId", "compatibility", "package", true),
+            new LinkTypeSpec("package-installs", "DappPackage", "InstallRequest", "packageId", "packageId", "installs", "package", true),
+            new LinkTypeSpec("package-mcp-tool-mappings", "DappPackage", "McpToolMapping", "packageId", "packageId", "mcpTools", "package", true),
+            new LinkTypeSpec("package-operations", "DappPackage", "AwaiAppOperation", "packageId", "packageId", "operations", "package", true),
+            new LinkTypeSpec("package-protocol-capabilities", "DappPackage", "AgentProtocolCapability", "packageId", "packageId", "capabilities", "package", true),
+            new LinkTypeSpec("package-screens", "DappPackage", "McpAppScreen", "packageId", "packageId", "screens", "package", true),
+            new LinkTypeSpec("target-artifacts", "InstallTarget", "PackageArtifact", "targetId", "targetId", "artifacts", "target", true)));
+    private static final Map<String, ObjectFactory<? extends OntologyObject>> OBJECT_FACTORIES = buildFactories();
+    private static Map<String, ObjectFactory<? extends OntologyObject>> buildFactories() {
+        Map<String, ObjectFactory<? extends OntologyObject>> m = new LinkedHashMap<>();
+        m.put("DappPackage", DappPackage::fromMap);
+        m.put("InstallTarget", InstallTarget::fromMap);
+        m.put("PackageArtifact", PackageArtifact::fromMap);
+        m.put("McpAppScreen", McpAppScreen::fromMap);
+        m.put("InstallRequest", InstallRequest::fromMap);
+        m.put("AwaiAppOperation", AwaiAppOperation::fromMap);
+        m.put("ItonamiMcpAppConnection", ItonamiMcpAppConnection::fromMap);
+        m.put("AgentProtocolCapability", AgentProtocolCapability::fromMap);
+        m.put("McpToolMapping", McpToolMapping::fromMap);
+        m.put("AgUiMapping", AgUiMapping::fromMap);
+        m.put("A2UiMapping", A2UiMapping::fromMap);
+        m.put("AgentPluginInstallTarget", AgentPluginInstallTarget::fromMap);
+        m.put("AppProtocolCompatibility", AppProtocolCompatibility::fromMap);
+        return Collections.unmodifiableMap(m);
+    }
 
-    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }
+    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES, LINK_TYPES, OBJECT_FACTORIES); }
 
     public Ontology ontology() { return new Ontology(this); }
 

@@ -294,8 +294,32 @@ async function listMac(host = "mac"): Promise<Listed[]> {
   return out;
 }
 /** gad: linked worktrees (a .git file naming /worktrees/), and the folders of its task and legacy workspace roots. Read only. */
-const GAD_LIST = String.raw`for t in /home/gad/github/workspaces/*/* /home/gad/workspaces/*; do [ -d "$t" ] && [ ! -L "$t" ] || continue; printf 'F\t%s\n' "$t"; for d in "$t" "$t"/*; do [ -d "$d/.git" ] && printf 'C\t%s\n' "$d"; done; done
-find /home/gad -xdev -maxdepth 6 -name .git -type f -not -path '*/.gitlibs/*' -not -path '*/node_modules/*' 2>/dev/null | while read -r g; do grep -q '/worktrees/' "$g" 2>/dev/null && printf 'W\t%s\n' "$(dirname "$g")"; done; true`;
+const GAD_LIST = String.raw`exec python3 -I - <<'PY'
+import glob, os, stat
+home = "/home/gad"
+for t in sorted(set(glob.glob(home + "/github/workspaces/*/*") + glob.glob(home + "/workspaces/*"))):
+  if not os.path.isdir(t) or os.path.islink(t): continue
+  print(f"F\t{t}")
+  for d in [t] + sorted(glob.glob(t + "/*")):
+    if os.path.isdir(d + "/.git"): print(f"C\t{d}")
+try: rdev = os.lstat(home).st_dev
+except OSError: rdev = -1
+st = [(home, 0)] if rdev >= 0 else []
+while st:
+  c, depth = st.pop()
+  try: ents = list(os.scandir(c))
+  except OSError: continue
+  for e in ents:
+    if e.name in (".gitlibs", "node_modules"): continue
+    try: s = e.stat(follow_symlinks=False)
+    except OSError: continue
+    if s.st_dev != rdev: continue
+    if e.name == ".git" and not stat.S_ISDIR(s.st_mode):
+      try:
+        if "/worktrees/" in open(e.path, errors="ignore").read(4096): print(f"W\t{c}")
+      except OSError: pass
+    elif depth < 5 and stat.S_ISDIR(s.st_mode): st.append((e.path, depth + 1))
+PY`;
 async function listSsh(host: string, ssh: string): Promise<Listed[] | null> {
   // POSIX sh, whatever the login shell: zsh stops at a glob that matches nothing.
   const script = host === "gad" ? GAD_LIST : String.raw`for t in ~/github/wt/*/* ~/github/workspaces/*/* ~/orca/workspaces/*/*; do [ -d "$t" ] || continue; printf 'F\t%s\n' "$t"; for d in "$t" "$t"/*; do [ -f "$d/.git" ] && printf 'W\t%s\n' "$d"; [ -d "$d/.git" ] && printf 'C\t%s\n' "$d"; done; done; true`;

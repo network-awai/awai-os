@@ -89,6 +89,22 @@ public class MemoryBackend implements Backend {
         return QueryOps.computeAggregations(type, matchingRows(type, where), validated);
     }
 
+    @Override public synchronized Page listLinkedObjects(OntologyClient client, ObjectTypeSpec sourceType, Object primaryKey,
+                                                         String linkApiName, String expectedTargetType, int pageSize, String pageToken) {
+        prepareRead(client);
+        LinkTypeSpec.Directed directed = client.resolveLink(sourceType.apiName, linkApiName, expectedTargetType);
+        ObjectTypeSpec targetSpec = client.objectType(directed.targetType);
+        LinkOps.validatePageArgs(pageSize, pageToken);
+        List<Map<String, Object>> rows = LinkOps.listLocalRows(store, targetSpec, directed, primaryKey);
+        return LinkOps.sliceRows(rows, pageSize, pageToken);
+    }
+
+    synchronized List<Map<String, Object>> pivotLocal(OntologyClient client, ObjectTypeSpec targetSpec,
+                                                      LinkTypeSpec.Directed directed, List<Map<String, Object>> sourceRows) {
+        prepareRead(client);
+        return LinkOps.pivotLocalRows(store, targetSpec, directed, sourceRows);
+    }
+
     @Override public synchronized ActionResponse applyAction(OntologyClient client, ActionTypeSpec action, Map<String, Object> params,
                                                              ActionMode mode, ReturnEditsMode editsMode) {
         prepareRead(client);

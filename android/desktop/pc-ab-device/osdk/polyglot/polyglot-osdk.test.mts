@@ -48,6 +48,43 @@ test("what the generators cannot express is refused, not dropped", () => {
   assert.throws(() => readModel(target, object({ id: "string", b: "string" }, ["id", "b"])), /composite primary keys/);
   assert.throws(() => readModel(target, object({ id: "string", g: "geopoint" })), /geopoint is not supported/);
   assert.throws(() => readModel(target, Buffer.from("{}")), /not @osdk\/maker output/);
+
+  // Fail-closed link validation: refuse unsupported link definitions rather than dropping them.
+  const withLink = (link: Record<string, unknown>, id = "l1") => Buffer.from(JSON.stringify({ ontology: {
+    objectTypes: {
+      A: { objectType: { apiName: "A", primaryKeys: ["aId"], displayMetadata: {}, propertyTypes: { aId: { type: { type: "string" } } } } },
+      B: { objectType: { apiName: "B", primaryKeys: ["bId"], displayMetadata: {}, propertyTypes: { bId: { type: { type: "string" } }, aId: { type: { type: "string" } } } } },
+    },
+    actionTypes: {},
+    linkTypes: { [id]: { linkType: link } },
+  } }));
+  assert.throws(() => readModel(target, withLink({ id: "l1", status: { type: "active" }, definition: { type: "manyToMany" } })), /manyToMany is not supported/);
+  assert.throws(() => readModel(target, withLink({ id: "l1", redacted: true, status: { type: "active" }, definition: { type: "oneToMany" } })), /redacted links/);
+  assert.throws(() => readModel(target, withLink({ id: "l1", status: { type: "deprecated" }, definition: { type: "oneToMany" } })), /deprecated is not supported/);
+  assert.throws(() => readModel(target, withLink({ id: "l1", status: { type: "active" }, definition: { type: "oneToMany", oneToMany: {
+    cardinalityHint: "ONE_TO_MANY", objectTypeRidOneSide: "A", objectTypeRidManySide: "B",
+    oneToManyLinkMetadata: { apiName: "bs" }, manyToOneLinkMetadata: { apiName: "a" },
+    oneSidePrimaryKeyToManySidePropertyMapping: [],
+  } } })), /composite foreign keys/);
+  assert.throws(() => readModel(target, withLink({ id: "l1", status: { type: "active" }, definition: { type: "oneToMany", oneToMany: {
+    cardinalityHint: "ONE_TO_MANY", objectTypeRidOneSide: "A", objectTypeRidManySide: "B",
+    oneToManyLinkMetadata: { apiName: "bs" }, manyToOneLinkMetadata: { apiName: "a" },
+    oneSidePrimaryKeyToManySidePropertyMapping: [{ from: { object: "A", apiName: "aId" }, to: { object: "B", apiName: "missingFk" } }],
+  } } })), /not found/);
+});
+
+test("all 52 oneToMany linkTypes across the 8 ontologies compile without loss or collision", () => {
+  const expected: Record<string, number> = {
+    fleet: 8, decision: 7, device_inventory: 0, disk: 2, emulator: 0,
+    maturity: 2, ownership: 6, pipeline: 11, home: 0, agent_os: 5, dapp_package: 11,
+  };
+  let total = 0;
+  for (const target of TARGETS) {
+    const model = readModel(target);
+    assert.equal(model.links.length, expected[target.python], target.python);
+    total += model.links.length;
+  }
+  assert.equal(total, 52);
 });
 
 test("the Home ontology's Java lands in the APK source set, the host ontologies' in the host tree", () => {
@@ -66,10 +103,11 @@ test("Python runtime and generated modules (stdlib only)", () => {
   assert.equal(out, "");
   for (const file of [...generateAll().keys()].filter((f) => f.endsWith(".py")).concat(
     "android/desktop/pc-ab-device/osdk/polyglot/python/awai_osdk/_query.py",
+    "android/desktop/pc-ab-device/osdk/polyglot/python/awai_osdk/_links.py",
     "android/desktop/pc-ab-device/osdk/polyglot/python/awai_osdk/_runtime.py",
   )) {
     const imports = readFileSync(path.join(REPO, file), "utf8").match(/^(?:from|import) [\w.]+/gm) ?? [];
-    for (const line of imports) assert.match(line, /^(from|import) (__future__|dataclasses|datetime|enum|json|math|os|re|typing|urllib\.\w+|\.|\._query|\._runtime)$/, `${file}: ${line}`);
+    for (const line of imports) assert.match(line, /^(from|import) (__future__|dataclasses|datetime|enum|json|math|os|re|typing|urllib\.\w+|\.|\._query|\._links|\._runtime)$/, `${file}: ${line}`);
   }
 });
 
@@ -170,22 +208,29 @@ print(json.dumps(out)) if len(sys.argv) < 2 else json.dump(out, open(sys.argv[2]
   assert.deepEqual(JSON.parse(readFileSync(path.join(dir, "result.json"), "utf8")), { ok: true, unit: { unitId: "u2", pxeState: "ignore" }, keys: ["unitId"] });
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(dir, "input.json"), "utf8"))), ["unitId"]);
 
-  // Bundled runtime includes _query.py so order_by and aggregations work under python3 -I.
+  // Bundled runtime includes _query.py, _links.py, and *_links.py so order_by, aggregations, and links work under python3 -I.
+  assert.ok(osdkBundle(["fleet"]).modules["awai_osdk._links"]);
+  assert.ok(osdkBundle(["fleet"]).modules["awai_osdk.fleet_links"]);
+  assert.ok(osdkBundle(["disk"]).modules["awai_osdk.disk_links"]);
   const queryProgram = withOsdk(String.raw`
 import json, sys
 import awai_osdk.fleet as osdk
 _ = json.load(sys.stdin)
 c = osdk.FoundryClient(osdk.MemoryBackend())
+c.ontology.actions.register_fleet_unit(unit_id="u1")
+c.ontology.actions.plan_fleet_operation(operation_id="op1", unit_id="u1", state="done")
 c.ontology.actions.record_boot_observation(observation_id="o1", boot_index=3, avb_color="green")
 c.ontology.actions.record_boot_observation(observation_id="o2", boot_index=1, avb_color="yellow")
 c.ontology.actions.record_boot_observation(observation_id="o3")
 B = osdk.BootObservation.object_type
 order = [o.observation_id for o in c.ontology.objects.BootObservation.order_by(B.boot_index.desc()).iterate()]
-print(json.dumps({"order": order, "sum": c.ontology.objects.BootObservation.sum(B.boot_index).compute(), "distinct": c.ontology.objects.BootObservation.exact_distinct(B.avb_color).compute()}))
+linked = [o.operation_id for o in c.ontology.links.FleetUnit("u1").operations().iterate()]
+rev = c.ontology.links.FleetOperation("op1").unit().unit_id
+print(json.dumps({"order": order, "sum": c.ontology.objects.BootObservation.sum(B.boot_index).compute(), "distinct": c.ontology.objects.BootObservation.exact_distinct(B.avb_color).compute(), "linked": linked, "rev": rev}))
 `, ["fleet"], "stdin");
   assert.deepEqual(
     JSON.parse(execFileSync("python3", ["-I", "-c", queryProgram], { input: JSON.stringify(attachOsdkBundle(queryProgram, {})), encoding: "utf8" })),
-    { order: ["o1", "o2", "o3"], sum: 4, distinct: 2 },
+    { order: ["o1", "o2", "o3"], sum: 4, distinct: 2, linked: ["op1"], rev: "u1" },
   );
 });
 
