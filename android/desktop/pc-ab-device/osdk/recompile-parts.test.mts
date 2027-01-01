@@ -62,10 +62,68 @@ test("no record when the source, the archive or the patch is another one, or whe
   assert.match(build(t, { writes: true }).out.error, /wrote into the finished build/);
 });
 
-test("only the graphics files of the arm64 VM can come from here", () => {
+/** A small launcher: one Java file of this repository, a list for Kotlin with the folder in it, a jar and an app. */
+function launcher(t: TestContext, over: { layer?: string; text?: string; kapt?: string; edit?: [string, string] } = {}) {
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "recompile-source-"))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const at = (p: string) => path.join(dir, p), put = (p: string, text: string, mode?: number) => { mkdirSync(path.dirname(at(p)), { recursive: true }); writeFileSync(at(p), text); if (mode) chmodSync(at(p), mode); };
+  const L = "packages/apps/L", O = `out_x/soong/.intermediates/${L}/Lib/android_common`, BAR = `${L}/src/Bar.java`, APK = "SYSTEM/system_ext/priv-app/Launcher3QuickStep/Launcher3QuickStep.apk";
+  put("src/prebuilts/jdk/bin/javac", "#!/bin/sh\ntr a-z A-Z < \"$1\" > \"$2\"\n", 0o755); put(`src/${L}/src/Other.java`, "other\n");
+  put(`layer/${BAR}`, over.layer ?? "old pc\n");
+  const list = (root: string) => `<m path="${root}/out_x/soong/a.jar"/>${over.kapt ?? ""}\n`;
+  put("src/prebuilts/build-tools/linux-x86/bin/ninja", `#!/bin/sh\ncat "$(dirname "$2")/commands.txt"\n`, 0o755);
+  put("commands.txt", [`echo "<m path=\\"$PWD/out_x/soong/a.jar\\"/>" > ${O}/kotlinc-build.xml`, `prebuilts/jdk/bin/javac ${BAR} ${O}/javac/L.jar.tmp && cp ${O}/javac/L.jar.tmp ${O}/javac/L.jar`, `cp ${O}/javac/L.jar ${O}/javac/L.apk`, "other command"].join("\n"));
+  put(`built/${O}/kotlinc-build.xml`, list("/first/source")); put(`built/${O}/javac/L.jar`, "OLD PC\n"); put(`built/${O}/javac/L.apk`, "OLD PC\n"); mkdirSync(at("built/out_x/soong/.temp"), { recursive: true });
+  execFileSync("python3", ["-c", "import sys,zipfile\nzipfile.ZipFile(sys.argv[1],'w').writestr(sys.argv[2],'OLD PC\\n')", at("tf.zip"), APK]);
+  writeFileSync(at("in.json"), JSON.stringify({ workdir: dir, testMode: true, procRoot: at("proc"), name: "launcher-7735hs", source: at("src"), layer: at("layer"), built: at("built/out_x"), targetFiles: at("tf.zip"), targetFilesSha256: sha(readFileSync(at("tf.zip"))), out: at("new"), jobs: 2,
+    part: { product: "x", files: { [APK]: `${L}/Lib/android_common/javac/L.apk` }, projects: {}, copies: [L], modules: [`${L}/Lib`], commands: "/Lib/android_common/", sources: { [BAR]: { source: "a/Bar.java", text: over.text ?? "new pc\n", ...(over.edit ? { edit: over.edit } : {}) } } } }));
+  writeFileSync(at("step.py"), step.replace('open(out + "/part.ninja", "w")', 'shutil.copy(a["workdir"] + "/commands.txt", out); open(out + "/part.ninja", "w")'));
+  const r = spawnSync("python3", [at("step.py"), at("in.json"), at("out.json")], { encoding: "utf8" });
+  assert.ok(existsSync(at("out.json")), r.stderr);
+  return { at, APK, BAR, out: JSON.parse(readFileSync(at("out.json"), "utf8")) };
+}
+
+test("a newer file of this repository: the record names both versions, and only the folder may differ in Kotlin's work files (AWAI-5088)", (t) => {
+  const { at, APK, BAR, out } = launcher(t);
+  assert.equal(out.ok, true, out.error);
+  assert.deepEqual(out.record.sources, [{ path: BAR, source: "a/Bar.java", was: sha("old pc\n"), sha256: sha("new pc\n") }]);
+  assert.deepEqual(out.record.unchanged, { outputs: 2, different: 0, onlyTheFolder: 1 });
+  assert.deepEqual([out.record.projects, out.record.compiler.path, out.record.commands.run], [[], "prebuilts/jdk/bin/javac", 3]);
+  assert.deepEqual(out.record.files, [{ entry: APK, was: sha("OLD PC\n"), without: sha("OLD PC\n"), sha256: sha("NEW PC\n") }]);
+  assert.equal(readFileSync(at(`layer/${BAR}`), "utf8"), "old pc\n");
+});
+
+test("arm64: the edit of the stage step is made in the new file and taken back in the old one", (t) => {
+  const { at, APK, out } = launcher(t, { edit: ["x86", "pc"], text: "new x86\n" });
+  assert.equal(out.ok, true, out.error);
+  assert.deepEqual([out.record.sources[0].was, out.record.sources[0].sha256], [sha("old x86\n"), sha("new x86\n")]);
+  assert.equal(readFileSync(at(`new/files/${APK}`), "utf8"), "NEW PC\n");
+  assert.match(launcher(t, { edit: ["x86", "pc"], text: "new\n" }).out.error, /the edit does not fit/);
+});
+
+test("no record when the layer has another file, or a work file differs in more than the folder", (t) => {
+  assert.match(launcher(t, { layer: "older pc\n" }).out.error, /without the patch [34] of \d outputs are not the file/);
+  assert.match(launcher(t, { kapt: "more" }).out.error, /without the patch 1 of 3 outputs are not the file of the finished build: .*kotlinc-build\.xml/);
+  assert.match(launcher(t, { text: "old pc\n" }).out.error, /changes none of the files/);
+});
+
+test("the bytes of a Java object stream do not depend on where its blocks end", () => {
+  const code = step.slice(step.indexOf("def joined"), step.indexOf("def source_text"));
+  const out = execFileSync("python3", ["-c", `import re,zipfile,os,tempfile\n${code}
+def w(root, size):
+    b=b"k"*1000+b"\\0"+bytes([len(root)+6])+root.encode()+b"/a.kt!!"+b"z"*900
+    f=tempfile.NamedTemporaryFile(delete=False); f.write(b"\\xac\\xed\\0\\x05")
+    for i in range(0,len(b),size): c=b[i:i+size]; f.write((b"\\x7a"+len(c).to_bytes(4,"big") if len(c)>255 else b"\\x77"+bytes([len(c)]))+c)
+    f.close(); return f.name
+x,y=w("/one/source",1024),w("/quite/another/folder",1024)
+print(without_folder(x,"/one/source")==without_folder(y,"/quite/another/folder"), without_folder(x,"/one/source")==without_folder(y,"/one/source"))
+os.unlink(x); os.unlink(y)`], { encoding: "utf8" });
+  assert.equal(out.trim(), "True False");
+});
+
+test("only the graphics files of the arm64 VM and the three files of the launcher can come from here", () => {
   const entry = new RegExp(`^${PART_ENTRY}$`);
-  for (const f of Object.keys(PARTS["graphics-2d"].files)) assert.match(f, entry);
-  for (const f of ["VENDOR/bin/sh", "VENDOR/apex/com.android.vndk.apex", "VENDOR/lib64/libc.so", "SYSTEM/lib64/libminigbm_gralloc_upstream.so", "VENDOR/lib64/../libminigbm_x.so"]) assert.doesNotMatch(f, entry);
+  for (const p of Object.values(PARTS)) for (const f of Object.keys(p.files)) assert.match(f, entry);
+  for (const f of ["VENDOR/bin/sh", "VENDOR/apex/com.android.vndk.apex", "VENDOR/lib64/libc.so", "SYSTEM/lib64/libminigbm_gralloc_upstream.so", "VENDOR/lib64/../libminigbm_x.so", "SYSTEM/system_ext/priv-app/Launcher3QuickStep/Other.apk", "SYSTEM/system_ext/priv-app/SystemUI/SystemUI.apk", "SYSTEM/system_ext/priv-app/Launcher3QuickStep/oat/x86/Launcher3QuickStep.odex"]) assert.doesNotMatch(f, entry);
 });
 
 test("stage-target-files takes such a file only in place of the file it was made for", (t) => {

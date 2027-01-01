@@ -22,7 +22,7 @@ export type RecompiledPart = {
   sources?: { path: string; source: string; was: string; sha256: string }[];
   compiler: { path: string; sha256: string }; commands: { run: number; sha256: string };
   /** The run without the patch: how many outputs were compared with the finished build, and how many were not the same file. */
-  unchanged: { outputs: number; different: number };
+  unchanged: { outputs: number; different: number; /** work files of Kotlin that differ only in the name of the folder they were made in */ onlyTheFolder?: number };
   files: { entry: string; /** in the archive */ was: string; /** made again without the patch */ without: string; /** with the patch */ sha256: string }[];
 };
 /** The only entries of an image that may come from here. */
@@ -35,13 +35,13 @@ const LIB = "android_vendor_arm64_armv8-a_shared";
 type Edit = readonly [string, string];
 type Part = { product: string; files: Record<string, string>; /** project -> patch */ projects: Record<string, string>;
   /** path in the source tree -> file of this repository */ sources?: Record<string, { source: string; edit?: Edit }>;
-  /** output folders with real copies, and the commands that count; for sources only */ modules?: string[]; commands?: string };
+  /** source and output folders with real copies, and the commands that count; for sources only */ copies?: string[]; modules?: string[]; commands?: string };
 const LAUNCHER = "packages/apps/Launcher3", BAR = "android/desktop/mainline-generic/itonami-launcher/ItonamiTaskbar.java";
 /** The launcher's APK and the code made from it for the device. Everything from the Java files on runs again: Dagger, Kotlin, javac, R8, signature, dex2oat. */
 const launcher = (product: string, arch: string, edit?: Edit): Part => {
   const app = `${LAUNCHER}/Launcher3QuickStep/android_common`, oat = `${app}/dexpreopt/Launcher3QuickStep/oat/${arch}/package`;
   return { product, projects: {}, sources: { [`${LAUNCHER}/quickstep/src/com/android/launcher3/taskbar/ItonamiTaskbar.java`]: { source: BAR, ...(edit ? { edit } : {}) } },
-    modules: [`${LAUNCHER}/Launcher3QuickStep`, `${LAUNCHER}/Launcher3QuickStepLib`],
+    copies: [LAUNCHER], modules: [`${LAUNCHER}/Launcher3QuickStep`, `${LAUNCHER}/Launcher3QuickStepLib`],
     commands: "/Launcher3QuickStep(?:Lib)?/android_common/(?:kapt|turbine-apt|kotlinc?|repackaged-jarjar|javac|dex|aligned|withres|dex-withres|package-res|Launcher3QuickStep|dexpreopt)",
     files: { [`${LAUNCHER_DIR}/Launcher3QuickStep.apk`]: `${app}/Launcher3QuickStep.apk`, [`${LAUNCHER_DIR}/oat/${arch}/Launcher3QuickStep.odex`]: `${oat}.odex`, [`${LAUNCHER_DIR}/oat/${arch}/Launcher3QuickStep.vdex`]: `${oat}.vdex` } };
 };
@@ -159,6 +159,25 @@ def run_commands(tree, commands, stmts, tmp):
     for c in commands:
         if c not in compiles:
             one(c)
+def joined(data):
+    """The content of a Java object stream that holds only bytes, without the headers of its blocks."""
+    if data[:4] != b"\xac\xed\0\x05":
+        return data
+    out, n = b"", 4
+    while n < len(data):
+        if data[n] not in (0x77, 0x7a):
+            return data
+        head = 2 if data[n] == 0x77 else 5
+        size = int.from_bytes(data[n + 1:n + head], "big"); out += data[n + head:n + head + size]; n += head + size
+    return out
+def without_folder(path, root):
+    """The content without the folder of the build. Kotlin writes that folder, and a length of two bytes before it, into its work files."""
+    cut = lambda data: re.sub(rb"(?s).." + re.escape(root.encode()) + rb"/", b"", joined(data))
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            return [(i.filename, i.date_time, cut(z.read(i))) for i in z.infolist()]
+    with open(path, "rb") as f:
+        return cut(f.read())
 def source_text(x, text):
     """The file of the repository as the stage step of this target writes it."""
     if "edit" not in x:
@@ -181,7 +200,7 @@ try:
     os.makedirs(tmp)
     sources = part.get("sources", {})
     own = [SOONG + p for p in [*part["projects"], *part.get("modules", [])]]
-    link_source(layer, lower, tree, [*part["projects"], *sorted({os.path.dirname(p) for p in sources})])
+    link_source(layer, lower, tree, [*part["projects"], *part.get("copies", [])])
     if os.path.lexists(os.path.join(tree, name)):
         raise ValueError("the source has a file named as the output")
     for p, x in part["projects"].items():
@@ -212,7 +231,11 @@ try:
     made = lambda f: os.path.join(tree, name, SOONG, f)
     mark = time.time() - 1; time.sleep(1.1)
     run_commands(tree, commands, stmts, tmp)
-    equal, different = 0, []
+    equal, folder, different, root = 0, 0, [], None
+    if sources:             # the folder in which the finished build ran, from its own list for the compiler
+        lists = sorted(glob.glob(os.path.join(built, own[-1], "**", "kotlinc-build.xml"), recursive=True))
+        found = re.search(r'path="(/[^"]*?)/%s/soong/' % re.escape(name), open(lists[0], encoding="utf-8").read()) if lists else None
+        root = found and found[1]
     for o in own:
         for d, _, files in os.walk(os.path.join(tree, name, o)):
             for n in files:
@@ -220,9 +243,10 @@ try:
                 if os.path.islink(f) or os.lstat(f).st_mtime <= mark:
                     continue
                 first = os.path.join(built, os.path.relpath(f, os.path.join(tree, name)))
-                if n.endswith(".rsp") and not os.path.exists(first):
+                if n.endswith((".rsp", ".jar.tmp", ".srcjar.tmp") if sources else ".rsp") and not os.path.exists(first):
                     continue
                 if os.path.isfile(first) and sha256_file(first) == sha256_file(f): equal += 1
+                elif root and "/android_common/k" in f and os.path.isfile(first) and without_folder(first, root) == without_folder(f, os.path.realpath(tree)): folder += 1
                 else: different.append(os.path.relpath(f, tree))
     without = {e: sha256_file(made(f)) for e, f in part["files"].items()}
     different += [e for e in was if without[e] != was[e]]
@@ -252,7 +276,7 @@ try:
               **({"sources": [{"path": q, "source": x["source"], "was": x["was"], "sha256": hashlib.sha256(x["text"].encode()).hexdigest()} for q, x in sources.items()]} if sources else {}),
               "compiler": {"path": compiler, "sha256": sha256_file(os.path.realpath(os.path.join(tree, compiler)))},
               "commands": {"run": len(commands), "sha256": hashlib.sha256("\n".join(commands).encode()).hexdigest()},
-              "unchanged": {"outputs": equal, "different": 0}, "files": files}
+              "unchanged": {"outputs": equal, "different": 0, **({"onlyTheFolder": folder} if sources else {})}, "files": files}
     json.dump(record, open(out + "/record.json", "w"), indent=1)
     shutil.rmtree(tree); shutil.rmtree(tmp)
     finish({"ok": True, "record": record, "files": out + "/files"})
@@ -283,7 +307,7 @@ export function recompileActions(prelude: string, host: (doc: string) => Param):
         input: (p) => {
           const part: Part = PARTS[p.part as keyof typeof PARTS], pins = repo("android/desktop/manifest/pinned-manifest.xml");
           return { name: p.part, source: p.source, layer: p.layer, built: p.built, targetFiles: p.targetFiles, targetFilesSha256: p.targetFilesSha256, out: p.out, jobs: Number(p.jobs), ...buildLimits(true),
-            part: { product: part.product, files: part.files, ...(part.sources ? { modules: part.modules, commands: part.commands, sources: Object.fromEntries(Object.entries(part.sources).map(([k, x]) => [k, { ...x, text: repo(x.source) }])) } : {}), projects: Object.fromEntries(Object.entries(part.projects).map(([project, patch]) => {
+            part: { product: part.product, files: part.files, ...(part.sources ? { copies: part.copies, modules: part.modules, commands: part.commands, sources: Object.fromEntries(Object.entries(part.sources).map(([k, x]) => [k, { ...x, text: repo(x.source) }])) } : {}), projects: Object.fromEntries(Object.entries(part.projects).map(([project, patch]) => {
               const text = repo(patch);
               return [project, { commit: pinnedRevision(pins, project), patch, patchSha256: createHash("sha256").update(text).digest("hex"), text }];
             })) } };
