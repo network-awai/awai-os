@@ -153,7 +153,7 @@
     },
     "smsGuard": {
       "domain": "meiwaku-sms",
-      "androidHook": "AwaiSmsGuardReceiver / NotificationListenerService (local-first SMS inspection)",
+      "androidHook": "AwaiSmsGuardReceiver / NotificationListenerService (local-first SMS inspection); not built yet, AwaiSmsGuard has no Android entry point (2027-01-01, AWAI-5151)",
       "tier1LocalBudgetMs": 150,
       "tier2LookupBudgetMs": 1500,
       "endToEndHardBudgetMs": 2500,
@@ -170,7 +170,7 @@
     },
     "apkPreInstallGuard": {
       "domain": "nise-apuri",
-      "androidHook": "PackageInstaller.SessionCallback / DownloadManager .apk pre-install hook",
+      "androidHook": "PackageInstaller.SessionCallback / DownloadManager .apk pre-install hook (AwaiApkPreInstallHook); not connected yet, no app or service registers it (2027-01-01, AWAI-5151)",
       "tier1LocalBudgetMs": 300,
       "tier2LookupBudgetMs": 2500,
       "endToEndHardBudgetMs": 4000,

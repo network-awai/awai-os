@@ -30,7 +30,7 @@ bounded, never PIN/keys).
 
 ## Parity with AWAI-3004
 
-- Figma 241-3 setup reuses: same 8 stages, same titles/subtitles, same 180 ms dissolve / 0.6 s Welcome behavior via `setup.css`.
+- Figma 241-3 setup reuses: same 8 stages, same titles/subtitles (only the Welcome subtitle names the PC), same 0.6 s Welcome behavior via `setup.css`. The 180 ms dissolve between stages is not built yet, on mobile or PC (2027-01-01, AWAI-5152).
 - Mobile stays at Welcome→account→privacy→done (AOSP owns 1/2/3/6); PC re-uses 1/2/3/6 as visible steps because the PC SetupWizard item is still present on the image and the PC form factor makes keyboard/mouse Settings delegation natural.
 - `next-action` / `pc-complete?` mirror the same finish gate: `secure && (deferred|linked)`.
 

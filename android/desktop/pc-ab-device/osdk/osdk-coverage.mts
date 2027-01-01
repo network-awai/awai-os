@@ -14,6 +14,8 @@
 //   doc-step every command line in a shell code block of a runbook or README: android/**/*.md and
 //            docs/**/*runbook*.md (docs/evidence is a record and archive/ is not an install path).
 //   ci-step  every command line of a CI gate: .awai/ci.json steps and .github/workflows run steps.
+//   In a doc-step and a workflow run step, lines that only move around or read the tree (TRIVIAL below: cd, git,
+//   grep, test and others), plain assignments and package installs are not counted.
 //
 // Covered:
 //   script   an OSDK Action module (an osdk/*.mts that carries VALIDATE_ONLY, or one it imports) names the
@@ -23,8 +25,8 @@
 //            script, and nothing outside OSDK (doc, CI, a program that is not run only inside an Action) names it.
 //            A calling program outside android/ also needs the run-guard.mts check (it exits 64 when started
 //            outside its executing Action), or it stays a direct path.
-//   doc-step / ci-step   the command enters through an OSDK entry point (an osdk/*.mts program, a package
-//            script of the osdk package, or a step whose workdir is the osdk directory).
+//   doc-step / ci-step   the command enters through an OSDK entry point (an osdk/*.mts program or a package
+//            script of the osdk package). For a ci-step it is enough that its workdir is the osdk directory.
 //
 // Exclusions (owner rule, item 1336): a file leaves the measure only when osdk-coverage-exclusions.json lists it
 // with the rule it matches, and the rule is checked against the file every run (a listed file that no longer
