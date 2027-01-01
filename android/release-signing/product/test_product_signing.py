@@ -208,6 +208,22 @@ class Session(Rehearsal):
         self.assertNotRegex(log.encode(), SECRET)
         self.assertFalse(self.socket.exists())
 
+    def test_a_failed_call_leaves_its_role_and_exit_code_in_the_log_only(self):
+        import signing_agent
+        from types import SimpleNamespace
+        from unittest import mock
+        log = self.base / "failed.jsonl"
+        agent = signing_agent.Agent(SimpleNamespace(log=log, limit=10))
+        self.addCleanup(agent.log.close)
+        agent.keys, agent.roles = {"ota": b"the-key"}, {"ota": {"scope": "ota"}}
+        for code in (1, -9):
+            with mock.patch.object(signing_agent, "with_key", return_value=SimpleNamespace(returncode=code, stdout=b"", stderr=b"the-key in an error")) as call:
+                self.assertEqual(agent.answer({"role": "ota", "digest": "sha256", "value": "ab" * 32}), {"error": "signing failed"})
+                self.assertEqual(call.call_count, 1)  # no second try
+        lines = [json.loads(line) for line in log.read_text().splitlines()]
+        self.assertEqual([{k: v for k, v in l.items() if k != "at"} for l in lines if l["event"] == "sign-failed"], [{"event": "sign-failed", "role": "ota", "exit": 1}, {"event": "sign-failed", "role": "ota", "exit": -9}])
+        self.assertNotIn("the-key", log.read_text())
+
     def apksigner(self, tools):
         tools.mkdir()
         # Stand-ins: apksigner copies the APK and names the certificate, if the key on the pipe belongs to it.

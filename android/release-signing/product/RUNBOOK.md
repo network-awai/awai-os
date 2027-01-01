@@ -106,8 +106,9 @@ Only the last one takes long, and no key is loaded any more by then. Everything 
 - **The images to start from**, one for each product, with every app of the day under a test key. They are made from the last trial images by the same swap. The [results](../../../docs/evidence/awai-4953-one-sitting-20261231/README.md)
   have the number of each trial. If anything but an app has changed on `main` since the last build, a swap is not enough: it needs a build with a mount, and that is a root step of the owner. Look again just before, and say so at once.
 - **Each starts in a VM first:** every app, a restart, the lock screen, Japanese input with a hardware keyboard, reading aloud, the screen reader, and the update with user data kept.
-- **The content check** opens every partition of both, with everything inside. It is `cloud-itonami/itonami` at commit `4344c76e759a4ce47ca9c3f9d2223f60cd0d132a`, 5 minutes each:
+- **The content check** opens every partition of both, with everything inside. It is `cloud-itonami/itonami` at commit `76340e4d528702131ee13f1a5532a8462d29c2af`, 5 minutes each:
   `node scripts/android-gate.mts --image --on gad@gad --tools HOST/bin TARGET_FILES`. It has to end with `ok`. One finding in Itonami, Home or Store, and nothing is signed.
+  It runs once more on both signed archives after step 8. There its report shows `in-digest` 1; a higher number is looked at before anything goes on.
 - **The record of Home's contacts is merged**: `docs/evidence/home-contacts-nobody/` has the result of exactly the Home that goes in, from Cuttlefish. Without it the arm64 `app-layer` of step 5c refuses.
 - **Drive 1000, as it is published,** is on the Mac and on gad, and it has passed the check of step 5b over itself. It is the fallback for the PC.
 - **`steps.py real both precheck`** compares every app of the day with `roles.json`: package, publisher and expected certificate, for both images. It needs no key. The driver runs it again before it asks 1Password for anything.
@@ -169,6 +170,9 @@ From here on the two products do not wait for each other and run side by side.
 | 10a | **The chain** | the SHA-256 of the unsigned archive, the signed archive and both packages, read from the files again and joined by the receipts; it goes into the build record as `signing` | the same |
 | 11 | Close | `product-signing.stop -- --session pc-DATE` | `… --session arm64-DATE` |
 | 12 | Check | "The checks after signing" | the same, and the disk |
+
+**If step 8 stops with "the signing agent refused ROLE: signing failed"**, one call on the Mac failed. Repeat that `sign-target-files` only; the session stays open, and the owner is not needed.
+The log of the session has the exit code under `sign-failed`. An archive needs about 960 of the 4,000 signatures of a session.
 
 The chain has to be kept at the sitting. It cannot be made later without signing again, and the release check refuses a target without it.
 
