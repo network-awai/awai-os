@@ -130,15 +130,18 @@ for (const [target, build, full] of IMAGES) test(`${target} ${build}: the launch
   const s = repoBuildSource(target, build)!, base = repoBuildSource(target, full)!, part = PARTS[`launcher-${target}`], H = (c: string) => c.repeat(64);
   const [[path, { source: BAR }]] = Object.entries(part.sources), WORDS = "android/desktop/mainline-generic/itonami-launcher/strings.xml";
   const text = readFileSync(new URL(`../../../../${BAR}`, import.meta.url), "utf8"), sha = (x: string) => createHash("sha256").update(x).digest("hex");
+  const record = `android/desktop/manifest/source-record-${target}.json`, own = `projects/packages/apps/Launcher3/files/${path.slice("packages/apps/Launcher3/".length)}`;
+  const today = JSON.parse(readFileSync(new URL(`../../../../${record}`, import.meta.url), "utf8")).projects["packages/apps/Launcher3"].files.find((f: { path: string }) => own.endsWith(f.path));
   // The source of that image with the bar of today.
-  const later = (also?: string): typeof git => ({ ...git, text: (c, p) => (c === s.awaiOs && p === BAR ? text : git.text(c, p)),
+  const later = (also?: string, hash?: string): typeof git => ({ ...git, text: (c, p) => { if (c !== s.awaiOs || p !== BAR && p !== record) return git.text(c, p); if (p === BAR) return text;
+    const r = JSON.parse(git.text(c, p)), f = r.projects["packages/apps/Launcher3"].files; f[f.findIndex((x: { path: string }) => x.path === today.path)] = hash ? { ...today, sha256: hash } : today; return JSON.stringify(r); },
     blobs: (c, paths) => { const m = new Map(git.blobs(c, paths)); if (c === s.awaiOs) for (const p of [BAR, also]) if (p && m.has(p)) m.set(p, "1".repeat(40)); return m; } });
   const entries = Object.keys(part.files), compiled: RecompiledPart = { schema: "awai.recompiled-part.v1", part: `launcher-${target}`, targetFilesSha256: base.targetFilesSha256!, projects: [],
     sources: [{ path, source: BAR, was: sha(git.text(base.awaiOs!, BAR)), sha256: sha(text) }], compiler: { path: "prebuilts/jdk/jdk21/linux-x86/bin/javac", sha256: H("c") }, commands: { run: 22, sha256: H("d") },
     unchanged: { outputs: 973, different: 0, onlyTheFolder: 949 }, files: entries.map((entry) => ({ entry, was: H("a"), without: H("a"), sha256: H("b") })) };
   const good = changed(s, (d) => { d.compiled = [...[d.compiled ?? []].flat(), compiled];
     for (const e of entries) d.differences.push({ path: e, causes: [{ cause: "compiled again with a patch", shown: [] }], was: H("a"), sha256: H("b") });
-    for (const c of changedInputs(target, base.awaiOs!, s.awaiOs!, later())) if (c.input === BAR) d.inputs.push({ ...c, image: entries[0], why: "the bar looks at the screen again after an unlock" }); });
+    for (const c of changedInputs(target, base.awaiOs!, s.awaiOs!, later())) if ([BAR, own].includes(c.input)) d.inputs.push({ ...c, image: entries[0], why: "the bar looks at the screen again after an unlock" }); });
   const say = (edit: (d: NonNullable<BuildSource["derived"]>, c: RecompiledPart) => void, g = later()) => derivedReasons(changed(good, (d) => edit(d, [d.compiled!].flat().at(-1)!)), repoBuildSource, g).join("\n");
   assert.equal(say(() => {}), "");
   for (const p of ["SYSTEM/system_ext/priv-app/SystemUI/SystemUI.apk", "SYSTEM/system_ext/priv-app/Launcher3QuickStep/Other.apk"])
@@ -150,7 +153,8 @@ for (const [target, build, full] of IMAGES) test(`${target} ${build}: the launch
   assert.match(say((_, c) => { c.compiler.path = "prebuilts/clang/bin/clang"; }), /compiler or its commands/);
   assert.match(say((_, c) => { c.unchanged.different = 1; }), /without the patch the files were not the same/);
   assert.match(say((d) => { d.compiled = [...[d.compiled!].flat(), compiled]; }), /two records name the same file/);
-  assert.match(say((d) => { d.inputs = d.inputs.filter((i) => i.input !== BAR); }), /ItonamiTaskbar\.java changed since .* and the record does not say/);
+  assert.match(say((d) => { d.inputs = d.inputs.filter((i) => ![BAR, own].includes(i.input)); }), /ItonamiTaskbar\.java changed since .* and the record does not say/);
+  if (target === "vm-arm64") assert.match(say((d) => { const i = d.inputs.find((x) => x.input === own)!; i.is = changedInputs(target, base.awaiOs!, s.awaiOs!, later(undefined, H("0"))).find((c) => c.input === own)!.is; }, later(undefined, H("0"))), /the source record has another .*ItonamiTaskbar\.java/);
   // Another file of the launcher that changed, even when it is named.
   const g = later(WORDS), hot = changedInputs(target, base.awaiOs!, s.awaiOs!, g).find((c) => c.input === WORDS)!;
   assert.match(say((d) => { d.inputs.push({ ...hot, image: entries[0], why: "named, but not compiled again with it" }); }, g), /strings\.xml changed, and the launcher was not compiled again with it/);

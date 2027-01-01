@@ -38,7 +38,7 @@ type Part = { product: string; files: Record<string, string>; /** project -> pat
   /** source and output folders with real copies, and the commands that count; for sources only */ copies?: string[]; modules?: string[]; commands?: string };
 const LAUNCHER = "packages/apps/Launcher3", BAR = "android/desktop/mainline-generic/itonami-launcher/ItonamiTaskbar.java";
 /** The launcher's APK and the code made from it for the device. Everything from the Java files on runs again: Dagger, Kotlin, javac, R8, signature, dex2oat. */
-const launcher = (product: string, arch: string, edit?: Edit): Part => {
+const launcher = (product: string, arch: string, edit?: Edit): Part & Required<Pick<Part, "sources" | "copies">> => {
   const app = `${LAUNCHER}/Launcher3QuickStep/android_common`, oat = `${app}/dexpreopt/Launcher3QuickStep/oat/${arch}/package`;
   return { product, projects: {}, sources: { [`${LAUNCHER}/quickstep/src/com/android/launcher3/taskbar/ItonamiTaskbar.java`]: { source: BAR, ...(edit ? { edit } : {}) } },
     copies: [LAUNCHER], modules: [`${LAUNCHER}/Launcher3QuickStep`, `${LAUNCHER}/Launcher3QuickStepLib`],
