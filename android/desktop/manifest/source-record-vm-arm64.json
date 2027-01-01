@@ -342,7 +342,7 @@
     },
     {
      "path": "awai-standard-apps/AwaiStandardKagitaba.apk",
-     "sha256": "f73ceb9451d15beaf39cb6eb4d9732888f0a94b7b377920ac6292769c6b0f115",
+     "sha256": "a8f7b6a47ed03803e5c96f2bcdabeaf2b5691b2fc11a40fab70001c7b6bf8ef7",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -372,7 +372,7 @@
     },
     {
      "path": "awai-standard-apps/SHA256SUMS",
-     "sha256": "4d39c44c74a21740edd755ec2558fcdc722707f3f9109296a871620f6696de36",
+     "sha256": "9d0768a213ecca26c998ca66b6484081cddfcca4482e7713dcb3fe7c7018c8c2",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
@@ -387,7 +387,7 @@
     },
     {
      "path": "awai-standard-apps/receipt.json",
-     "sha256": "18027a2a98c9ec335a0d9dfa43c3849241d0ba08c384e6318642d5b9a9ceef59",
+     "sha256": "6f35932bf24fd6dc3c83fa1096c7362acf811ad4abf8ac3802ad08c788d9f373",
      "stagedBy": "stage-standard-apps-vm-arm64, from mainline-standard-apps/lock-vm-arm64.json"
     },
     {
