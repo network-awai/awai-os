@@ -10,6 +10,8 @@ import { AWAI_4953_DECISION, computeInputsDigest, computeTotals } from "./derive
 
 const git = repoHistory();
 const IMAGES = [["7735hs", "1796452023", "1796452002"], ["vm-arm64", "1796452024", "1796452014"]] as const;
+/** The record of an image that has one. */
+const one = (d: NonNullable<BuildSource["derived"]>): RecompiledPart => [d.compiled!].flat()[0];
 const why = (s: BuildSource, source = repoBuildSource): string => derivedReasons(s, source, git).join("\n");
 /** The recorded image with one thing changed. */
 const changed = (s: BuildSource, edit: (d: NonNullable<BuildSource["derived"]>) => void): BuildSource => { const c = structuredClone(s); edit(c.derived!); return c; };
@@ -109,17 +111,51 @@ test("files compiled again are explained by the record of that step, and by noth
   const say = (edit: (d: NonNullable<BuildSource["derived"]>) => void) => derivedReasons(changed(good, edit), repoBuildSource, then).join("\n");
   assert.equal(say(() => {}), "");
   assert.match(say((d) => { delete d.compiled; }), /nothing explains the difference in VENDOR\/apex/);
-  assert.match(say((d) => { d.compiled!.targetFilesSha256 = H("0"); }), /not compiled from the archive of/);
-  assert.match(say((d) => { d.compiled!.projects[0].commit = "0".repeat(40); }), /not compiled from its pinned commit/);
-  assert.match(say((d) => { d.compiled!.projects[0].patchSha256 = H("0"); }), /another patch than the source has/);
-  assert.match(say((d) => { d.compiled!.projects.pop(); }), /that project was not compiled again/);
-  assert.match(say((d) => { d.compiled!.compiler.sha256 = ""; }), /compiler or its commands are not recorded/);
-  assert.match(say((d) => { d.compiled!.unchanged.different = 1; }), /without the patch the files were not the same/);
-  assert.match(say((d) => { d.compiled!.files[0].without = H("0"); }), /no proof for VENDOR/);
-  assert.match(say((d) => { d.compiled!.files[0].entry = "VENDOR/bin/sh"; }), /no proof for VENDOR\/bin\/sh/);
+  assert.match(say((d) => { one(d).targetFilesSha256 = H("0"); }), /not compiled from the archive of/);
+  assert.match(say((d) => { one(d).projects[0].commit = "0".repeat(40); }), /not compiled from its pinned commit/);
+  assert.match(say((d) => { one(d).projects[0].patchSha256 = H("0"); }), /another patch than the source has/);
+  assert.match(say((d) => { one(d).projects.pop(); }), /that project was not compiled again/);
+  assert.match(say((d) => { one(d).compiler.sha256 = ""; }), /compiler or its commands are not recorded/);
+  assert.match(say((d) => { one(d).unchanged.different = 1; }), /without the patch the files were not the same/);
+  assert.match(say((d) => { one(d).files[0].without = H("0"); }), /no proof for VENDOR/);
+  assert.match(say((d) => { one(d).files[0].entry = "VENDOR/bin/sh"; }), /no proof for VENDOR\/bin\/sh/);
   assert.match(say((d) => { d.differences.at(-1)!.sha256 = H("0"); }), /nothing explains the difference in VENDOR/);
   assert.match(say((d) => { d.differences.at(-1)!.was = H("0"); }), /nothing explains the difference in VENDOR/);
   assert.match(say((d) => { d.differences.pop(); }), /compiled again and is unchanged in the image/);
   assert.match(say((d) => { d.differences.push({ path: "VENDOR/lib64/libgbm_mesa.so", causes: [{ cause: "compiled again with a patch", shown: [] }], was: H("a"), sha256: H("b") }); }), /nothing explains the difference in VENDOR\/lib64\/libgbm_mesa\.so/);
   assert.match(say((d) => { d.inputs.pop(); }), /changed since 1796452014 and the record does not say/);
+});
+
+for (const [target, build, full] of IMAGES) test(`${target} ${build}: the launcher compiled again explains its three files, and one more changed file is refused (AWAI-5088)`, () => {
+  const s = repoBuildSource(target, build)!, base = repoBuildSource(target, full)!, part = PARTS[`launcher-${target}`], H = (c: string) => c.repeat(64);
+  const [[path, { source: BAR }]] = Object.entries(part.sources), WORDS = "android/desktop/mainline-generic/itonami-launcher/strings.xml";
+  const text = readFileSync(new URL(`../../../../${BAR}`, import.meta.url), "utf8"), sha = (x: string) => createHash("sha256").update(x).digest("hex");
+  const record = `android/desktop/manifest/source-record-${target}.json`, own = `projects/packages/apps/Launcher3/files/${path.slice("packages/apps/Launcher3/".length)}`;
+  const today = JSON.parse(readFileSync(new URL(`../../../../${record}`, import.meta.url), "utf8")).projects["packages/apps/Launcher3"].files.find((f: { path: string }) => own.endsWith(f.path));
+  // The source of that image with the bar of today.
+  const later = (also?: string, hash?: string): typeof git => ({ ...git, text: (c, p) => { if (c !== s.awaiOs || p !== BAR && p !== record) return git.text(c, p); if (p === BAR) return text;
+    const r = JSON.parse(git.text(c, p)), f = r.projects["packages/apps/Launcher3"].files; f[f.findIndex((x: { path: string }) => x.path === today.path)] = hash ? { ...today, sha256: hash } : today; return JSON.stringify(r); },
+    blobs: (c, paths) => { const m = new Map(git.blobs(c, paths)); if (c === s.awaiOs) for (const p of [BAR, also]) if (p && m.has(p)) m.set(p, "1".repeat(40)); return m; } });
+  const entries = Object.keys(part.files), compiled: RecompiledPart = { schema: "awai.recompiled-part.v1", part: `launcher-${target}`, targetFilesSha256: base.targetFilesSha256!, projects: [],
+    sources: [{ path, source: BAR, was: sha(git.text(base.awaiOs!, BAR)), sha256: sha(text) }], compiler: { path: "prebuilts/jdk/jdk21/linux-x86/bin/javac", sha256: H("c") }, commands: { run: 22, sha256: H("d") },
+    unchanged: { outputs: 973, different: 0, onlyTheFolder: 949 }, files: entries.map((entry) => ({ entry, was: H("a"), without: H("a"), sha256: H("b") })) };
+  const good = changed(s, (d) => { d.compiled = [...[d.compiled ?? []].flat(), compiled];
+    for (const e of entries) d.differences.push({ path: e, causes: [{ cause: "compiled again with a patch", shown: [] }], was: H("a"), sha256: H("b") });
+    for (const c of changedInputs(target, base.awaiOs!, s.awaiOs!, later())) if ([BAR, own].includes(c.input)) d.inputs.push({ ...c, image: entries[0], why: "the bar looks at the screen again after an unlock" }); });
+  const say = (edit: (d: NonNullable<BuildSource["derived"]>, c: RecompiledPart) => void, g = later()) => derivedReasons(changed(good, (d) => edit(d, [d.compiled!].flat().at(-1)!)), repoBuildSource, g).join("\n");
+  assert.equal(say(() => {}), "");
+  for (const p of ["SYSTEM/system_ext/priv-app/SystemUI/SystemUI.apk", "SYSTEM/system_ext/priv-app/Launcher3QuickStep/Other.apk"])
+    assert.equal(say((d) => { d.differences.push({ path: p, causes: [{ cause: "compiled again with a patch", shown: [] }], was: H("a"), sha256: H("b") }); }), `${target}: nothing explains the difference in ${p}`);
+  assert.match(say((_, c) => { c.sources![0].was = H("0"); }), new RegExp(`${full} had another `));
+  assert.match(say((_, c) => { c.sources![0].sha256 = H("0"); }), /is another file than the one that was compiled/);
+  assert.match(say((_, c) => { c.sources![0].source = WORDS; }), /is no source of a part/);
+  assert.match(say((_, c) => { c.sources = []; }), /no record of files compiled again/);
+  assert.match(say((_, c) => { c.compiler.path = "prebuilts/clang/bin/clang"; }), /compiler or its commands/);
+  assert.match(say((_, c) => { c.unchanged.different = 1; }), /without the patch the files were not the same/);
+  assert.match(say((d) => { d.compiled = [...[d.compiled!].flat(), compiled]; }), /two records name the same file/);
+  assert.match(say((d) => { d.inputs = d.inputs.filter((i) => ![BAR, own].includes(i.input)); }), /ItonamiTaskbar\.java changed since .* and the record does not say/);
+  if (target === "vm-arm64") assert.match(say((d) => { const i = d.inputs.find((x) => x.input === own)!; i.is = changedInputs(target, base.awaiOs!, s.awaiOs!, later(undefined, H("0"))).find((c) => c.input === own)!.is; }, later(undefined, H("0"))), /the source record has another .*ItonamiTaskbar\.java/);
+  // Another file of the launcher that changed, even when it is named.
+  const g = later(WORDS), hot = changedInputs(target, base.awaiOs!, s.awaiOs!, g).find((c) => c.input === WORDS)!;
+  assert.match(say((d) => { d.inputs.push({ ...hot, image: entries[0], why: "named, but not compiled again with it" }); }, g), /strings\.xml changed, and the launcher was not compiled again with it/);
 });

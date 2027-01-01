@@ -70,6 +70,13 @@ Full build 1796452014 is older than the patches. `build-ops` `recompile-parts` m
 3. `stage-target-files` takes them as `partFiles`, each only in place of the file it was made for.
 4. `derived-source.mts record --compiled record.json` accepts these files for their commit, patch, compiler and proof. Any other difference is still refused.
 
+The same step makes the launcher again with a newer `ItonamiTaskbar.java`
+([AWAI-5088](https://linear.app/kotobalabs/issue/AWAI-5088)), as `launcher-7735hs` and `launcher-vm-arm64`. Instead of a patch its
+record names the file of this repository, with the SHA-256 of the full build's version and of the new one. Three files of the image
+change: `Launcher3QuickStep.apk` and its `.odex` and `.vdex`. Kotlin writes the folder of the build into its work files. These may
+differ in that folder and in nothing else; every jar, the APK and the two compiled files have to be the same before the new file goes
+in. An image with both parts names both records: `--compiled A --compiled B`. Another changed file of the launcher is refused.
+
 ## Loader and disk
 
 The VM starts as the PC does: Secure Boot, the Awai GBL, its slot state and TPM rollback counters, then the verified slot.
