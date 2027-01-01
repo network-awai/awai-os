@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { createHash, X509Certificate } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { request as secure } from "node:https";
-import { connect as tcp } from "node:net";
+import { request } from "node:http";
+import { connect as tcp, createServer as plainServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -17,6 +18,7 @@ const KEY = "test-0n1y-n0t-a-rea1-key-n0t-a-rea1-key-00", NOT_IT = "not-the-mach
 const right = proofOf(digestOf(KEY)), id = identity();
 /** Everybody at the address of the machine is at 127.0.0.1 here. `to` says who takes the next line. */
 const at = (to: () => Machine): Machine => ({ host: "127.0.0.1", port: 1, through: async () => { const m = to(); return tcp(m.port, m.host); } });
+const late = (ms: number): Promise<string> => new Promise((ok) => setTimeout(() => ok("nothing happened"), ms).unref());
 const quiet = (got: readonly string[]): void => { const all = got.join(""); for (const s of [KEY, digestOf(KEY), QUESTION, "uthorization"]) assert.ok(!all.includes(s), s); };
 
 test("the certificate of these tests is nobody's", () => {
@@ -51,6 +53,11 @@ test("somebody who knows the key cannot take the place of a machine that was pro
   assert.equal((await ask(c, KEY)).status, 200); to = thief; for (let i = 0; i < 2; i++) assert.equal(code(await ask(c, KEY)), NOT_IT); assert.deepEqual(thief.got, []); to = real; assert.equal((await ask(c, KEY)).status, 200);
 });
 
+test("what one key proved counts for no other key", async () => {
+  const s = await fake(id, right), c = await listen(connector(s.at)), another = "0000-".repeat(7) + "0000"; assert.equal((await ask(c, KEY)).status, 200);
+  const a = await ask(c, another); assert.equal(a.status, 502); assert.equal(code(a), NOT_IT); assert.equal(s.got.length, 3); assert.match(s.got[2]!, /^GET \/v1\/proof\?/); assert.ok(!s.got.join("").includes(another)); quiet([s.got[2]!]);
+});
+
 test("a proof that failed once is asked for again", async () => {
   const real = await fake(id, right), wrong = await fake(identity(), () => ""); let to = wrong; const c = await listen(connector(at(() => to.at)));
   assert.equal(code(await ask(c, KEY)), NOT_IT); to = real; assert.equal((await ask(c, KEY)).status, 200, "the right machine is back");
@@ -71,7 +78,7 @@ test("what is not a key of a machine proves nothing, also to a machine that gues
 
 test("no key, a page, and the key as somebody types it", async () => {
   const s = await fake(id, right), c = await listen(connector(s.at)), none = await ask(c, null); assert.equal(none.status, 401); assert.equal(code(none), "key-needed");
-  for (const headers of [{ origin: "https://example.com" }, { "sec-fetch-site": "cross-site" }, { host: "evil.example:80" }]) assert.equal((await ask(c, KEY, { headers })).status, 403); assert.equal(s.hands(), 0, "nobody was asked");
+  for (const headers of [{ origin: "https://example.com" }, { "sec-fetch-site": "cross-site" }, { host: "evil.example:80" }, { host: "127.0.0.1.evil.example:80" }, { host: "localhost.evil.example:80" }]) assert.equal((await ask(c, KEY, { headers })).status, 403); assert.equal(s.hands(), 0, "nobody was asked");
   assert.equal((await ask(c, KEY.toUpperCase().replaceAll("-", " "))).status, 200);
 });
 
@@ -82,6 +89,26 @@ test("the program as people start it: only 127.0.0.1 reaches it, and no certific
   for (let i = 0; i < 2; i++) assert.equal((await ask(p, KEY)).status, 502); assert.ok(s.hands() > 0, "the two did speak TLS with that certificate"); assert.equal(c.p.exitCode, null); assert.ok(!c.says().includes(KEY));
   // Linux has all of 127.0.0.0/8, so a program that listens everywhere shows itself there. Elsewhere connect.test.mts asks at the real address.
   if (process.platform === "linux") assert.equal(await new Promise((ok) => { const x = tcp(p, "127.0.0.2", () => { x.destroy(); ok("open"); }); x.on("error", () => ok("closed")); }), "closed");
+});
+
+test("the program says nothing about what goes through it", async () => {
+  const s = await fake(id, right), p = await free(), c = command(`127.0.0.1:${s.at.port}`, "--port", String(p)); await c.ready(); assert.equal((await ask(p, KEY)).status, 200); c.p.kill(); await c.ended; quiet([c.says()]); assert.equal(c.says().trim().split("\n").length, 1, c.says());
+});
+
+test("an answer that breaks off does not look complete", async () => {
+  const s = await fake(id, right, { reply: (a) => a.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nhalf\r\n", () => setTimeout(() => a.destroy(), 50)) }); await assert.rejects(ask(await listen(connector(s.at)), KEY));
+});
+
+test("when the app gives up, the machine hears it", async () => {
+  let asked = (): void => undefined, gone = (): void => undefined; const there = new Promise<void>((ok) => { asked = ok; }), left = new Promise<string>((ok) => { gone = () => ok("closed"); });
+  const s = await fake(id, right, { reply: (a) => { a.on("close", gone); a.resume(); asked(); } }), r = request({ host: "127.0.0.1", port: await listen(connector(s.at)), path: "/v1/models", headers: { authorization: `Bearer ${KEY}` } }); r.on("error", () => undefined); r.end();
+  await there; r.destroy(); assert.equal(await Promise.race([left, late(3000)]), "closed");
+});
+
+test("a strange machine holds nobody up: a long proof, a handshake and a proof that never come", async () => {
+  assert.equal(code(await ask(await listen(connector((await fake(id, right, { beside: { x: "x".repeat(200_000) } })).at)), KEY)), NOT_IT, "too long");
+  const mute = { host: "127.0.0.1", port: await listen(plainServer((a) => { a.on("error", () => undefined); a.resume(); })) }, slow = await fake(id, () => new Promise<string>(() => undefined));
+  const said = await Promise.all([mute, slow.at].map(async (to) => Promise.race([ask(await listen(connector(to)), KEY).then(code), late(20_000)]))); assert.deepEqual(said, ["machine-not-reached", NOT_IT]);
 });
 
 test("the program writes the certificate only when it was proven", async () => {

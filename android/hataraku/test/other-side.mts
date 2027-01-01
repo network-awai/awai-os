@@ -3,26 +3,27 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, generateKeyPairSync, X509Certificate } from "node:crypto";
 import { request } from "node:http";
-import { createServer as plainServer, type AddressInfo, type Server } from "node:net";
+import { createServer as plainServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 import { after } from "node:test";
-import { createServer as tlsServer, type TlsOptions } from "node:tls";
+import { createServer as tlsServer, type TlsOptions, type TLSSocket } from "node:tls";
 import type { Machine } from "../connect/connect.mts";
 
-const open: Server[] = []; after(() => { for (const s of open) s.close(); });
+// A line that is still open when a test failed would keep the whole check from ending.
+const open: Server[] = [], lines = new Set<Socket>(); after(() => { for (const s of open) s.close(); for (const l of lines) l.destroy(); });
 export const QUESTION = "a secret about the contract";
-export const listen = async (s: Server, at = "127.0.0.1"): Promise<number> => { open.push(s); await new Promise<void>((ok) => s.listen(0, at, ok)); return (s.address() as AddressInfo).port; };
+export const listen = async (s: Server, at = "127.0.0.1"): Promise<number> => { open.push(s); s.on("connection", (l: Socket) => { lines.add(l); l.on("close", () => lines.delete(l)); }); await new Promise<void>((ok) => s.listen(0, at, ok)); return (s.address() as AddressInfo).port; };
 export const free = async (): Promise<number> => { const s = plainServer(), p = await new Promise<number>((ok) => s.listen(0, "127.0.0.1", () => ok((s.address() as AddressInfo).port))); await new Promise((ok) => s.close(ok)); return p; };
 
 export interface Said { readonly status: number; readonly text: string }
 export const ask = (at: number, k: string | null, more: { path?: string; headers?: Record<string, string> } = {}): Promise<Said> => new Promise((ok, no) => {
   const body = more.path ? undefined : JSON.stringify({ messages: [{ role: "user", content: QUESTION }] });
-  const r = request({ host: "127.0.0.1", port: at, path: more.path ?? "/v1/chat/completions", method: body ? "POST" : "GET", headers: { ...(k === null ? {} : { authorization: `Bearer ${k}` }), ...(body ? { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)) } : {}), ...more.headers } }, (a) => { let t = ""; a.setEncoding("utf8"); a.on("data", (d: string) => { t += d; }); a.on("end", () => ok({ status: a.statusCode!, text: t })); });
+  const r = request({ host: "127.0.0.1", port: at, path: more.path ?? "/v1/chat/completions", method: body ? "POST" : "GET", headers: { ...(k === null ? {} : { authorization: `Bearer ${k}` }), ...(body ? { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)) } : {}), ...more.headers } }, (a) => { let t = ""; a.setEncoding("utf8"); a.on("data", (d: string) => { t += d; }); a.on("error", no); a.on("end", () => ok({ status: a.statusCode!, text: t })); });
   r.on("error", no); r.end(body);
 });
 export const code = (s: Said): string => (JSON.parse(s.text) as { error: { code: string } }).error.code;
 /** The program as people start it. */
-export const command = (...a: string[]) => { const p = spawn(process.execPath, [join(import.meta.dirname, "../connect/connect.mts"), ...a], { stdio: ["pipe", "ignore", "pipe"] }); let says = ""; p.stderr.on("data", (d) => { says += String(d); }); const ended = new Promise<number | null>((ok) => p.on("exit", ok)); after(() => p.kill()); return { p, ended, says: () => says, ready: async () => { for (let i = 0; i < 100 && !says.includes("Ready."); i++) await new Promise((ok) => setTimeout(ok, 50)); assert.match(says, /Ready\./); } }; };
+export const command = (...a: string[]) => { const p = spawn(process.execPath, [join(import.meta.dirname, "../connect/connect.mts"), ...a], { stdio: ["pipe", "pipe", "pipe"] }); let says = ""; for (const o of [p.stdout, p.stderr]) o.on("data", (d) => { says += String(d); }); const ended = new Promise<number | null>((ok) => p.on("close", ok)); after(() => p.kill()); return { p, ended, says: () => says, ready: async () => { for (let i = 0; i < 100 && !says.includes("Ready."); i++) await new Promise((ok) => setTimeout(ok, 50)); assert.match(says, /Ready\./); } }; };
 
 /** The fixed certificate of these tests, for 192.0.2.1 (an address for examples). Its name says what it is, and nobody has its key. */
 const TEST_ONLY = `-----BEGIN CERTIFICATE-----
@@ -51,10 +52,12 @@ export const CURIOUS = "brainpoolP256r1";
 
 type Knows = (challenge: string, speaker: string) => string | Promise<string>;
 export interface Fake { readonly at: Machine; readonly got: string[]; readonly hands: () => number }
+/** `beside`: what stands next to the proof. `reply`: what it does with a question instead of answering it. */
+interface Manners extends TlsOptions { readonly beside?: object; readonly reply?: (a: TLSSocket) => void }
 /** A machine at 127.0.0.1. It proves what `knows` makes it prove, answers every question, and writes down everything it hears. */
-export const fake = async (id: Identity, knows: Knows, more: TlsOptions = {}): Promise<Fake> => {
+export const fake = async (id: Identity, knows: Knows, { beside, reply, ...more }: Manners = {}): Promise<Fake> => {
   const got: string[] = []; let hands = 0; const speaker = createHash("sha256").update(new X509Certificate(id.certificate).publicKey.export({ type: "spki", format: "der" })).digest("hex");
-  const s = tlsServer({ cert: id.certificate, key: id.secret, ...more }, (a) => { hands++; a.on("error", () => a.destroy()); a.once("data", (d) => { got.push(String(d)); void (async () => { const c = /challenge=(\w+)/.exec(String(d))?.[1], body = c ? JSON.stringify({ proof: await knows(c, speaker) }) : "{}"; a.end(`HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n\r\n${body}`); })(); }); });
+  const s = tlsServer({ cert: id.certificate, key: id.secret, ...more }, (a) => { hands++; a.on("error", () => a.destroy()); a.once("data", (d) => { got.push(String(d)); void (async () => { const c = /challenge=(\w+)/.exec(String(d))?.[1]; if (!c && reply) return reply(a); const body = c ? JSON.stringify({ proof: await knows(c, speaker), ...beside }) : "{}"; a.end(`HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n\r\n${body}`); })(); }); });
   s.on("tlsClientError", () => undefined); return { at: { host: "127.0.0.1", port: await listen(s) }, got, hands: () => hands };
 };
 /** What a machine says that knows this key. The connection it says it over is another matter. */
