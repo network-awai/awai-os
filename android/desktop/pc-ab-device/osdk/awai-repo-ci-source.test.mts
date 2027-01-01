@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { alone, fetchOnGad, placesOf, sendCommit, unpackCommand, type SourcePlaces } from "./awai-repo-ci-source.mts";
+import { alone, command, fetchOnGad, placesOf, progressMiB, sendCommit, sourceThenSlot, unpackCommand, type SourcePlaces } from "./awai-repo-ci-source.mts";
 
 const bash = (script: string) => execFileSync("bash", ["-c", script], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
@@ -69,4 +69,54 @@ test("only a plain repository name becomes a path", async () => {
   assert.equal(placesOf("cloud-itonami/itonami").remoteDir, "/home/gad/.local/state/itonami-vm/awai-repo-ci-src/cloud-itonami/itonami.git");
   for (const bad of ["../x", "a/../b", "a", "a/b/c", "-a/b", "a/'b"]) assert.throws(() => placesOf(bad));
   await assert.rejects(sendCommit("main", placesOf("a/b")));
+});
+
+const quiet = { outdatedBy: () => null, say: () => {}, everyMs: 10 };
+const pause = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+test("a slow upload takes no slot, and says that it is on its way (AWAI-5172)", async () => {
+  const order: string[] = [], said: Array<[number, number | null]> = [];
+  let arrive!: () => void;
+  const run = sourceThenSlot(
+    async (t) => {
+      t.onMiB!(12);
+      await new Promise<void>((ok) => (arrive = ok));
+      order.push("arrived");
+      return "src";
+    },
+    async () => (order.push("asked"), "lease"),
+    { ...quiet, say: (minutes, mib) => void said.push([minutes, mib]) },
+  );
+  await pause(100);
+  assert.deepEqual(order, []);
+  assert.deepEqual(said.slice(0, 2), [[1, 12], [2, 12]]);
+  arrive();
+  assert.deepEqual(await run, { source: "src", got: "lease" });
+  assert.deepEqual(order, ["arrived", "asked"]);
+});
+
+test("a failed upload takes no slot and says why (AWAI-5172)", async () => {
+  let asked = 0;
+  const r = await sourceThenSlot(async () => Promise.reject(new Error("git push failed (128): the link broke")), async () => ++asked, quiet);
+  assert.deepEqual([r, asked], [{ failed: "git push failed (128): the link broke" }, 0]);
+});
+
+test("a newer commit ends the upload and what it started (AWAI-5172)", async () => {
+  let asked = 0, n = 0;
+  const began = Date.now();
+  let ended: Promise<unknown>;
+  const r = await sourceThenSlot(
+    // the shell waits for a child of its own, which holds its pipes: both must go, or "close" comes late
+    (t) => (ended = command("bash", ["-c", "sleep 30; true"], 60_000, t)),
+    async () => ++asked,
+    { ...quiet, everyMs: 200, outdatedBy: () => (++n > 1 ? "f".repeat(40) : null) },
+  );
+  assert.deepEqual([r, asked], [{ outdated: "f".repeat(40) }, 0]);
+  await assert.rejects(ended!);
+  assert.ok(Date.now() - began < 10_000);
+});
+
+test("the size on its way is read from git's progress", () => {
+  assert.equal(progressMiB("Writing objects:  45% (1/2), 12.50 MiB | 500.00 KiB/s\rWriting objects:  90% (2/2), 1.50 GiB | 1.00 MiB/s"), 1536);
+  assert.equal(progressMiB("Writing objects: 100% (3/3), 300 bytes | 300.00 KiB/s, done."), null);
 });
