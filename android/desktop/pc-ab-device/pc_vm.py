@@ -11,6 +11,8 @@ With `start --network recorded` the VM has a false internet (pc_vm_net.py): ever
 read for its server name and closed, and only Android's connectivity check goes to its real host. So the image believes that it is
 online, and DIR/net.jsonl has every name that it asked for. Nothing here needs root.
 `--network linking` is the same, and carries relay.awai.network too: a device can be linked to an account, and nothing else gets out.
+`--allow auth.awai.network` opens that host too, on port 443 and for this run only: for a sign-in with a passkey (AWAI-5140). The answer
+of `start` names every host that the VM reaches.
 `--clock 2027-02-01T03:00:00` starts the VM at that time (UTC).
 
   disk DIR --base FACTORY.raw --target-files ZIP --sha256 DIGEST --loader UNSIGNED.efi --loader-sha256 DIGEST --tools HOST
@@ -64,11 +66,11 @@ CONNECTIVITY = "connectivitycheck.gstatic.com+www.google.com"  # as CONNECTIVITY
 CARRIED = {"recorded": CONNECTIVITY, "linking": CONNECTIVITY + "+relay.awai.network"}
 
 
-def network(directory, mode):
+def network(directory, hosts):
     """QEMU's options for the network. It is closed (restrict=on): the recorded modes add only the two programs of pc_vm_net.py."""
-    if mode == "none":
+    if not hosts:
         return ["-netdev", "user,id=net0,restrict=on"]
-    program, hosts = f"/usr/bin/python3 -I {NET}", CARRIED[mode]
+    program = f"/usr/bin/python3 -I {NET}"
     with open(directory / "net.log", "a") as log:
         subprocess.Popen([*program.split(), "dns", str(directory)], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
     limit = time.time() + 20
@@ -76,7 +78,7 @@ def network(directory, mode):
         if time.time() > limit:
             raise RuntimeError("the DNS of the false internet did not start")
         time.sleep(0.1)
-    front = "".join(f",guestfwd=tcp:{net.FRONT}:{port}-cmd:{program} conn {port} {directory} {hosts}" for port in (80, 443))
+    front = "".join(f",guestfwd=tcp:{net.FRONT}:{port}-cmd:{program} conn {port} {directory} {'+'.join(hosts)}" for port in (80, 443))
     # The guest's packets pass the filters from the last to the first, those to the guest from the first to the last.
     return ["-netdev", f"user,id=net0,restrict=on,ipv6=off,net={net.NET},dns={net.SERVER}{front}",
             *(v for name in ("net-from", "net-on", "net-back") for v in ("-chardev", f"socket,id={name},path={directory}/{name}")),
@@ -169,7 +171,8 @@ def pid_of(directory):
         return None
 
 
-def start(directory, memory, cpus, mode="none", clock=None):
+def start(directory, memory, cpus, mode="none", clock=None, allow=None):
+    hosts = net.carried_hosts(CARRIED.get(mode), allow)
     if pid_of(directory):
         raise RuntimeError("this VM is already running")
     for name in ("qmp", "vnc", "tpm.sock", "adb-port"):
@@ -189,12 +192,12 @@ def start(directory, memory, cpus, mode="none", clock=None):
         "-chardev", "socket,id=tpm,path=tpm.sock", "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-tis,tpmdev=tpm0", "-device", "virtio-rng-pci",
         *devices, "-device", f"virtio-vga-gl,bus=rp5,addr=0x0,xres={vm.WIDTH},yres={vm.HEIGHT}", "-display", "egl-headless,rendernode=/dev/dri/renderD128", "-vnc", "unix:vnc",
         "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
-        *network(directory, mode), "-device", "virtio-net-pci,netdev=net0,romfile=", *(["-rtc", f"base={clock}"] if clock else []),
+        *network(directory, hosts), "-device", "virtio-net-pci,netdev=net0,romfile=", *(["-rtc", f"base={clock}"] if clock else []),
         "-chardev", "file,id=serial,path=serial.log,append=on", "-serial", "chardev:serial", "-qmp", "unix:qmp,server=on,wait=off", "-pidfile", "pid", "-daemonize",
     ]
     with open(directory / "qemu.log", "a") as out:
         subprocess.run(argv, cwd=directory, env=ENV, stdout=out, stderr=out, check=True)
-    return {"pid": pid_of(directory), "serialOffset": offset, "memoryMiB": memory, "cpus": cpus, "network": mode, "clock": clock}
+    return {"pid": pid_of(directory), "serialOffset": offset, "memoryMiB": memory, "cpus": cpus, "network": mode, "hosts": hosts, "clock": clock}
 
 
 def picture(directory, target):
@@ -260,6 +263,7 @@ def main():
     parser.add_argument("--memory", type=int, default=6144)
     parser.add_argument("--cpus", type=int, default=4)
     parser.add_argument("--network", choices=("none", *CARRIED), default="none")
+    parser.add_argument("--allow", choices=net.ON_REQUEST)
     parser.add_argument("--clock", help="UTC, as 2027-02-01T03:00:00")
     args = parser.parse_args()
     directory, vm.pid_of, vm.Qmp, Qmp.directory = args.directory, pid_of, Qmp, args.directory
@@ -269,7 +273,7 @@ def main():
         if args.command == "disk":
             result = make_disk(directory, args.base, args.target_files, args.sha256, args.loader, args.loader_sha256, args.tools)
         elif args.command == "start":
-            result = start(directory, args.memory, args.cpus, args.network, args.clock)
+            result = start(directory, args.memory, args.cpus, args.network, args.clock, args.allow)
         elif args.command == "do":
             result = vm.do(directory, json.loads(args.steps))
         elif args.command == "status":
