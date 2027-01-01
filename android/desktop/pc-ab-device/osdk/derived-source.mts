@@ -3,7 +3,8 @@
 //
 // Such an image shows a commit only when code finds a reason for every difference to the full build it goes back to. `derived` in
 // android/desktop/manifest/builds/<target>-<build>.json holds the comparison; derivedReasons reads both commits and explains it again.
-// Files compiled again with a patch (recompile-parts.mts) are explained by the record of that step, and by nothing else.
+// Files compiled again (recompile-parts.mts), with a patch or with a newer file of this repository, are explained by the record of
+// that step, and by nothing else. An image can have several such records.
 // One file without a reason, or one changed input that is not named, and the image stays "not shown".
 //
 //   node derived-source.mts record --target T --build B --commit C --from FULL-BUILD --comparison FILE [--inputs FILE] [--compiled RECORD]    prints the build source
@@ -12,13 +13,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { PART_ENTRY, pinnedRevision, type RecompiledPart } from "./recompile-parts.mts";
+import { PART_ENTRY, PARTS, pinnedRevision, type RecompiledPart } from "./recompile-parts.mts";
 import { repoBuildSource, repoHistory, sourceInputs, type BuildSource, type SourceHistory } from "./build-source.mts";
 
 export type Difference = { path: string; causes: { cause: string; shown: string[] }[]; /** the file of this image */ sha256?: string; /** the file of the full build, for a file compiled again */ was?: string; /** the changed lines of a list */ lines?: string[] };
 /** An input that is no app and is not the same at both commits. `was` and `is` pin the two versions this explanation is for. */
 export type ChangedInput = { input: string; was: string; is: string; /** the file of the image that shows it, or null when it has no effect in this image */ image: string | null; why: string };
-export type Derived = { from: string; referenceSha256: string; equal: number; differences: Difference[]; inputs: ChangedInput[]; /** the files that were compiled again with a patch */ compiled?: RecompiledPart };
+export type Derived = { from: string; referenceSha256: string; equal: number; differences: Difference[]; inputs: ChangedInput[]; /** the records of the files that were compiled again */ compiled?: RecompiledPart | RecompiledPart[] };
 export type Comparison = {
   schema: string; reference: { sha256: string }; candidate: { sha256: string }; equal: number; onlyInReference: string[];
   onlyInCandidate: string[]; onlyInCandidateSha256?: Record<string, string>;
@@ -39,6 +40,7 @@ const ENTRY = new RegExp(`^${PART_ENTRY}$`);
 const LISTS = new Set(["META/apkcerts.txt", "META/filesystem_config.txt"]);
 const BUILDER = /^[-+] ro\.build\.(?:host|user)=[a-z]+$/;
 
+const records = (c: Derived["compiled"]): RecompiledPart[] => c ? [c].flat() : [];
 const digest = (v: unknown): string => createHash("sha256").update(JSON.stringify(v) ?? "").digest("hex");
 
 /** Everything a target is built from at one commit: name -> digest. The apps have the digest of their file. */
@@ -74,12 +76,12 @@ export function changedInputs(target: string, from: string, to: string, git: Sou
 }
 
 /** Why the record of the files compiled again does not hold: the archive, the sources, the patches, the compiler, and the proof of the run without a patch. */
-function compiledReasons(s: BuildSource, full: BuildSource, git: SourceHistory): string[] {
-  const c = s.derived!.compiled!, out: string[] = [], no = (t: string) => { out.push(`${s.target}: ${t}`); }, hex = (v: unknown) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+function compiledReasons(c: RecompiledPart, s: BuildSource, full: BuildSource, git: SourceHistory): string[] {
+  const out: string[] = [], no = (t: string) => { out.push(`${s.target}: ${t}`); }, hex = (v: unknown) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
   type Patches = Record<string, { patches?: { patch: string; sha256: string }[] }>;
   const projects = (commit: string) => (JSON.parse(git.text(commit, `android/desktop/manifest/source-record-${s.target}.json`)) as { projects: Patches }).projects;
   const before = projects(full.awaiOs!), now = projects(s.awaiOs!), pins = git.text(s.awaiOs!, "android/desktop/manifest/pinned-manifest.xml");
-  if (c.schema !== "awai.recompiled-part.v1" || !c.files.length || !c.projects.length) no("no record of files compiled again");
+  if (c.schema !== "awai.recompiled-part.v1" || !c.files.length || !c.projects.length && !c.sources?.length) no("no record of files compiled again");
   if (c.targetFilesSha256 !== full.targetFilesSha256) no(`the files were not compiled from the archive of ${s.derived!.from}`);
   for (const p of c.projects) {
     if (p.commit !== pinnedRevision(pins, p.project)) no(`${p.project} was not compiled from its pinned commit`);
@@ -87,7 +89,13 @@ function compiledReasons(s: BuildSource, full: BuildSource, git: SourceHistory):
     if (JSON.stringify(now[p.project]?.patches?.map((x) => [x.patch, x.sha256])) !== JSON.stringify([[p.patch, p.patchSha256]])) no(`${p.project} was compiled with another patch than the source has`);
     else if (createHash("sha256").update(git.text(s.awaiOs!, p.patch)).digest("hex") !== p.patchSha256) no(`${p.patch} is another file`);
   }
-  if (!/\/clang(?:\+\+)?$/.test(c.compiler.path) || !hex(c.compiler.sha256) || !(c.commands.run > 0) || !hex(c.commands.sha256)) no("the compiler or its commands are not recorded");
+  const sha = (commit: string, f: string) => createHash("sha256").update(git.text(commit, f)).digest("hex");
+  for (const x of c.sources ?? []) {
+    if (!Object.values(PARTS).some((p) => "sources" in p && p.sources?.[x.path]?.source === x.source)) no(`${x.source} is no source of a part`);
+    else if (x.was !== sha(full.awaiOs!, x.source)) no(`${s.derived!.from} had another ${x.source}`);
+    else if (x.sha256 !== sha(s.awaiOs!, x.source)) no(`${x.source} is another file than the one that was compiled`);
+  }
+  if (!(c.sources?.length ? /\/javac$/ : /\/clang(?:\+\+)?$/).test(c.compiler.path) || !hex(c.compiler.sha256) || !(c.commands.run > 0) || !hex(c.commands.sha256)) no("the compiler or its commands are not recorded");
   if (!(c.unchanged.outputs > 0) || c.unchanged.different !== 0) no("without the patch the files were not the same as in the full build");
   for (const f of c.files) if (!ENTRY.test(f.entry) || !hex(f.was) || !hex(f.sha256) || f.without !== f.was) no(`no proof for ${f.entry}`);
   return out;
@@ -104,8 +112,10 @@ export function derivedReasons(s: BuildSource, source: Source, git: SourceHistor
 
   const changed = changedInputs(s.target, full.awaiOs, s.awaiOs!, git), now = inputsAt(s.target, s.awaiOs!, git), byPath = new Map(d.differences.map((x) => [x.path, x]));
   if (byPath.size !== d.differences.length) no("a file is named twice");
-  const compiled = new Map((d.compiled?.files ?? []).filter((f) => f.sha256 !== f.was).map((f) => [f.entry, f])), projects = new Set(d.compiled?.projects.map((p) => p.project));
-  if (d.compiled) out.push(...compiledReasons(s, full, git));
+  const parts = records(d.compiled), compiled = new Map(parts.flatMap((c) => c.files).filter((f) => f.sha256 !== f.was).map((f) => [f.entry, f])), projects = new Set(parts.flatMap((c) => c.projects.map((p) => p.project)));
+  const sources = new Set(parts.flatMap((c) => c.sources?.map((x) => x.source) ?? []));
+  for (const c of parts) out.push(...compiledReasons(c, s, full, git));
+  if (new Set(parts.flatMap((c) => c.files.map((f) => f.entry))).size !== parts.reduce((n, c) => n + c.files.length, 0)) no("two records name the same file");
   for (const f of compiled.keys()) if (!byPath.has(f)) no(`${f} was compiled again and is unchanged in the image`);
   const shownBy = new Set<string>(), apps = new Set<string>();
   for (const c of changed) {
@@ -113,7 +123,8 @@ export function derivedReasons(s: BuildSource, source: Source, git: SourceHistor
     if (APP_INPUT.test(c.input)) { if (app) apps.add(app[1]); continue; }
     const told = d.inputs.find((i) => i.input === c.input && i.was === c.was && i.is === c.is);
     if (!told || told.why.length < 20) no(`${c.input} changed since ${d.from} and the record does not say what that does`);
-    else if (/^projects\/(.+)\/patches$/.test(c.input) && d.compiled && !projects.has(c.input.slice(9, -8))) no(`${c.input} changed, and that project was not compiled again`);
+    else if (/^projects\/(.+)\/patches$/.test(c.input) && parts.length && !projects.has(c.input.slice(9, -8))) no(`${c.input} changed, and that project was not compiled again`);
+    else if (c.input.startsWith("android/desktop/mainline-generic/itonami-launcher/") && !sources.has(c.input)) no(`${c.input} changed, and the launcher was not compiled again with it`);
     else if (told.image !== null) { shownBy.add(told.image); if (!byPath.has(told.image)) no(`${c.input} should show in ${told.image}, which is unchanged`); }
   }
   const there = new Set([...byPath.keys()].map((p) => APP.exec(p)?.[1]));
@@ -139,13 +150,13 @@ export function derivedReasons(s: BuildSource, source: Source, git: SourceHistor
 }
 
 /** The build source of such an image, from the comparison. It is checked before it is given out. */
-export function derivedSource(target: string, build: string, commit: string, from: string, c: Comparison, inputs: ChangedInput[], evidence: string | undefined, source: Source, git: SourceHistory, compiled?: RecompiledPart): BuildSource {
+export function derivedSource(target: string, build: string, commit: string, from: string, c: Comparison, inputs: ChangedInput[], evidence: string | undefined, source: Source, git: SourceHistory, compiled?: Derived["compiled"]): BuildSource {
   if (c.schema !== "awai.target-files-comparison.v1") throw new Error("not a comparison of target-files");
   const s: BuildSource = { schema: "awai.build-source.v1", target, build, awaiOs: commit, targetFilesSha256: c.candidate.sha256, inputsSha256: sourceInputs(target, commit, git), ...(evidence ? { evidence } : {}),
     derived: { from, referenceSha256: c.reference.sha256, equal: c.equal, inputs, ...(compiled ? { compiled } : {}), differences: [
       ...c.onlyInReference.map((path) => ({ path, causes: [{ cause: "only in the full build", shown: [] }] })),
       ...c.onlyInCandidate.map((path) => ({ path, causes: [{ cause: "only in this image", shown: [] }], sha256: c.onlyInCandidateSha256?.[path] })),
-      ...c.different.map((x) => compiled?.files.some((f) => f.entry === x.path) ? { path: x.path, causes: [{ cause: "compiled again with a patch", shown: [] }], was: x.sha256?.[0], sha256: x.sha256?.[1] }
+      ...c.different.map((x) => records(compiled).some((p) => p.files.some((f) => f.entry === x.path)) ? { path: x.path, causes: [{ cause: "compiled again with a patch", shown: [] }], was: x.sha256?.[0], sha256: x.sha256?.[1] }
         : APP.test(x.path) ? { path: x.path, causes: [{ cause: "another app", shown: [] }], sha256: x.sha256?.[1] }
         : { path: x.path, causes: x.causes, ...(LISTS.has(x.path) ? { lines: x.detail } : {}) }),
     ] } };
@@ -157,13 +168,14 @@ export function derivedSource(target: string, build: string, commit: string, fro
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const flag = (name: string) => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
   const read = (f: string) => JSON.parse(readFileSync(f, "utf8"));
+  const compiled = process.argv.flatMap((a, i) => a === "--compiled" ? [read(process.argv[i + 1])] : []);
   const [target, build, commit, from, comparison] = ["--target", "--build", "--commit", "--from", "--comparison"].map(flag);
   if (process.argv[2] === "record" && target && build && commit && from && comparison) {
-    try { console.log(JSON.stringify(derivedSource(target, build, commit, from, read(comparison), flag("--inputs") ? read(flag("--inputs")!) : [], flag("--evidence"), repoBuildSource, repoHistory(), flag("--compiled") ? read(flag("--compiled")!) : undefined), null, 2)); }
+    try { console.log(JSON.stringify(derivedSource(target, build, commit, from, read(comparison), flag("--inputs") ? read(flag("--inputs")!) : [], flag("--evidence"), repoBuildSource, repoHistory(), compiled.length > 1 ? compiled : compiled[0]), null, 2)); }
     catch (error) { console.error((error as Error).message); process.exitCode = 1; }
   } else if (process.argv[2] === "inputs" && target && commit && from) {
     const full = repoBuildSource(target, from);
     if (!full?.awaiOs) { console.error(`${from} shows no commit`); process.exitCode = 1; }
     else console.log(JSON.stringify(changedInputs(target, full.awaiOs, commit, repoHistory()).filter((c) => !APP_INPUT.test(c.input)), null, 2));
-  } else { console.error("usage: derived-source.mts inputs --target T --commit C --from FULL-BUILD | record --target T --build B --commit C --from FULL-BUILD --comparison FILE [--inputs FILE] [--compiled RECORD] [--evidence PATH]"); process.exitCode = 2; }
+  } else { console.error("usage: derived-source.mts inputs --target T --commit C --from FULL-BUILD | record --target T --build B --commit C --from FULL-BUILD --comparison FILE [--inputs FILE] [--compiled RECORD]... [--evidence PATH]"); process.exitCode = 2; }
 }

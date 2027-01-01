@@ -5,6 +5,9 @@
 // only read, and the changed projects are the only real copies. It runs them twice. Without the patch every output has to be the same
 // file as in the finished build, byte for byte; only then does it apply the patch and run them again. Its record is what
 // derived-source.mts accepts as the reason for these files, and stage-target-files puts them into an image.
+//
+// A part has patches for whole projects, or sources: files of this repository that the finished build had in its source layer
+// (AWAI-5088). For a source the step first proves that the layer has the file it is told to replace.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { BUILD_GUARD_PY, buildLimits } from "./build-guard.mts";
@@ -15,17 +18,37 @@ type Param = BuildActionSpec["params"][string];
 export type RecompiledPart = {
   schema: "awai.recompiled-part.v1"; part: string; /** the archive of the finished build */ targetFilesSha256: string;
   projects: { project: string; commit: string; patch: string; patchSha256: string }[];
+  /** Files of this repository that took the place of an older version: the SHA-256 of both, as they are in the repository. */
+  sources?: { path: string; source: string; was: string; sha256: string }[];
   compiler: { path: string; sha256: string }; commands: { run: number; sha256: string };
   /** The run without the patch: how many outputs were compared with the finished build, and how many were not the same file. */
   unchanged: { outputs: number; different: number };
   files: { entry: string; /** in the archive */ was: string; /** made again without the patch */ without: string; /** with the patch */ sha256: string }[];
 };
 /** The only entries of an image that may come from here. */
-export const PART_ENTRY = String.raw`VENDOR/(?:apex/com\.android\.hardware\.graphics\.[a-z_.]+\.apex|lib64/(?:hw/)?[a-z_]*\.?(?:lib)?minigbm_[a-z_]+\.so)`;
+const LAUNCHER_DIR = "SYSTEM/system_ext/priv-app/Launcher3QuickStep";
+export const PART_ENTRY = String.raw`(?:${LAUNCHER_DIR}/(?:Launcher3QuickStep\.apk|oat/(?:x86_64|arm64)/Launcher3QuickStep\.(?:odex|vdex))|VENDOR/(?:apex/com\.android\.hardware\.graphics\.[a-z_.]+\.apex|lib64/(?:hw/)?[a-z_]*\.?(?:lib)?minigbm_[a-z_]+\.so))`;
 
 const ALLOCATOR = "com.android.hardware.graphics.allocator.minigbm_upstream", COMPOSER = "com.android.hardware.graphics.composer.drm_hwcomposer_upstream";
 const LIB = "android_vendor_arm64_armv8-a_shared";
+/** One edit that the stage step of a target makes in a file of this repository. */
+type Edit = readonly [string, string];
+type Part = { product: string; files: Record<string, string>; /** project -> patch */ projects: Record<string, string>;
+  /** path in the source tree -> file of this repository */ sources?: Record<string, { source: string; edit?: Edit }>;
+  /** output folders with real copies, and the commands that count; for sources only */ modules?: string[]; commands?: string };
+const LAUNCHER = "packages/apps/Launcher3", BAR = "android/desktop/mainline-generic/itonami-launcher/ItonamiTaskbar.java";
+/** The launcher's APK and the code made from it for the device. Everything from the Java files on runs again: Dagger, Kotlin, javac, R8, signature, dex2oat. */
+const launcher = (product: string, arch: string, edit?: Edit): Part => {
+  const app = `${LAUNCHER}/Launcher3QuickStep/android_common`, oat = `${app}/dexpreopt/Launcher3QuickStep/oat/${arch}/package`;
+  return { product, projects: {}, sources: { [`${LAUNCHER}/quickstep/src/com/android/launcher3/taskbar/ItonamiTaskbar.java`]: { source: BAR, ...(edit ? { edit } : {}) } },
+    modules: [`${LAUNCHER}/Launcher3QuickStep`, `${LAUNCHER}/Launcher3QuickStepLib`],
+    commands: "/Launcher3QuickStep(?:Lib)?/android_common/(?:kapt|turbine-apt|kotlinc?|repackaged-jarjar|javac|dex|aligned|withres|dex-withres|package-res|Launcher3QuickStep|dexpreopt)",
+    files: { [`${LAUNCHER_DIR}/Launcher3QuickStep.apk`]: `${app}/Launcher3QuickStep.apk`, [`${LAUNCHER_DIR}/oat/${arch}/Launcher3QuickStep.odex`]: `${oat}.odex`, [`${LAUNCHER_DIR}/oat/${arch}/Launcher3QuickStep.vdex`]: `${oat}.vdex` } };
+};
 export const PARTS = {
+  // The bar of the launcher over Home after an unlock (AWAI-5088). stage-vm-arm64.py makes the same edit for arm64.
+  "launcher-7735hs": launcher("lineage_Generic_x86_64_awai_ab", "x86_64"),
+  "launcher-vm-arm64": launcher("lineage_Generic_arm64_awai_ab", "arm64", ['"Generic_x86_64".equals(Build.DEVICE)', '"Generic_arm64".equals(Build.DEVICE)']),
   // The colours of a screen without 3D. mapper.minigbm_upstream.so comes from the same source and stays the same file.
   "graphics-2d": {
     product: "lineage_Generic_arm64_awai_ab",
@@ -40,7 +63,7 @@ export const PARTS = {
       "VENDOR/lib64/hw/mapper.minigbm_upstream.so": `external/minigbm-upstream/cros_gralloc/mapper_stablec/mapper.minigbm_upstream/${LIB}/mapper.minigbm_upstream.so`,
     },
   },
-} as const;
+} as const satisfies Record<string, Part>;
 
 export const RECOMPILE_PARTS_BODY = BUILD_GUARD_PY + String.raw`
 from concurrent.futures import ThreadPoolExecutor
@@ -130,12 +153,19 @@ def run_commands(tree, commands, stmts, tmp):
         p = subprocess.run(["/bin/bash", "-c", c], cwd=tree, env=env, capture_output=True, text=True)
         if p.returncode:
             raise ValueError("a command failed: " + c[:200] + "\n" + (p.stdout + p.stderr)[-1200:])
-    compiles = [c for c in commands if " -c " in c and "clang" in c[:120]]
+    compiles = [c for c in commands if " -c " in c and "clang" in c[:120]] if a["part"]["projects"] else []
     with ThreadPoolExecutor(a["jobs"]) as pool:
         list(pool.map(one, compiles))
     for c in commands:
         if c not in compiles:
             one(c)
+def source_text(x, text):
+    """The file of the repository as the stage step of this target writes it."""
+    if "edit" not in x:
+        return text
+    if text.count(x["edit"][0]) != 1:
+        raise ValueError("the edit does not fit: " + x["source"])
+    return text.replace(*x["edit"])
 try:
     part, lower, layer, built, archive, out = a["part"], a["source"], *(host_path(a[k], k) for k in ("layer", "built", "targetFiles", "out"))
     if os.path.lexists(out):
@@ -149,12 +179,18 @@ try:
         was = {e: hashlib.sha256(z.read(e)).hexdigest() for e in part["files"]}
     tree, tmp, name = out + "/tree", out + "/tmp", os.path.basename(built)
     os.makedirs(tmp)
-    own = [SOONG + p for p in part["projects"]]
-    link_source(layer, lower, tree, list(part["projects"]))
+    sources = part.get("sources", {})
+    own = [SOONG + p for p in [*part["projects"], *part.get("modules", [])]]
+    link_source(layer, lower, tree, [*part["projects"], *sorted({os.path.dirname(p) for p in sources})])
     if os.path.lexists(os.path.join(tree, name)):
         raise ValueError("the source has a file named as the output")
     for p, x in part["projects"].items():
         check_commit(os.path.join(lower, p), x["commit"], os.path.join(tree, p))
+    for p, x in sources.items():
+        text = open(os.path.join(tree, p), encoding="utf-8").read()
+        if "edit" in x:
+            text = source_text({"source": p, "edit": x["edit"][::-1]}, text)
+        x["was"] = hashlib.sha256(text.encode()).hexdigest()
     mirrored = link_output(built, os.path.join(tree, name), own)
     dates = lambda: {os.path.join(d, n): os.lstat(os.path.join(built, d, n)).st_mtime_ns for d in mirrored + ["soong/.temp"] for n in ([""] + os.listdir(os.path.join(built, d)) if os.path.isdir(os.path.join(built, d)) else [])}
     before = dates()
@@ -166,11 +202,13 @@ try:
     words = {w for q in part["projects"] for w in (os.path.basename(q), os.path.basename(q).replace("-", "_"))}
     mine = [c for c in p.stdout.split("\n") if any(x in c for x in words)]
     licence = lambda c: "build_license_metadata" in c[:200] or "htmlnotice" in c or "NOTICE.html" in c and "image.apex" not in c
+    if sources:
+        mine = [c for c in p.stdout.split("\n") if re.search(part["commands"], c)]
     commands = [c for c in mine if not licence(c)]
-    compiler = next((t for c in commands for t in c.split() if re.search(r"/clang(\+\+)?$", t)), None)
+    compiler = next((t for c in commands for t in c.split() if re.search(r"/javac$" if sources else r"/clang(\+\+)?$", t)), None)
     if not commands or not compiler:
         raise ValueError("no recorded command for this part")
-    stmts = statements(sorted(glob.glob(built + "/soong/build.*.ninja")), words)
+    stmts = [] if sources else statements(sorted(glob.glob(built + "/soong/build.*.ninja")), words)
     made = lambda f: os.path.join(tree, name, SOONG, f)
     mark = time.time() - 1; time.sleep(1.1)
     run_commands(tree, commands, stmts, tmp)
@@ -196,6 +234,10 @@ try:
         if sha256_file(patch) != x["patchSha256"]:
             raise ValueError("patch digest mismatch: " + x["patch"])
         subprocess.run(["git", "-C", os.path.join(tree, q), "apply", "--whitespace=nowarn", patch], check=True, capture_output=True, text=True, env={**os.environ, "GIT_CEILING_DIRECTORIES": tree})
+    for q, x in sources.items():
+        if os.path.islink(os.path.join(tree, q)):
+            raise ValueError("not a copy: " + q)
+        open(os.path.join(tree, q), "w", encoding="utf-8").write(source_text(x, x["text"]))
     run_commands(tree, commands, stmts, tmp)
     files = []
     for e, f in part["files"].items():
@@ -207,6 +249,7 @@ try:
         raise ValueError("a command wrote into the finished build")
     record = {"schema": "awai.recompiled-part.v1", "part": a["name"], "targetFilesSha256": a["targetFilesSha256"],
               "projects": [{"project": q, "commit": x["commit"], "patch": x["patch"], "patchSha256": x["patchSha256"]} for q, x in part["projects"].items()],
+              **({"sources": [{"path": q, "source": x["source"], "was": x["was"], "sha256": hashlib.sha256(x["text"].encode()).hexdigest()} for q, x in sources.items()]} if sources else {}),
               "compiler": {"path": compiler, "sha256": sha256_file(os.path.realpath(os.path.join(tree, compiler)))},
               "commands": {"run": len(commands), "sha256": hashlib.sha256("\n".join(commands).encode()).hexdigest()},
               "unchanged": {"outputs": equal, "different": 0}, "files": files}
@@ -229,7 +272,7 @@ export function recompileActions(prelude: string, host: (doc: string) => Param):
     "recompile-parts": {
       effect: "state-changing", stage: "build",
       params: {
-        part: { re: /^graphics-2d$/, required: true, doc: "the files and the patches (PARTS in recompile-parts.mts)" },
+        part: { re: /^(?:graphics-2d|launcher-7735hs|launcher-vm-arm64)$/, required: true, doc: "the files and their patches or sources (PARTS in recompile-parts.mts)" },
         source: { re: SHARED_SOURCE_RE, required: true, doc: "shared pinned checkout: only read" },
         layer: host("the finished build's source layer over it (disk/upper): only read"), built: host("the finished build's output directory: only read"),
         targetFiles: host("the finished build's target-files archive"), targetFilesSha256: { re: /^[0-9a-f]{64}$/, required: true, doc: "its SHA-256 in the build record" },
@@ -238,9 +281,9 @@ export function recompileActions(prelude: string, host: (doc: string) => Param):
       impl: {
         kind: "hosted", step: prelude + "import stat\n" + RECOMPILE_PARTS_BODY, user: "gad", timeoutMs: 1800_000,
         input: (p) => {
-          const part = PARTS[p.part as keyof typeof PARTS], pins = repo("android/desktop/manifest/pinned-manifest.xml");
+          const part: Part = PARTS[p.part as keyof typeof PARTS], pins = repo("android/desktop/manifest/pinned-manifest.xml");
           return { name: p.part, source: p.source, layer: p.layer, built: p.built, targetFiles: p.targetFiles, targetFilesSha256: p.targetFilesSha256, out: p.out, jobs: Number(p.jobs), ...buildLimits(true),
-            part: { product: part.product, files: part.files, projects: Object.fromEntries(Object.entries(part.projects).map(([project, patch]) => {
+            part: { product: part.product, files: part.files, ...(part.sources ? { modules: part.modules, commands: part.commands, sources: Object.fromEntries(Object.entries(part.sources).map(([k, x]) => [k, { ...x, text: repo(x.source) }])) } : {}), projects: Object.fromEntries(Object.entries(part.projects).map(([project, patch]) => {
               const text = repo(patch);
               return [project, { commit: pinnedRevision(pins, project), patch, patchSha256: createHash("sha256").update(text).digest("hex"), text }];
             })) } };

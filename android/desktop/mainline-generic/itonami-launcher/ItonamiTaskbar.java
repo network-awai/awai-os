@@ -37,6 +37,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
 import android.view.Gravity;
@@ -73,6 +75,9 @@ final class ItonamiTaskbar {
     private static final int APP_TARGET_DP = 48;
     private static final int APP_ICON_DP = 28;
     private static final int GAP_DP = 8;
+    // An unlock changes no task, and a task is visible only a moment later (AWAI-5088).
+    private static final int LOOKS = 12;
+    private static final int LOOK_AGAIN_MS = 250;
 
     // Awai Android semantic tokens from the desktop design's Asa and Yoru modes.
     private record RailColors(int surface, int selection, int ink, int caption, int accent,
@@ -96,7 +101,10 @@ final class ItonamiTaskbar {
     private boolean mSetupVisible;
     private boolean mUserUnlocked;
     private boolean mListening;
-    private boolean mFullscreenTask;
+    private boolean mFullscreenTask = true;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mLookAgain = this::look;
+    private int mLooksLeft;
     private RailColors mColors;
     private final TaskStackChangeListener mTaskListener = new TaskStackChangeListener() {
         @Override
@@ -135,16 +143,28 @@ final class ItonamiTaskbar {
             TaskStackChangeListeners.getInstance().registerTaskStackListener(mTaskListener);
             mListening = true;
         }
-        mFullscreenTask = hasFullscreenForegroundTask();
+        // The taskbar is still being set up here, so the first look comes later.
+        mFullscreenTask = true;
+        mLooksLeft = LOOKS;
+        mHandler.postDelayed(mLookAgain, LOOK_AGAIN_MS);
     }
 
     void setSetupVisible(boolean visible) {
         mSetupVisible = visible;
-        update(mSysuiFlags);
+        refreshForegroundTask();
     }
 
     void update(long flags) {
+        boolean uncovered = (mSysuiFlags & BLOCKED_STATES) != 0 && (flags & BLOCKED_STATES) == 0;
         mSysuiFlags = flags;
+        if (uncovered) {
+            refreshForegroundTask();
+        } else {
+            showOrRemove();
+        }
+    }
+
+    private void showOrRemove() {
         if (!canShow()) {
             remove();
         } else if (mRail == null) {
@@ -157,6 +177,7 @@ final class ItonamiTaskbar {
             TaskStackChangeListeners.getInstance().unregisterTaskStackListener(mTaskListener);
             mListening = false;
         }
+        mHandler.removeCallbacks(mLookAgain);
         remove();
     }
 
@@ -180,13 +201,25 @@ final class ItonamiTaskbar {
                 && (!mFullscreenTask || mTaskbar.isInOverview());
     }
 
+    /** Looks at the tasks now and for a few seconds more. */
     private void refreshForegroundTask() {
-        if (mListening) {
-            mFullscreenTask = hasFullscreenForegroundTask();
-            update(mSysuiFlags);
+        mLooksLeft = LOOKS;
+        look();
+    }
+
+    private void look() {
+        mHandler.removeCallbacks(mLookAgain);
+        if (!mListening) {
+            return;
+        }
+        mFullscreenTask = hasFullscreenForegroundTask();
+        showOrRemove();
+        if (--mLooksLeft > 0) {
+            mHandler.postDelayed(mLookAgain, LOOK_AGAIN_MS);
         }
     }
 
+    /** Also true while no task is visible: then nobody knows yet what the rail would cover. */
     private boolean hasFullscreenForegroundTask() {
         for (RunningTaskInfo task : ActivityManagerWrapper.getInstance().getRunningTasks(false)) {
             if (task.displayId != mTaskbar.getDisplayId() || !task.isVisible
@@ -195,14 +228,15 @@ final class ItonamiTaskbar {
                 continue;
             }
             if (task.getActivityType() == ACTIVITY_TYPE_HOME) {
-                return task.topActivity != null
-                        && HOME_PACKAGE.equals(task.topActivity.getPackageName());
+                // Home, and every page that Home opens in its own task.
+                return task.topActivity == null
+                        || !mPanelContext.getPackageName().equals(task.topActivity.getPackageName());
             }
             return task.getActivityType() != ACTIVITY_TYPE_RECENTS
                     && (task.getWindowingMode() == WINDOWING_MODE_FULLSCREEN
                             || overlapsRailFreeform(task));
         }
-        return false;
+        return true;
     }
 
     private boolean overlapsRailFreeform(RunningTaskInfo task) {
