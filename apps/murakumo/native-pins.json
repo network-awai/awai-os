@@ -1,6 +1,6 @@
 {
   "schema": "awai.murakumo.native-pins.v1",
-  "note": "SHA-256 of the text engine's shared libraries built on Linux with scripts/build-native.py, CMake 3.31.6, and Android NDK 27.0.12077973. Build IDs are identical across different checkout and NDK paths after DWARF prefix mapping. libc++_shared.so is the NDK's own file. imageEngine holds libawai_diffusion.so from scripts/build-image-native.py with the same tools.",
+  "note": "SHA-256 of the text engine's shared libraries built on Linux with scripts/build-native.py, CMake 3.28.3 (what did not change has the same bytes as with 3.31.6), and Android NDK 27.0.12077973. Build IDs are identical across different checkout and NDK paths after DWARF prefix mapping. libc++_shared.so is the NDK's own file. imageEngine holds libawai_diffusion.so from scripts/build-image-native.py with the same tools.",
   "ndk": "27.0.12077973",
   "engine": "9581154a2250cc9e6948e4c2a2fc4b4e19d1a57e",
   "abis": {
@@ -13,9 +13,10 @@
       "libllama.so": "dafb14e93ab2526fa7c0998d7125bb46131195975ddb41652a649660d08974dc"
     },
     "x86_64": {
-      "libawai_llama.so": "46da985ec3064a5f1d5cbcefab3c8002b4390629be3e02138296faf28392183e",
+      "libawai_llama.so": "07733cd5b9040c3be48a32ed5275ed708802145ff31e41b3804c1a28f53593e2",
       "libc++_shared.so": "936e1150309bdae86216f14e493f478d39e588095f1577105856da6d0f24f149",
       "libggml-base.so": "4c655e08f613e35be512c4fb27bb7628c5376584cf0c1f8fb7f2d16f033daa68",
+      "libggml-cpu-fast.so": "ee045157705b2ff0749b2f48d7af06bc943870ed795f28e8bc6626b0c8ef244f",
       "libggml-cpu.so": "df984432312ea8e741d5c5a7e30610020aa349f909321b0bb73c334f6eae62d3",
       "libggml.so": "3914190dec85abcf7b60797e7d6b9950a168a9be7adfb3509af70c4b739c8f66",
       "libllama.so": "4cce76fe5cc3bda252ff726f8a5748c7a02c87d7d37e8e6f9b6bd0f02425f81d"
@@ -30,11 +31,12 @@
     }
   },
   "sources": {
-    "native/CMakeLists.txt": "8af17f85bd3c8469335ddb3d21ce0095827b2a5065bd76d22099484163384caa",
+    "native/CMakeLists.txt": "86258e3df227a324ffb8d6b5666c6ab406e55aa10828048e03301264337a74aa",
     "native/engine.cpp": "4541d03cc8721e1d79a8bad152e06a153a5e6a38704d2426e1af397f829e9025",
+    "native/cpu_library.cpp": "914358f2613470050aafebc945edf2e9afb178ead4e2b268d675bed767220a26",
     "native/image/CMakeLists.txt": "4538c79e7632545cb8fdc3aaee3b022b523f0aab6685e2fb7146f99875d3f6a3",
     "native/image/image.cpp": "96f5b9fe7e7bbfabce5e4d4a76a04e8425160412705b0cb6a73b4480259019b7",
-    "scripts/build-native.py": "758b33475f01c3805a74e888e7d1169ac3169e44db5259c29cf8d49fa7bb5e7a",
+    "scripts/build-native.py": "96093093c2b4dad38613fe42f31771a3755a45037dbaaf6a7794eec6bbe2a2cb",
     "scripts/build-image-native.py": "fb1d3c4e7d31c29e106ef5ce7911b302e8b9922314898d17652552550b331c32"
   }
 }

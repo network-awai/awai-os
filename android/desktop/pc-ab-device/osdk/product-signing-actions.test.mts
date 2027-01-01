@@ -7,6 +7,7 @@ import test from "node:test";
 import { REPO_CI_ARTIFACT_ROOT } from "./awai-repo-ci.mts";
 import { BUILD_ACTIONS } from "./build-ops.mts";
 import { signingFile } from "./product-signing-actions.mts";
+import { AWAI_5074_CPU_DECISION } from "./engine-cpu-decision.mts";
 import { AWAI_4953_HOME_DECISION } from "./image-home-decision.mts";
 import { AWAI_4885_SIGNING_DECISION, AWAI_4953_SITTING_DECISION } from "./product-signing-decision.mts";
 import { specById } from "./script-actions.mts";
@@ -81,7 +82,7 @@ test("the key of the F-Droid repository is in a session of its own, and its Acti
   assert.deepEqual([index?.effect, index?.require, index?.hashes, index?.outputs], ["action", ["--session"], [["#1", "#2"]], ["#3"]]);
 });
 
-for (const d of [AWAI_4885_SIGNING_DECISION, AWAI_4953_SITTING_DECISION, AWAI_4953_HOME_DECISION]) test(`the decision ${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
+for (const d of [AWAI_4885_SIGNING_DECISION, AWAI_4953_SITTING_DECISION, AWAI_4953_HOME_DECISION, AWAI_5074_CPU_DECISION]) test(`the decision ${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
   const totals = computeTotals(d.input);
   assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
   assert.deepEqual(totals, d.expectedTotals);

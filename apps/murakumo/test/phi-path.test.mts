@@ -259,3 +259,14 @@ test('negative control: a new field, a live state or an unwithheld value in usag
     assert.ok(usageProblems(src.replace(from, to)).length > 0, what);
   }
 });
+
+test('the class that names the CPU library in the log cannot see a prompt', () => {
+  const src = readFileSync(path.join(root, K + 'CpuLibrary.java'), 'utf8');
+  const logs = [...src.matchAll(/\bLog\.\w+\(([^;]*)\);/g)].map((m) => m[1]!);
+  assert.equal(logs.length, 3);
+  // A tag and one sentence, both written here: no variable, no exception, nothing joined.
+  for (const l of logs) assert.match(l, /^"MurakumoCpu","[\w :()]+"$/);
+  // Its only method takes nothing, so a caller has nothing to hand over.
+  assert.deepEqual([...src.matchAll(/static (?:native )?\w+ (\w+)\(([^)]*)\)/g)].map((m) => [m[1], m[2]]), [['choose', ''], ['use', '']]);
+  assert.match(readFileSync(path.join(root, K + 'Engine.java'), 'utf8'), /loadLibrary\("awai_llama"\);CpuLibrary\.use\(\);/);
+});

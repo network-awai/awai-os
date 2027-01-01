@@ -30,7 +30,7 @@ IMAGE_ENGINE='libawai_diffusion.so'
 
 # What the pinned bytes are built from. native-pins.json records these digests too, so a source change
 # without a rebuild fails in the pull request, not first in the NDK lane.
-SOURCES=('native/CMakeLists.txt','native/engine.cpp','native/image/CMakeLists.txt','native/image/image.cpp','scripts/build-native.py','scripts/build-image-native.py')
+SOURCES=('native/CMakeLists.txt','native/engine.cpp','native/cpu_library.cpp','native/image/CMakeLists.txt','native/image/image.cpp','scripts/build-native.py','scripts/build-image-native.py')
 
 def source_digests(root:pathlib.Path=app)->dict:
  return {f:hashlib.sha256((root/f).read_bytes()).hexdigest() for f in SOURCES}

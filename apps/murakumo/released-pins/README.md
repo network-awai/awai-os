@@ -7,3 +7,6 @@
 | APK | versionCode | Pins from |
 | --- | --- | --- |
 | `69cde32b…` | 1001 (in the 7735HS builds RC 148 and 149) | `1ada25d2` |
+| `a8e055be…` | 1002 (test key; in the locks of the 7735HS and arm64 builds) | `64ccaead` |
+
+An APK that is signed again has another SHA-256 and needs a file of its own, with the same content.

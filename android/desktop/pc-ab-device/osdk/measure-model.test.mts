@@ -225,6 +225,13 @@ test("the numbers of the program in the image need the files of the image", () =
   assert.deepEqual(installedAs(files, text), { app: "network.awai.murakumo", same: ["a.so"], other: [], notThere: ["b.so"], more: [] }); assert.equal(installedAs(files, ""), null);
 });
 
+test("an app with two CPU libraries: the program with the fast one is what it runs, the plain one alone is not", () => {
+  const [plain, fast] = ["1".repeat(64), "2".repeat(64)], both = `app network.awai.murakumo\n${plain}  lib/x86_64/libggml-cpu.so\n${fast}  lib/x86_64/libggml-cpu-fast.so\n`, as = (sum: string) => installedAs({ "libggml-cpu.so": sum }, both)!, none = { same: [], other: [], notThere: [], more: [] };
+  assert.deepEqual(as(fast), { ...none, app: "network.awai.murakumo", same: ["libggml-cpu.so"] });
+  assert.deepEqual(as(plain), { ...none, app: "network.awai.murakumo", same: ["libggml-cpu.so"], more: ["libggml-cpu-fast.so"] });
+  assert.deepEqual(as("3".repeat(64)), { ...none, app: "network.awai.murakumo", other: ["libggml-cpu.so"], more: ["libggml-cpu-fast.so"] });
+});
+
 test("heat in the middle of a phase ends it at once, and the hottest moment is kept", async () => {
   let hot = false; const m = pretend({ state: () => (hot ? COOL.replace("Status: 0", "Status: 3").replace("61.5", "95.5") : COOL) }), from = Date.now(); setTimeout(() => { hot = true; }, 100);
   await assert.rejects(m.run({ idleMinutes: 5 }, { lookMs: 20 }), /too hot/); assert.ok(Date.now() - from < 5000); m.clean();
