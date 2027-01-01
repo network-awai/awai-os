@@ -6,7 +6,7 @@
 // All of this happens before the run asks for a slot (sourceThenSlot, AWAI-5172): a slow link takes no slot.
 
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { GAD_HOST, q, sharedConnection } from "./awai-pr-ci.mts";
@@ -58,10 +58,23 @@ export function progressMiB(text: string): number | null {
   return m ? Number(m[1]) * (m[2] === "GiB" ? 1024 : m[2] === "MiB" ? 1 : 1 / 1024) : null;
 }
 
+/** Every process as [pid, parent]: from /proc where there is one (a container may have no `ps`), else from `ps`. */
+function processes(): number[][] {
+  if (!existsSync("/proc/self/stat")) return execFileSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
+  return readdirSync("/proc").filter((n) => /^\d+$/.test(n)).flatMap((n) => {
+    try {
+      // "pid (name) state ppid …", and the name may hold spaces and brackets
+      const stat = readFileSync(`/proc/${n}/stat`, "utf8");
+      return [[Number(n), Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1])]];
+    } catch {
+      return []; // ended meanwhile
+    }
+  });
+}
+
 /** Ends a process this one started, with what it started in turn: git leaves ssh and pack-objects running otherwise. */
 function endTree(root: number): void {
-  const rows = execFileSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
-  const tree = [root];
+  const rows = processes(), tree = [root];
   for (let i = 0; i < tree.length; i++) for (const [pid, parent] of rows) if (parent === tree[i]) tree.push(pid!);
   for (const pid of tree) {
     try {
