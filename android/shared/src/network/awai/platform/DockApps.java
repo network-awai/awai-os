@@ -3,6 +3,7 @@ package network.awai.platform;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.hardware.camera2.CameraManager;
 import android.net.Uri;
 import android.os.Handler;
@@ -23,6 +24,15 @@ final class DockApps {
             // A browser's start screen does not declare the default category, so the question is which app opens web links.
             : "browser".equals(category) ? new Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
             : "camera".equals(category) ? new Intent("android.media.action.STILL_IMAGE_CAMERA") : null;
+    }
+
+    /** The app that a button opens, or null. */
+    static String target(Context c, String category) {
+        PackageManager packages = c.getPackageManager();
+        Intent question = intent(category);
+        ResolveInfo found = question == null ? null : packages.resolveActivity(question, PackageManager.MATCH_DEFAULT_ONLY);
+        String app = found == null ? null : found.activityInfo.packageName;
+        return "browser".equals(category) ? LaunchRule.browser(app, packages.getLaunchIntentForPackage(LaunchRule.BASE_BROWSER) != null) : app;
     }
 
     private static boolean app(Context c, String category) {

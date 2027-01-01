@@ -34,14 +34,17 @@ test("every place in Home that opens another app's launcher screen asks the rule
   assert.ok(bridge.indexOf("AccountGate.launch(owner, pkg)") > 0 && bridge.indexOf("AccountGate.launch(owner, pkg)") < bridge.indexOf("SessionLaunch.start("));
 });
 
-test("the browser button of Home opens the browser that Android uses for links, and the rule is asked", () => {
+test("the browser button of Home opens a browser with a field for the address or the one the person chose, and the rule is asked", () => {
   const host = read(shared + "HostActivity.java"), dock = read(shared + "DockApps.java");
   const button = host.slice(host.indexOf("public void launchCategory("), host.indexOf("public void chooseHome("));
-  assert.match(button, /Intent q=DockApps\.intent\(category\);/);
+  assert.match(button, /String app=DockApps\.target\(HostActivity\.this,category\);\s*try\{if\(app==null\)throw new SecurityException\(\);launchPackage\(app\);\}catch/);
   // A browser's start screen does not declare the default category, so a search for CATEGORY_APP_BROWSER with MATCH_DEFAULT_ONLY finds nothing.
   assert.match(dock, /"browser"\.equals\(category\) \? new Intent\(Intent\.ACTION_VIEW, Uri\.fromParts\("http", "", null\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
   assert.ok(!dock.includes("CATEGORY_APP_BROWSER"));
-  assert.match(button, /MATCH_DEFAULT_ONLY\);if\(r==null\)throw new SecurityException\(\);launchPackage\(r\.activityInfo\.packageName\)/);
+  const target = dock.slice(dock.indexOf("static String target("), dock.indexOf("private static boolean app("));
+  assert.match(target, /resolveActivity\(question, PackageManager\.MATCH_DEFAULT_ONLY\)/);
+  // A browser that is missing or switched off has no start screen for this question.
+  assert.match(target, /LaunchRule\.browser\(app, packages\.getLaunchIntentForPackage\(LaunchRule\.BASE_BROWSER\) != null\)/);
   assert.ok(!button.includes("startActivity("), "only launchPackage starts the app, after the rule");
 });
 
