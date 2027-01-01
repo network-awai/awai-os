@@ -308,7 +308,7 @@ function home() {
   // The Home APK loads agent-home.js before this script; the classic view below stays for the other runtimes.
   if(mode==='home'&&window.AwaiAgentHome){
     const ht=homeCopy(uiLocale());if(!homeHost)homeHost=el('div','agent-home');const p=homeHost;root.append(p);
-    window.AwaiAgentHome.mount(p,native,{launch,launchCategory,openStore:()=>host?host.openStore():navigate('discover'),openAgenda:openYotei,
+    window.AwaiAgentHome.mount(p,native,{launch,launchCategory,dock:native.dock,openStore:()=>host?host.openStore():navigate('discover'),openAgenda:openYotei,
       openSettings:()=>host?host.openAppearance():notify(ht.androidSettingsNote),openAllApps:()=>navigate('apps'),
       chooseHome:host&&!native.isDefaultHome?()=>host.chooseHome():undefined,linkAccount:setup.canLinkAccount()?()=>setup.openAccountLink():undefined});
     return;
@@ -347,7 +347,7 @@ function home() {
   if(host&&!native.isDefaultHome){actions.append(button(ht.setDefaultHome,()=>host.chooseHome(),'button tonal'));}
   if(setup.canLinkAccount())actions.append(button(ht.linkAccount,()=>setup.openAccountLink(),'button tonal'));
   if(actions.children.length)p.append(actions);
-  const bottom=el('div','home-bottom');const dock=el('nav','app-grid dock');dock.setAttribute('aria-label',ht.dockAria);dock.append(appButton(ht.phone,'phone',()=>launchCategory('phone')),appButton(ht.browser,'search',()=>launchCategory('browser')),appButton(ht.camera,'camera',()=>launchCategory('camera')),appButton(ht.allAppsShort,'apps',()=>navigate('apps')));bottom.append(dock);
+  const bottom=el('div','home-bottom');const dock=el('nav','app-grid dock');dock.setAttribute('aria-label',ht.dockAria);dock.append(...(native.dock?.phone===false?[]:[appButton(ht.phone,'phone',()=>launchCategory('phone'))]),appButton(ht.browser,'search',()=>launchCategory('browser')),...(native.dock?.camera===false?[]:[appButton(ht.camera,'camera',()=>launchCategory('camera'))]),appButton(ht.allAppsShort,'apps',()=>navigate('apps')));bottom.append(dock);
   const sb=button('',()=>navigate('apps'),'search-box home-search');sb.append(icon('search'),el('span','muted',ht.searchDevice));bottom.append(sb);p.append(bottom);
   let sy; p.addEventListener('touchstart',e=>sy=e.changedTouches[0].clientY,{passive:true});p.addEventListener('touchend',e=>{if(sy-e.changedTouches[0].clientY>90&&!e.target.closest('button'))navigate('apps');},{passive:true});
 }

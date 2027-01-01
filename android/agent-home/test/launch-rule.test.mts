@@ -35,11 +35,12 @@ test("every place in Home that opens another app's launcher screen asks the rule
 });
 
 test("the browser button of Home opens the browser that Android uses for links, and the rule is asked", () => {
-  const host = read(shared + "HostActivity.java");
+  const host = read(shared + "HostActivity.java"), dock = read(shared + "DockApps.java");
   const button = host.slice(host.indexOf("public void launchCategory("), host.indexOf("public void chooseHome("));
+  assert.match(button, /Intent q=DockApps\.intent\(category\);/);
   // A browser's start screen does not declare the default category, so a search for CATEGORY_APP_BROWSER with MATCH_DEFAULT_ONLY finds nothing.
-  assert.match(button, /"browser"\.equals\(category\)\?new Intent\(Intent\.ACTION_VIEW,Uri\.fromParts\("http","",null\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
-  assert.ok(!button.includes("CATEGORY_APP_BROWSER"));
+  assert.match(dock, /"browser"\.equals\(category\) \? new Intent\(Intent\.ACTION_VIEW, Uri\.fromParts\("http", "", null\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
+  assert.ok(!dock.includes("CATEGORY_APP_BROWSER"));
   assert.match(button, /MATCH_DEFAULT_ONLY\);if\(r==null\)throw new SecurityException\(\);launchPackage\(r\.activityInfo\.packageName\)/);
   assert.ok(!button.includes("startActivity("), "only launchPackage starts the app, after the rule");
 });
