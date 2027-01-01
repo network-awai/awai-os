@@ -34,6 +34,16 @@ test("every place in Home that opens another app's launcher screen asks the rule
   assert.ok(bridge.indexOf("AccountGate.launch(owner, pkg)") > 0 && bridge.indexOf("AccountGate.launch(owner, pkg)") < bridge.indexOf("SessionLaunch.start("));
 });
 
+test("the browser button of Home opens the browser that Android uses for links, and the rule is asked", () => {
+  const host = read(shared + "HostActivity.java");
+  const button = host.slice(host.indexOf("public void launchCategory("), host.indexOf("public void chooseHome("));
+  // A browser's start screen does not declare the default category, so a search for CATEGORY_APP_BROWSER with MATCH_DEFAULT_ONLY finds nothing.
+  assert.match(button, /"browser"\.equals\(category\)\?new Intent\(Intent\.ACTION_VIEW,Uri\.fromParts\("http","",null\)\)\.addCategory\(Intent\.CATEGORY_BROWSABLE\)/);
+  assert.ok(!button.includes("CATEGORY_APP_BROWSER"));
+  assert.match(button, /MATCH_DEFAULT_ONLY\);if\(r==null\)throw new SecurityException\(\);launchPackage\(r\.activityInfo\.packageName\)/);
+  assert.ok(!button.includes("startActivity("), "only launchPackage starts the app, after the rule");
+});
+
 test("a changed age group or account never leaves the old answer behind", () => {
   const preferences = read(home + "AccountPreferences.java");
   assert.ok(preferences.indexOf("LaunchAge.forget();") > 0 && preferences.indexOf("LaunchAge.forget();") < preferences.indexOf("change.apply()"));
