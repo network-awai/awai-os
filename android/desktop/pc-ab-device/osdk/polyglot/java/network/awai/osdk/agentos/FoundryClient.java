@@ -4,19 +4,47 @@ package network.awai.osdk.agentos;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import network.awai.osdk.runtime.ActionTypeSpec;
 import network.awai.osdk.runtime.Backend;
+import network.awai.osdk.runtime.LinkTypeSpec;
+import network.awai.osdk.runtime.ObjectFactory;
 import network.awai.osdk.runtime.ObjectTypeSpec;
 import network.awai.osdk.runtime.OntologyClient;
+import network.awai.osdk.runtime.OntologyObject;
 
 /** Client of awai-agent-os. The backend defaults to an in-process MemoryBackend. */
 public final class FoundryClient extends OntologyClient {
     public static final String ONTOLOGY_API_NAME = "awai-agent-os";
     public static final List<ObjectTypeSpec> OBJECT_TYPES = Collections.unmodifiableList(Arrays.<ObjectTypeSpec>asList(HomeAgent.SPEC, HomeApp.SPEC, HomeDevice.SPEC, HomeAgendaEvent.SPEC, HomePage.SPEC, HomeView.SPEC, HomeHostRequest.SPEC, HomeBotStatusRead.SPEC, HomeBotStatus.SPEC, HomeAgentEndpoint.SPEC, HomeOperationRequest.SPEC, HomeAppTool.SPEC));
     public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(ShowPageActionRequest.SPEC, ChooseBotActionRequest.SPEC, LaunchAppActionRequest.SPEC, LaunchCategoryActionRequest.SPEC, OpenAllAppsActionRequest.SPEC, OpenStoreActionRequest.SPEC, OpenSettingsActionRequest.SPEC, OpenAgendaActionRequest.SPEC, ChooseDefaultHomeActionRequest.SPEC, LinkAccountActionRequest.SPEC, SearchDeviceActionRequest.SPEC, ReadBotStatusActionRequest.SPEC, SetAgentEndpointActionRequest.SPEC, AnswerOperationRequestActionRequest.SPEC));
+    public static final List<LinkTypeSpec> LINK_TYPES = Collections.unmodifiableList(Arrays.<LinkTypeSpec>asList(
+            new LinkTypeSpec("home-agent-bot-statuses", "HomeAgent", "HomeBotStatus", "agentId", "hostAgentId", "botStatuses", "hostAgent", false),
+            new LinkTypeSpec("home-agent-endpoints", "HomeAgent", "HomeAgentEndpoint", "agentId", "agentId", "endpoints", "agent", false),
+            new LinkTypeSpec("home-agent-operation-requests", "HomeAgent", "HomeOperationRequest", "agentId", "requesterAgentId", "operationRequests", "requester", false),
+            new LinkTypeSpec("home-app-tools", "HomeApp", "HomeAppTool", "appId", "appId", "tools", "app", false),
+            new LinkTypeSpec("home-bot-status-read-bots", "HomeBotStatusRead", "HomeBotStatus", "readId", "readId", "bots", "read", false)));
+    private static final Map<String, ObjectFactory<? extends OntologyObject>> OBJECT_FACTORIES = buildFactories();
+    private static Map<String, ObjectFactory<? extends OntologyObject>> buildFactories() {
+        Map<String, ObjectFactory<? extends OntologyObject>> m = new LinkedHashMap<>();
+        m.put("HomeAgent", HomeAgent::fromMap);
+        m.put("HomeApp", HomeApp::fromMap);
+        m.put("HomeDevice", HomeDevice::fromMap);
+        m.put("HomeAgendaEvent", HomeAgendaEvent::fromMap);
+        m.put("HomePage", HomePage::fromMap);
+        m.put("HomeView", HomeView::fromMap);
+        m.put("HomeHostRequest", HomeHostRequest::fromMap);
+        m.put("HomeBotStatusRead", HomeBotStatusRead::fromMap);
+        m.put("HomeBotStatus", HomeBotStatus::fromMap);
+        m.put("HomeAgentEndpoint", HomeAgentEndpoint::fromMap);
+        m.put("HomeOperationRequest", HomeOperationRequest::fromMap);
+        m.put("HomeAppTool", HomeAppTool::fromMap);
+        return Collections.unmodifiableMap(m);
+    }
 
-    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }
+    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES, LINK_TYPES, OBJECT_FACTORIES); }
 
     public Ontology ontology() { return new Ontology(this); }
 

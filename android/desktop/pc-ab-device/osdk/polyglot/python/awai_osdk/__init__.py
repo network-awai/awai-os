@@ -10,7 +10,7 @@ with `python3 -I` (no script directory on sys.path) loads the package by path, a
 """
 from ._runtime import (  # noqa: F401
     ActionConfig, ActionMode, ActionResponse, ActionValidationError, AggregateResponse, Aggregation, AggregationGroup,
-    AggregationType, JournalBackend, LoopbackBackend, MemoryBackend, MetricResult, ObjectEdit, OrderBy, OrderDirection,
-    OrderField, OsdkError, ParameterEvaluationResult, ReturnEditsMode, ValidateActionResponse, ValidateOnlyBackend,
-    ValidationResult,
+    AggregationType, DirectedLink, JournalBackend, LinkCardinality, LinkDescriptor, LinkTypeSpec, LoopbackBackend,
+    MemoryBackend, MetricResult, ObjectEdit, OrderBy, OrderDirection, OrderField, OsdkError, ParameterEvaluationResult,
+    ReturnEditsMode, ValidateActionResponse, ValidateOnlyBackend, ValidationResult,
 )

@@ -13,4 +13,6 @@ public final class Ontology {
     public OntologyObjects objects() { return new OntologyObjects(client); }
 
     public OntologyActions actions() { return new OntologyActions(client); }
+
+    public OntologyLinks links() { return new OntologyLinks(client); }
 }

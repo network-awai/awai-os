@@ -374,5 +374,221 @@ class OrderByAndAggregations(unittest.TestCase):
         self.assertEqual(refused.exception.code, "NO_STORE")
 
 
+class LinkTraversal(unittest.TestCase):
+    def test_all_52_links_registered(self):
+        expected = {
+            "fleet": 8, "decision": 7, "device_inventory": 0, "disk": 2, "emulator": 0,
+            "maturity": 2, "ownership": 6, "pipeline": 11, "home": 0, "agent_os": 5, "dapp_package": 11,
+        }
+        swapped = {"disk", "maturity", "ownership", "pipeline", "dapp_package"}
+        total = 0
+        for name, count in expected.items():
+            mod = importlib.import_module(f"awai_osdk.{name}")
+            links = getattr(mod, "LINK_TYPES", {})
+            self.assertEqual(len(links), count, name)
+            total += len(links)
+            client = mod.FoundryClient()
+            self.assertEqual(len(client._link_types), count, name)
+            fwd_keys, rev_keys = set(), set()
+            for lt in links.values():
+                self.assertEqual(lt.metadata_swapped, name in swapped, f"{name}.{lt.id}")
+                self.assertNotIn((lt.one_side, lt.forward_api_name), fwd_keys)
+                self.assertNotIn((lt.many_side, lt.reverse_api_name), rev_keys)
+                fwd_keys.add((lt.one_side, lt.forward_api_name))
+                rev_keys.add((lt.many_side, lt.reverse_api_name))
+        self.assertEqual(total, 52)
+
+    def _seed_fleet(self, client):
+        a = client.ontology.actions
+        a.register_fleet_unit(unit_id="u1", fleet_id="f1")
+        a.register_fleet_unit(unit_id="u2", fleet_id="f2")
+        a.plan_fleet_operation(operation_id="op2", unit_id="u1", state="done")
+        a.plan_fleet_operation(operation_id="op1", unit_id="u1", state="planned")
+        a.plan_fleet_operation(operation_id="op3", unit_id="u1", state="done")
+        a.apply_fleet_operation_transition(operation="op2", transition_id="tr2", operation_id="op2", to_state="done")
+        a.apply_fleet_operation_transition(operation="op1", transition_id="tr1", operation_id="op1", to_state="planned")
+        a.record_boot_observation(observation_id="o2", unit_id="u1", operation_id="op1", boot_index=3, avb_color="green")
+        a.record_boot_observation(observation_id="o1", unit_id="u1", operation_id="op2", boot_index=1, avb_color="yellow")
+        a.record_boot_observation(observation_id="o3", unit_id="u1", operation_id="op1", boot_index=2, avb_color="green")
+        a.record_boot_observation(observation_id="o4", boot_index=9, avb_color="red")  # no unitId
+
+    def _check_fleet_links(self, client):
+        u1 = client.ontology.objects.FleetUnit.get("u1")
+        u2 = client.ontology.objects.FleetUnit.get("u2")
+        # Forward oneToMany: deterministic primary-key ascending order when unordered.
+        ops = client.ontology.links.FleetUnit(u1).operations()
+        self.assertEqual([o.operation_id for o in ops.iterate()], ["op1", "op2", "op3"])
+        self.assertEqual([o.operation_id for o in client.ontology.links.FleetUnit("u1").operations().take(2)], ["op1", "op2"])
+        p1, tok = ops.page(2)
+        p2, tok2 = ops.page(2, tok)
+        self.assertEqual(([o.operation_id for o in p1], [o.operation_id for o in p2], tok2), (["op1", "op2"], ["op3"], None))
+        # Empty link set.
+        self.assertEqual(client.ontology.links.FleetUnit(u2).operations().iterate().__class__, type(ops.iterate()))
+        self.assertEqual(list(client.ontology.links.FleetUnit(u2).operations().iterate()), [])
+        self.assertEqual(client.ontology.links.FleetUnit(u2).operations().count().compute(), 0)
+        # Reverse manyToOne (single object or None).
+        self.assertEqual(client.ontology.links.FleetOperation("op1").unit().unit_id, "u1")
+        self.assertIsNone(client.ontology.links.BootObservation("o4").unit())
+        rows, next_tok = client.ontology.objects.FleetOperation.list_linked("op1", "unit", page_size=5)
+        self.assertEqual(([r.unit_id for r in rows], next_tok), (["u1"], None))
+        # get() on linked ObjectSet verifies membership.
+        self.assertEqual(ops.get("op2").state, "done")
+        with self.assertRaises(fleet.OsdkError) as missing:
+            client.ontology.links.FleetUnit(u2).operations().get("op2")
+        self.assertEqual(missing.exception.code, "OBJECT_NOT_FOUND")
+        # Chaining where, order_by, aggregations on linked ObjectSet.
+        Op = fleet.FleetOperation.object_type
+        B = fleet.BootObservation.object_type
+        self.assertEqual([o.operation_id for o in ops.where(Op.state == "done").order_by(Op.operation_id.desc()).iterate()], ["op3", "op2"])
+        u1_obs = client.ontology.links.FleetUnit("u1").boot_observations()
+        self.assertEqual(u1_obs.count().compute(), 3)
+        self.assertEqual(u1_obs.sum(B.boot_index).compute(), 6)
+        self.assertEqual(u1_obs.min(B.boot_index).compute(), 1)
+        self.assertEqual(u1_obs.max(B.boot_index).compute(), 3)
+        self.assertEqual(u1_obs.exact_distinct(B.avb_color).compute(), 2)
+        # Multi-hop pivot_to and reverse deduplication.
+        U = fleet.FleetUnit.object_type
+        pivoted_tr = client.ontology.objects.FleetUnit.where(U.unit_id == "u1").pivot_to("operations").pivot_to(fleet.FleetOperation.link_types.transitions)
+        self.assertEqual([t.transition_id for t in pivoted_tr.iterate()], ["tr1", "tr2"])
+        pivoted_units = ops.pivot_to("unit")
+        self.assertEqual([u.unit_id for u in pivoted_units.iterate()], ["u1"])
+        self.assertEqual(list(client.ontology.objects.FleetUnit.where(U.unit_id == "none").pivot_to("operations").iterate()), [])
+        # Fail-closed validation.
+        for fn, code in (
+            (lambda: client.ontology.objects.FleetUnit.pivot_to("nope"), "UNKNOWN_LINK"),
+            (lambda: client.ontology.objects.FleetUnit.pivot_to("unit"), "UNKNOWN_LINK"),
+            (lambda: client.ontology.objects.FleetUnit.pivot_to(fleet.FleetOperation.link_types.unit), "LINK_TYPE_MISMATCH"),
+            (lambda: client.ontology.objects.FleetUnit.list_linked("", "operations"), "INVALID_PRIMARY_KEY"),
+            (lambda: client.ontology.objects.FleetUnit.list_linked(None, "operations"), "INVALID_PRIMARY_KEY"),
+            (lambda: client.ontology.objects.FleetUnit.list_linked(True, "operations"), "INVALID_PRIMARY_KEY"),
+            (lambda: client.ontology.objects.FleetUnit.list_linked("u1", "operations", page_size=0), "INVALID_ARGUMENT"),
+            (lambda: client.ontology.objects.FleetUnit.list_linked("u1", "operations", page_size=True), "INVALID_ARGUMENT"),
+            (lambda: client.ontology.objects.FleetUnit.list_linked("u1", "operations", page_token=""), "INVALID_ARGUMENT"),
+            (lambda: client.ontology.objects.FleetUnit.list_linked("u1", "operations", page_token="-1"), "INVALID_ARGUMENT"),
+            (lambda: client.ontology.objects.FleetUnit.list_linked("u1", "operations", page_token="abc"), "INVALID_ARGUMENT"),
+        ):
+            with self.assertRaises(fleet.OsdkError) as err:
+                fn()
+            self.assertEqual(err.exception.code, code)
+
+    def test_memory_and_journal_traversal_parity(self):
+        mem = fleet.FoundryClient(fleet.MemoryBackend())
+        self._seed_fleet(mem)
+        self._check_fleet_links(mem)
+        with tempfile.TemporaryDirectory() as tmp:
+            first = fleet.FoundryClient(fleet.JournalBackend(tmp))
+            self._seed_fleet(first)
+            reopened = fleet.FoundryClient(fleet.JournalBackend(tmp))
+            self._check_fleet_links(reopened)
+
+    def test_swapped_metadata_ontologies_and_validate_only(self):
+        disk = importlib.import_module("awai_osdk.disk")
+        dc = disk.FoundryClient()
+        dc.ontology.actions.record_host_volume(volume_id="v1")
+        dc.ontology.actions.record_disk_consumer(consumer_id="c1", volume_id="v1")
+        dc.ontology.actions.record_disk_admission(admission_id="a1", volume_id="v1")
+        self.assertEqual([c.consumer_id for c in dc.ontology.links.HostVolume("v1").consumers().iterate()], ["c1"])
+        self.assertEqual([a.admission_id for a in dc.ontology.links.HostVolume("v1").admissions().iterate()], ["a1"])
+        self.assertEqual(dc.ontology.links.DiskConsumer("c1").volume().volume_id, "v1")
+        dp = importlib.import_module("awai_osdk.dapp_package")
+        dpc = dp.FoundryClient(dp.MemoryBackend({"DappPackage": [{"packageId": "p1"}]}))
+        dpc.ontology.actions.generate_artifact(artifact_id="art1", package_id="p1")
+        self.assertEqual([x.artifact_id for x in dpc.ontology.links.DappPackage("p1").artifacts().iterate()], ["art1"])
+        self.assertEqual(dpc.ontology.links.PackageArtifact("art1").package().package_id, "p1")
+        vo = fleet.FoundryClient(fleet.ValidateOnlyBackend())
+        with self.assertRaises(fleet.OsdkError) as refused:
+            vo.ontology.objects.FleetUnit.list_linked("u1", "operations")
+        self.assertEqual(refused.exception.code, "NO_STORE")
+        with self.assertRaises(home.OsdkError) as no_link:
+            home.FoundryClient().ontology.objects.HomeApp.pivot_to("missing")
+        self.assertEqual(no_link.exception.code, "UNKNOWN_LINK")
+
+    def test_loopback_links_wire_and_fail_closed(self):
+        seen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):  # noqa: A002
+                pass
+
+            def _reply(self, code, body):
+                data = json.dumps(body).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                seen.append(("GET", self.path, self.headers.get("Authorization")))
+                if self.path == "/api/v2/ontologies":
+                    return self._reply(200, {"data": [{"apiName": "awai-7735hs-fleet", "rid": "ri.fleet"}]})
+                if self.path == "/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1":
+                    return self._reply(200, {"data": [{"operationId": "op1", "unitId": "u1"}], "nextPageToken": "tok2"})
+                if self.path == "/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1&pageToken=tok2":
+                    return self._reply(200, {"data": [{"operationId": "op2", "unitId": "u1"}], "nextPageToken": None})
+                if self.path.startswith("/api/v2/ontologies/ri.fleet/objects/FleetUnit/missing/links/operations?"):
+                    return self._reply(404, {})
+                if self.path.startswith("/api/v2/ontologies/ri.fleet/objects/FleetOperation/op1/links/unit?"):
+                    return self._reply(200, {"data": [{"unitId": "u1"}], "nextPageToken": None})
+                if self.path.startswith("/api/v2/ontologies/ri.fleet/objects/FleetOperation/bad/links/unit?"):
+                    return self._reply(200, {"data": [{"unitId": "u1"}, {"unitId": "u2"}], "nextPageToken": None})
+                if self.path.startswith("/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1000"):
+                    return self._reply(200, {"data": [{"operationId": "op1", "unitId": "u1"}], "nextPageToken": None})
+                return self._reply(404, {})
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                seen.append(("POST", self.path, body))
+                if self.path.endswith("/objects/FleetUnit/search"):
+                    if body.get("where", {}).get("value") == "empty":
+                        return self._reply(200, {"data": [], "nextPageToken": None})
+                    return self._reply(200, {"data": [{"unitId": "u1"}], "nextPageToken": None})
+                if self.path.endswith("/objects/BootObservation/search"):
+                    return self._reply(200, {"data": [{"observationId": "o1", "unitId": "u1", "bootIndex": 2}], "nextPageToken": None})
+                if self.path.endswith("/objects/BootObservation/aggregate"):
+                    return self._reply(200, {"excludedItems": 0, "accuracy": "ACCURATE", "data": [{"group": {}, "metrics": [{"name": "sum_bootIndex", "value": 2}]}]})
+                return self._reply(404, {})
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            client = fleet.FoundryClient(fleet.LoopbackBackend(f"http://127.0.0.1:{server.server_address[1]}", token="secret"))
+            p1, tok = client.ontology.links.FleetUnit("u1").operations().page(1)
+            p2, tok2 = client.ontology.links.FleetUnit("u1").operations().page(1, tok)
+            self.assertEqual(([o.operation_id for o in p1], tok, [o.operation_id for o in p2], tok2), (["op1"], "tok2", ["op2"], None))
+            self.assertEqual(client.ontology.links.FleetUnit("missing").operations().page(5), ([], None))
+            self.assertEqual(client.ontology.links.FleetOperation("op1").unit().unit_id, "u1")
+            with self.assertRaises(fleet.OsdkError) as bad_many:
+                client.ontology.links.FleetOperation("bad").unit()
+            self.assertEqual(bad_many.exception.code, "INVALID_LINK_RESPONSE")
+            # Chained where / order_by / aggregate on oneToMany linked ObjectSet delegates with FK predicate.
+            B = fleet.BootObservation.object_type
+            linked_obs = client.ontology.links.FleetUnit("u1").boot_observations().where(B.avb_color == "green").order_by(B.boot_index.desc())
+            self.assertEqual([o.observation_id for o in linked_obs.iterate()], ["o1"])
+            self.assertEqual(linked_obs.sum(B.boot_index).compute(), 2)
+            # pivot_to on empty source issues zero /links/ calls; non-empty calls /links/.
+            U = fleet.FleetUnit.object_type
+            self.assertEqual(list(client.ontology.objects.FleetUnit.where(U.unit_id == "empty").pivot_to("operations").iterate()), [])
+            self.assertEqual([o.operation_id for o in client.ontology.objects.FleetUnit.where(U.unit_id == "u1").pivot_to("operations").iterate()], ["op1"])
+            before = len(seen)
+            for bad_call in (
+                lambda: client.ontology.objects.FleetUnit.list_linked("u1", "unknown"),
+                lambda: client.ontology.objects.FleetUnit.list_linked("", "operations"),
+                lambda: client.ontology.objects.FleetUnit.list_linked("u1", "operations", page_size=0),
+                lambda: client.ontology.objects.FleetUnit.list_linked("u1", "operations", page_token=""),
+            ):
+                with self.assertRaises(fleet.OsdkError):
+                    bad_call()
+            self.assertEqual(len(seen), before)
+            self.assertNotIn("secret", repr(client._backend))
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(seen[1], ("GET", "/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1", "Bearer secret"))
+        self.assertEqual(seen[2], ("GET", "/api/v2/ontologies/ri.fleet/objects/FleetUnit/u1/links/operations?pageSize=1&pageToken=tok2", "Bearer secret"))
+        self.assertIn("/objects/BootObservation/search", seen[6][1])
+        self.assertEqual(seen[6][2]["where"]["type"], "and")
+
+
 if __name__ == "__main__":
     unittest.main()
