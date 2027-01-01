@@ -58,7 +58,7 @@ Nothing is sent.
 | --- | --- |
 | No account | the device's age group |
 | An account is linked | the younger one of the device's and the account's; when only one was stated, that one |
-| The link ended by time | as before the end; only what needs the account stops, and Home says so once and offers to link again |
+| The link ended by time | as before the end; only what needs the account stops, and Home says so once, when it next comes to the front, and offers to link again |
 | The proof of the account fails | nothing, every app under the rule stays closed |
 | No screen lock | nothing; the text asks for a screen lock first |
 

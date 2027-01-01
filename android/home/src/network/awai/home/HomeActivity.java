@@ -62,13 +62,22 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
     private void tellLinkEnded() {
         android.content.SharedPreferences told = getSharedPreferences("link-ended-notice", 0);
         if (isFinishing() || isDestroyed()) return;
-        if (LaunchAge.settled(this)) { told.edit().clear().apply(); return; }
+        if (LaunchAge.settled(this)) {
+            if (!LaunchAge.unread(this)) told.edit().clear().apply(); // a failed read says nothing about the link
+            return;
+        }
         if (!LaunchAge.ended(this) || told.getBoolean("told", false)) return;
         told.edit().putBoolean("told", true).apply();
         new android.app.AlertDialog.Builder(this).setTitle(Strings.get(this, "home_link_ended_title")).setMessage(Strings.get(this, "home_link_ended"))
                 .setNegativeButton(Strings.get(this, "home_closed_close"), null)
                 // A refresh first, so that the page has noticed the end too and has the account step.
                 .setPositiveButton(Strings.get(this, "home_closed_link_step"), (d, w) -> web.evaluateJavascript("window.awaiRefresh?.();window.awaiLinkAccount?.()", null)).show();
+    }
+    /** A PC runs for weeks without loading this page again, so Home looks each time it comes to the front. */
+    private void lookAtLink() {
+        if (!LaunchAge.settled(this)) tellLinkEnded();
+        // Linked again after the notice: the next end is said too. Only a read can tell a new link from an old one.
+        else if (getSharedPreferences("link-ended-notice", 0).getBoolean("told", false)) LaunchAge.read(this, () -> runOnUiThread(this::tellLinkEnded));
     }
     @Override protected void attachSessionInterface(android.webkit.WebView view) {
         LaunchAge.read(this, () -> runOnUiThread(this::tellLinkEnded));
@@ -97,6 +106,7 @@ public final class HomeActivity extends network.awai.platform.HostActivity {
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
         if (focused) UnlockedActivity.atFront(this);
+        if (focused) lookAtLink();
     }
     @Override protected void onStop() {
         // Visible to other devices only while Home is on the screen. The permission dialog pauses Home but does not stop it.
