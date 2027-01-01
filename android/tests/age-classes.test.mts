@@ -44,3 +44,16 @@ test("opening an app uses the class approved for this app of this publisher, and
   assert.match(body, /AgeClasses\.load\(context\)\.approvedMinimum\(id, signer\(/);
   assert.match(body, /minimum < 0 \? null : minimum;\s*\} catch \(Exception unknown\) \{\s*return null;/);
 });
+
+test("every Home carries the reviewed calendars under the name it reads, so the Yotei added from the Store can be opened", () => {
+  const list = JSON.parse(read("home/reviewed-calendar-approvals.json")) as { schema: string; apks: Array<Record<string, unknown>> };
+  const gate = read("shared/src/network/awai/platform/AccountGate.java");
+  const asset = /getAssets\(\)\.open\("([\w-]+\.json)"\)/.exec(gate)![1];
+  assert.ok(read("build.py").includes(`'android/home/reviewed-calendar-approvals.json',staged_assets/'${asset}')`), asset);
+  assert.ok(gate.includes(`"${list.schema}".equals(`));
+  assert.ok(list.apks.length > 0);
+  for (const apk of list.apks) {
+    assert.ok(Number.isInteger(apk.versionCode) && Number.isInteger(apk.bytes));
+    for (const digest of [apk.sha256, apk.signerSha256]) assert.match(digest as string, /^[0-9a-f]{64}$/);
+  }
+});

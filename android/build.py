@@ -440,8 +440,6 @@ def main():
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
-    ap.add_argument('--approved-yotei', action='append', default=[], metavar='SHA256=APK',
-                    help='Pin an already approved offline Yotei APK without changing its signer')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
     ap.add_argument('--burauza-signer-sha256', default=None,
                     help='Optional pinned Burauza publisher certificate SHA-256 for AwaiHome openAccountLink routing')
@@ -780,6 +778,8 @@ def main():
                 if args.key_list:shutil.copyfile(args.key_list/name,staged_assets/name)
             if not args.key_list:print('NOTE: this Home has no --key-list, so it refuses every app of the Store (AWAI-4261)',file=sys.stderr)
             shutil.copyfile(args.age_classes or ROOT/'android/home/reviewed-age-classes.json',staged_assets/'age-classes.json')
+            # Home opens the calendar of the Store only when that very file is on this list (AccountGate.isApprovedCalendar).
+            shutil.copyfile(ROOT/'android/home/reviewed-calendar-approvals.json',staged_assets/'calendar-approvals.json')
             connect="connect-src https://relay.awai.network "+' '.join(s['origin'] for s in sources)
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'",connect)
             html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)
