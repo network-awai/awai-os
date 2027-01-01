@@ -76,10 +76,10 @@
     {
       "id": "burauza",
       "package": "network.awai.burauza",
-      "versionCode": 1001,
-      "sha256": "2cc876e91553e9c156d8e6ee1bce35a04ce9f684810c66ebb5b9baeb1d09a11e",
+      "versionCode": 1003,
+      "sha256": "6b9febb542d1d7c2fa2e7c697818f23c1201a94a79322461ca22c792f96001c0",
       "signerSha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
-      "path": "burauza-1001.apk"
+      "path": "burauza-1003.apk"
     },
     {
       "id": "nyuryoku",
