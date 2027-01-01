@@ -203,15 +203,18 @@ class PublishIndexTest(unittest.TestCase):
 
             # The Generic path must finish actual Android verification before
             # using the ZIP or contacting the public artifact origin.
-            generic = [*base[:3], "--device", "Generic_x86_64", "--incr", "200"]
-            generic_args = generic + args + ["--sha256", digest]
-            with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
-                publisher, "verify_asset",
-            ) as verify_asset, patch("sys.stderr", new_callable=io.StringIO) as stderr:
-                with self.assertRaises(SystemExit):
-                    publisher.main()
-                self.assertIn("requires the OTA certificate and target-files", stderr.getvalue())
-                verify_asset.assert_not_called()
+            for device in ("Generic_arm64", "Generic_x86_64"):
+                generic = [*base[:3], "--device", device, "--incr", "200"]
+                generic_args = generic + args + ["--sha256", digest]
+                with self.subTest(device=device), patch("sys.argv", generic_args), patch.object(
+                    publisher, "verify_manifest",
+                ), patch.object(publisher, "verify_asset") as verify_asset, patch(
+                    "sys.stderr", new_callable=io.StringIO,
+                ) as stderr:
+                    with self.assertRaises(SystemExit):
+                        publisher.main()
+                    self.assertIn("requires the OTA certificate and target-files", stderr.getvalue())
+                    verify_asset.assert_not_called()
 
             generic_args += [
                 "--ota-certificate", "ota.pem", "--ota-certificate-sha256", "1" * 64,
@@ -228,7 +231,7 @@ class PublishIndexTest(unittest.TestCase):
             for invalid in (subprocess.CalledProcessError(1, "AOSP checker"), {"otaSha256": "0" * 64}):
                 with patch("sys.argv", generic_args), patch.object(publisher, "verify_manifest"), patch.object(
                     publisher, "verify_asset",
-                ) as verify_asset, patch.object(publisher.updater, "verify_ota") as verify_ota, patch(
+                ) as verify_asset, patch.object(publisher.updater, "verify_ota", autospec=True) as verify_ota, patch(
                     "sys.stderr", new_callable=io.StringIO,
                 ) as stderr:
                     if isinstance(invalid, Exception):

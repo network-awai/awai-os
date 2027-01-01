@@ -121,6 +121,12 @@ public final class SetupPlatform {
                 || "linked".equals(c.getSharedPreferences("android-setup-v1",0).getString("account",null));
     }
 
+    /** The link of an account is over, and no other one took its place. */
+    static boolean linkEnded(Context c) {
+        return !linked(c) && (c.getSharedPreferences("pc-setup-v1",0).getBoolean("link-ended",false)
+                || c.getSharedPreferences("android-setup-v1",0).getBoolean("link-ended",false));
+    }
+
     /** PC snapshot: same readback model; duplicated OS stages are retired under Option B (AWAI-4683). */
     public static JSONObject pcSnapshot(Context c) throws Exception {
         SharedPreferences p=c.getSharedPreferences("pc-setup-v1",0);
@@ -145,6 +151,8 @@ public final class SetupPlatform {
         o.put("connected",connected);o.put("validated",validated);o.put("captive",captive);o.put("metered",metered);
         o.put("secure",secure);
         o.put("account",account);
+        // The browser that can approve a link is itself closed until an age group is set (AWAI-181).
+        o.put("browserApproval",network.awai.platform.AccountGate.canLaunch(c,"network.awai.burauza"));
         // WebView UI decides language/timezone strings; platform readback is the truth.
         o.put("timeZone",java.util.TimeZone.getDefault().getID());
         boolean pc = isPc(c);
@@ -177,11 +185,12 @@ public final class SetupPlatform {
         boolean complete = state.getBoolean("complete");
         if ("relink".equals(action) && "linked".equals(account)) {
             LaunchAge.forget(); // the next account may be somebody else's
+            edit.putBoolean("link-ended",true);
             if (complete) return edit.putString("account","deferred").commit();
             return edit.putInt("stage",4).putBoolean("complete",false).putString("account","unlinked").commit();
         }
         if ("link-after-setup".equals(action) && stage == 7 && complete && "deferred".equals(account))
-            return edit.putString("account","linked").commit();
+            return edit.putString("account","linked").remove("link-ended").commit();
         return null;
     }
 
@@ -195,7 +204,7 @@ public final class SetupPlatform {
             if(s.getBoolean("complete"))return false;
             if("back".equals(action)&&stage>0)e.putInt("stage",backward(stage-1));
             else if("defer".equals(action)&&stage==4)e.putString("account","deferred").putInt("stage",5);
-            else if("linked".equals(action)&&stage==4)e.putString("account","linked").putInt("stage",5);
+            else if("linked".equals(action)&&stage==4)e.putString("account","linked").remove("link-ended").putInt("stage",5);
             else if("next".equals(action)&&stage>=0&&stage<7) {
                 if(stage==4)return false;
                 e.putInt("stage",forward(stage+1));
@@ -216,13 +225,14 @@ public final class SetupPlatform {
             // expires) left Home as one error line for good. As on the phone: Home opens, with the account not linked.
             if("relink".equals(action)&&"linked".equals(s.getString("account"))) {
                 LaunchAge.forget(); // the next account may be somebody else's
+                e.putBoolean("link-ended",true);
                 if(s.getBoolean("complete"))return e.putString("account","deferred").commit();
                 return e.putInt("stage",4).putBoolean("complete",false).putString("account","unlinked").commit();
             }
             // AWAI-4358 D96: the PC lacked this case too, so "Link account" in a finished setup always failed at the last step.
             if("link-after-setup".equals(action)&&stage==7&&s.getBoolean("complete")
                     &&"deferred".equals(s.getString("account")))
-                return e.putString("account","linked").commit();
+                return e.putString("account","linked").remove("link-ended").commit();
             if(s.getBoolean("complete")) return false;
             if("back".equals(action)){
                 if(stage<=pcForward(0)) return false;
@@ -230,7 +240,7 @@ public final class SetupPlatform {
             } else if("defer".equals(action)&&stage==4){
                 e.putString("account","deferred").putInt("stage",pcForward(5));
             } else if("linked".equals(action)&&stage==4){
-                e.putString("account","linked").putInt("stage",pcForward(5));
+                e.putString("account","linked").remove("link-ended").putInt("stage",pcForward(5));
             } else if("next".equals(action)){
                 // Account (4) never auto-advances; must be explicit defer/linked.
                 if(stage==4) return false;

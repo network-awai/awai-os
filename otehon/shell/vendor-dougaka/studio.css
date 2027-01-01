@@ -48,6 +48,6 @@ body { background: #0c0d12; color: #f4f3f6; }
 .studio-footnote { color: #aaa8b3; font-size: .77rem; line-height: 1.6; margin-top: 17px; }
 .dougaka-plan-details { max-width: 1440px; margin: 0 auto 50px; padding: 0 clamp(18px,4vw,56px); }
 .dougaka-plan-details > summary { cursor: pointer; border: 1px solid #5a5269; border-radius: 10px; padding: 14px 18px; font-weight: 650; }
-.dougaka-plan-details .dougaka { color: #20212b; background: #fff; border-radius: 12px; margin-top: 12px; }
+.dougaka-plan-details .dougaka { color: var(--awai-ink, #23352f); background: var(--awai-paper, #f6f5f0); border-radius: var(--awai-radius-lg, 14px); margin-top: 12px; }
 @media (max-width: 800px) { .studio-grid { grid-template-columns: 1fr; } .studio-header { flex-direction: column; } }
 @media (max-width: 520px) { .studio-settings { grid-template-columns: 1fr 1fr; } .studio-inline { flex-wrap: wrap; } .studio-inline button { flex: 1; } }

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { buildSourcePath, gitHistory, sourceInputs } from "./build-source.mts";
-import { EXECUTOR_FILES, commonReleaseAgreement } from "./publish-common-release.mts";
+import { EXECUTOR_FILES, commonReleaseAgreement, isTargetFiles } from "./publish-common-release.mts";
 import { repoContext, type ReleaseRecord } from "./release-record.mts";
 import { Audit, PILOT, REPO_ROOT, execute, realSys, validate, type Sys } from "./sign-publish.mts";
 
@@ -52,7 +52,8 @@ function setup() {
   // Both images were built from that commit, and main says so.
   for (const t of record.targets) {
     t.awaiOs = git("rev-parse", "HEAD~0");
-    put(buildSourcePath(t.id, t.build), `${JSON.stringify({ schema: "awai.build-source.v1", target: t.id, build: t.build, awaiOs: t.awaiOs, inputsSha256: sourceInputs(t.id, t.awaiOs, gitHistory((a) => git(...a))) })}\n`);
+    put(buildSourcePath(t.id, t.build), `${JSON.stringify({ schema: "awai.build-source.v1", target: t.id, build: t.build, awaiOs: t.awaiOs, inputsSha256: sourceInputs(t.id, t.awaiOs, gitHistory((a) => git(...a))),
+      targetFilesSha256: "b".repeat(64), signing: { signedTargetFilesSha256: "c".repeat(64), otaFullSha256: t.artifacts.find((a) => a.role === "ota-full")!.sha256 } })}\n`);
   }
   land("builds");
 
@@ -353,4 +354,13 @@ test("a target whose source commit is not shown, is not published", async () => 
   assert.equal((await w.check()).decision, "allow-validate-only");
   w.edit(file, (b) => { b.awaiOs = null; b.why = "incremental build"; }); w.land("not shown");
   await refused(w, /second-target: the awai-os commit of build 1796450147 is not shown: incremental build/);
+});
+
+test("an archive of target-files is found by what is in it, not by its name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "target-files-")), zip = (name: string, ...entries: string[]) => {
+    const r = realSys.run("python3", ["-I", "-c", "import sys, zipfile\nwith zipfile.ZipFile(sys.argv[1], 'w') as z:\n for n in sys.argv[2:]: z.writestr(n, 'x' * 1000)", join(dir, name), ...entries]);
+    assert.equal(r.status, 0, r.stderr); return join(dir, name);
+  };
+  assert.equal(isTargetFiles(zip("7735hs-ota.zip", "SYSTEM/build.prop", "META/apkcerts.txt")), true);
+  assert.equal(isTargetFiles(zip("7735hs-ota2.zip", "payload.bin", "META-INF/com/android/metadata")), false);
 });

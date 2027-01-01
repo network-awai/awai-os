@@ -30,59 +30,55 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, Generic, Iterator, List, Mapping, Optional, Sequence, Tuple, Type, TypeVar
 
+from ._links import (
+    DirectedLink, LinkCardinality, LinkDescriptor, LinkTypeSpec, check_single_row_response,
+    collect_linked_rows_via_backend, format_link_query, link_aggregate_for_object_set, link_get_for_object_set,
+    link_page_for_object_set, list_local_linked_rows, pivot_local_rows, resolve_link, validate_link_page_args,
+    validate_primary_key,
+)
+from ._query import (
+    AggregateResponse, Aggregation, AggregationGroup, AggregationType, MetricResult, OrderBy, OrderDirection,
+    OrderField, OsdkError, coerce_order_by, compute_aggregations, parse_aggregate_response, sort_rows,
+    validate_aggregations, validate_order_by,
+)
+
 __all__ = [
-    "ActionConfig", "ActionMode", "ActionResponse", "ActionValidationError", "JournalBackend", "LoopbackBackend",
-    "MemoryBackend", "ObjectEdit", "OsdkError", "ParameterEvaluationResult", "ReturnEditsMode",
-    "ValidateActionResponse", "ValidateOnlyBackend", "ValidationResult",
+    "ActionConfig", "ActionMode", "ActionResponse", "ActionValidationError", "AggregateResponse", "Aggregation",
+    "AggregationGroup", "AggregationType", "DirectedLink", "JournalBackend", "LinkCardinality", "LinkDescriptor",
+    "LinkTypeSpec", "LoopbackBackend", "MemoryBackend", "MetricResult", "ObjectEdit", "OrderBy", "OrderDirection",
+    "OrderField", "OsdkError", "ParameterEvaluationResult", "ReturnEditsMode", "ValidateActionResponse",
+    "ValidateOnlyBackend", "ValidationResult",
 ]
 
 T = TypeVar("T", bound="OntologyObject")
 
 
 # ------------------------------------------------------------------------------------------------ errors
-
-
-class OsdkError(Exception):
-    """A refusal with a stable code (INVALID_ARGUMENT, NOT_FOUND, ALREADY_EXISTS, NON_LOOPBACK_REFUSED, ...)."""
-
-    def __init__(self, code: str, message: str):
-        super().__init__(f"{code}: {message}")
-        self.code = code
-
-
 class ActionValidationError(OsdkError):
     """An apply whose validation was INVALID (the @osdk/client ActionValidationError)."""
-
     def __init__(self, response: "ActionResponse"):
         failed = [name for name, p in response.validation.parameters.items() if p.result is ValidationResult.INVALID]
         failed += [c for c in response.validation.submission_criteria]
         super().__init__("ACTION_VALIDATION_FAILED", ", ".join(failed) or "invalid")
         self.response = response
 
-
 # ------------------------------------------------------------------------------------------------ action types
-
-
 class ActionMode(str, enum.Enum):
     VALIDATE_ONLY = "VALIDATE_ONLY"
     VALIDATE_AND_EXECUTE = "VALIDATE_AND_EXECUTE"
-
 
 class ReturnEditsMode(str, enum.Enum):
     NONE = "NONE"
     ALL = "ALL"
 
-
 class ValidationResult(str, enum.Enum):
     VALID = "VALID"
     INVALID = "INVALID"
-
 
 @dataclasses.dataclass(frozen=True)
 class ActionConfig:
     mode: ActionMode = ActionMode.VALIDATE_AND_EXECUTE
     return_edits: ReturnEditsMode = ReturnEditsMode.NONE
-
 
 @dataclasses.dataclass(frozen=True)
 class ParameterEvaluationResult:
@@ -90,13 +86,11 @@ class ParameterEvaluationResult:
     required: bool
     evaluated_constraints: Tuple[str, ...] = ()
 
-
 @dataclasses.dataclass(frozen=True)
 class ValidateActionResponse:
     result: ValidationResult
     submission_criteria: Tuple[str, ...]
     parameters: Mapping[str, ParameterEvaluationResult]
-
 
 @dataclasses.dataclass(frozen=True)
 class ObjectEdit:
@@ -104,22 +98,17 @@ class ObjectEdit:
     object_type: str
     primary_key: Any
 
-
 @dataclasses.dataclass(frozen=True)
 class ActionResponse:
     validation: ValidateActionResponse
     edits: Optional[Tuple[ObjectEdit, ...]] = None
 
-
 # ------------------------------------------------------------------------------------------------ specs
-
-
 @dataclasses.dataclass(frozen=True)
 class PropertySpec:
     api_name: str
     python_name: str
     type: str
-
 
 @dataclasses.dataclass(frozen=True)
 class ObjectTypeSpec:
@@ -127,13 +116,11 @@ class ObjectTypeSpec:
     primary_key: str
     title: str
     properties: Tuple[PropertySpec, ...]
-
     def property(self, api_name: str) -> PropertySpec:
         for p in self.properties:
             if p.api_name == api_name:
                 return p
         raise OsdkError("UNKNOWN_PROPERTY", f"{self.api_name}.{api_name}")
-
 
 @dataclasses.dataclass(frozen=True)
 class ParameterSpec:
@@ -143,7 +130,6 @@ class ParameterSpec:
     required: bool
     object_type: Optional[str] = None  # objectReference target, or interface for interfaceReference
 
-
 @dataclasses.dataclass(frozen=True)
 class RuleSpec:
     kind: str  # addObject | modifyObject | modifyInterface
@@ -152,13 +138,11 @@ class RuleSpec:
     primary_key: Optional[str]  # the object type's primary key property (None for modifyInterface)
     values: Tuple[Tuple[str, str], ...]  # (property api name, parameter api name)
 
-
 @dataclasses.dataclass(frozen=True)
 class ActionTypeSpec:
     api_name: str
     parameters: Tuple[ParameterSpec, ...]
     rules: Tuple[RuleSpec, ...]
-
 
 # ------------------------------------------------------------------------------------------------ values
 
@@ -265,13 +249,10 @@ class Filter:
 
     def __and__(self, other: "Filter") -> "Filter":
         return Filter({"type": "and", "value": [self.wire, other.wire]})
-
     def __or__(self, other: "Filter") -> "Filter":
         return Filter({"type": "or", "value": [self.wire, other.wire]})
-
     def __invert__(self) -> "Filter":
         return Filter({"type": "not", "value": self.wire})
-
     def matches(self, row: Mapping[str, Any]) -> bool:
         return _matches(self.wire, row)
 
@@ -312,25 +293,22 @@ class PropertyDescriptor:
 
     def __eq__(self, value: Any) -> Filter:  # type: ignore[override]
         return self._f("eq", value)
-
     def __ne__(self, value: Any) -> Filter:  # type: ignore[override]
         return ~self._f("eq", value)
-
     def __lt__(self, value: Any) -> Filter:
         return self._f("lt", value)
-
     def __gt__(self, value: Any) -> Filter:
         return self._f("gt", value)
-
     def __le__(self, value: Any) -> Filter:
         return self._f("lte", value)
-
     def __ge__(self, value: Any) -> Filter:
         return self._f("gte", value)
-
     def is_null(self, value: bool = True) -> Filter:
         return Filter({"type": "isNull", "field": self.api_name, "value": bool(value)})
-
+    def asc(self) -> OrderField:
+        return OrderField(self.api_name, OrderDirection.ASC)
+    def desc(self) -> OrderField:
+        return OrderField(self.api_name, OrderDirection.DESC)
     __hash__ = object.__hash__
 
 
@@ -342,28 +320,100 @@ class _Count:
         return sum(1 for _ in self._set.iterate())
 
 
-class ObjectSet(Generic[T]):
-    """client.ontology.objects.<Type>: get, where, iterate, take, page, count().compute()."""
+class _AggregateQuery:
+    def __init__(self, object_set: "ObjectSet[Any]", aggregations: Tuple[Aggregation, ...]):
+        self._set = object_set
+        self._aggregations = aggregations
 
-    def __init__(self, client: "FoundryClientBase", cls: Type[T], where: Optional[Filter] = None):
-        self._client, self._cls, self._where = client, cls, where
+    def compute(self) -> AggregateResponse:
+        if self._set._link_binding is not None or self._set._pivot_source is not None:
+            return link_aggregate_for_object_set(self._set, Filter, self._aggregations)
+        spec = self._set._cls.__ontology_object_type__
+        where = self._set._where.wire if self._set._where else None
+        return self._set._client._backend.aggregate(self._set._client, spec, where, self._aggregations)
+
+
+class _MetricQuery:
+    def __init__(self, object_set: "ObjectSet[Any]", aggregation: Aggregation):
+        self._set = object_set
+        self._aggregation = aggregation
+
+    def compute(self) -> Any:
+        assert self._aggregation.name is not None
+        return self._set.aggregate(self._aggregation).compute().metric(self._aggregation.name)
+
+
+class ObjectSet(Generic[T]):
+    """client.ontology.objects.<Type>: get, where, order_by, pivot_to, list_linked, iterate, take, page, count, aggregate."""
+
+    def __init__(self, client: "FoundryClientBase", cls: Type[T], where: Optional[Filter] = None,
+                 order_by: Optional[OrderBy] = None, _link_binding: Optional[Tuple[ObjectTypeSpec, Any, DirectedLink]] = None,
+                 _pivot_source: Optional[Tuple["ObjectSet[Any]", DirectedLink]] = None):
+        self._client, self._cls, self._where, self._order_by = client, cls, where, order_by
+        self._link_binding, self._pivot_source = _link_binding, _pivot_source
+
+    def _pivot_rows(self, source_set: "ObjectSet[Any]", directed: DirectedLink) -> List[Dict[str, Any]]:
+        if isinstance(self._client._backend, MemoryBackend):
+            source_rows = source_set._materialize_rows()
+            return pivot_local_rows(lambda t: self._client._backend._table(self._client, t), directed, source_rows)
+        return collect_linked_rows_via_backend(
+            self._client, source_set._cls.__ontology_object_type__, directed, source_set._materialize_rows(),
+        )
+
+    def _materialize_rows(self) -> List[Dict[str, Any]]:
+        out: List[Dict[str, Any]] = []
+        token: Optional[str] = None
+        while True:
+            rows, token = self._raw_page(1000, token)
+            out.extend(rows)
+            if not token:
+                return out
+
+    def _raw_page(self, page_size: int, page_token: Optional[str]) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        if self._link_binding is not None or self._pivot_source is not None:
+            return link_page_for_object_set(self, Filter, page_size, page_token)
+        spec = self._cls.__ontology_object_type__
+        return self._client._backend.search(
+            self._client, spec, self._where.wire if self._where else None, page_size, page_token, self._order_by)
 
     def get(self, primary_key: Any) -> T:
         spec = self._cls.__ontology_object_type__
-        row = self._client._backend.get_object(self._client, spec, to_wire(primary_key))
+        pk = validate_primary_key(spec.api_name, to_wire(primary_key))
+        row = (link_get_for_object_set(self, pk) if self._link_binding is not None or self._pivot_source is not None
+               else self._client._backend.get_object(self._client, spec, pk))
         if row is None:
-            raise OsdkError("OBJECT_NOT_FOUND", f"{spec.api_name} {primary_key}")
+            raise OsdkError("OBJECT_NOT_FOUND", f"{spec.api_name} {pk}")
         return self._cls.from_dict(row)
 
     def where(self, *filters: Filter) -> "ObjectSet[T]":
         clause = self._where
         for f in filters:
             clause = f if clause is None else clause & f
-        return ObjectSet(self._client, self._cls, clause)
+        return ObjectSet(self._client, self._cls, clause, self._order_by, self._link_binding, self._pivot_source)
+
+    def order_by(self, *fields: Any) -> "ObjectSet[T]":
+        spec = self._cls.__ontology_object_type__
+        combined = coerce_order_by(self._order_by, fields)
+        validate_order_by(spec, combined)
+        return ObjectSet(self._client, self._cls, self._where, combined, self._link_binding, self._pivot_source)
+
+    def pivot_to(self, link: Any) -> "ObjectSet[Any]":
+        src = self._cls.__ontology_object_type__.api_name
+        directed = resolve_link(self._client._link_types, self._client._object_types, src, link)
+        return ObjectSet(self._client, self._client._classes[directed.target_type], _pivot_source=(self, directed))
+
+    def list_linked(self, primary_key: Any, link: Any, page_size: int = 100,
+                    page_token: Optional[str] = None) -> Tuple[List[Any], Optional[str]]:
+        src_spec = self._cls.__ontology_object_type__
+        directed = resolve_link(self._client._link_types, self._client._object_types, src_spec.api_name, link)
+        pk = validate_primary_key(src_spec.api_name, to_wire(primary_key))
+        rows, token = self._client._backend.list_linked_objects(
+            self._client, src_spec, pk, directed.api_name, page_size, page_token, directed.target_type)
+        target_cls = self._client._classes[directed.target_type]
+        return [target_cls.from_dict(r) for r in rows], token
 
     def page(self, page_size: int = 100, page_token: Optional[str] = None) -> Tuple[List[T], Optional[str]]:
-        spec = self._cls.__ontology_object_type__
-        rows, token = self._client._backend.search(self._client, spec, self._where.wire if self._where else None, page_size, page_token)
+        rows, token = self._raw_page(page_size, page_token)
         return [self._cls.from_dict(r) for r in rows], token
 
     def iterate(self) -> Iterator[T]:
@@ -384,6 +434,23 @@ class ObjectSet(Generic[T]):
 
     def count(self) -> _Count:
         return _Count(self)
+
+    def aggregate(self, *aggregations: Aggregation) -> _AggregateQuery:
+        spec = self._cls.__ontology_object_type__
+        return _AggregateQuery(self, validate_aggregations(spec, aggregations))
+
+    def _metric(self, agg: Aggregation) -> _MetricQuery:
+        return _MetricQuery(self, validate_aggregations(self._cls.__ontology_object_type__, (agg,))[0])
+    def min(self, prop: Any) -> _MetricQuery:
+        return self._metric(Aggregation.min(prop))
+    def max(self, prop: Any) -> _MetricQuery:
+        return self._metric(Aggregation.max(prop))
+    def sum(self, prop: Any) -> _MetricQuery:
+        return self._metric(Aggregation.sum(prop))
+    def avg(self, prop: Any) -> _MetricQuery:
+        return self._metric(Aggregation.avg(prop))
+    def exact_distinct(self, prop: Any) -> _MetricQuery:
+        return self._metric(Aggregation.exact_distinct(prop))
 
 
 # ------------------------------------------------------------------------------------------------ validation
@@ -429,11 +496,17 @@ def validate_action(spec: ActionTypeSpec, params: Mapping[str, Any],
 class Backend:
     def get_object(self, client: "FoundryClientBase", spec: ObjectTypeSpec, pk: Any) -> Optional[Dict[str, Any]]:
         raise NotImplementedError
-
     def search(self, client: "FoundryClientBase", spec: ObjectTypeSpec, where: Optional[Dict[str, Any]],
-               page_size: int, page_token: Optional[str]) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+               page_size: int, page_token: Optional[str],
+               order_by: Optional[OrderBy] = None) -> Tuple[List[Dict[str, Any]], Optional[str]]:
         raise NotImplementedError
-
+    def aggregate(self, client: "FoundryClientBase", spec: ObjectTypeSpec, where: Optional[Dict[str, Any]],
+                  aggregations: Sequence[Aggregation]) -> AggregateResponse:
+        raise NotImplementedError
+    def list_linked_objects(self, client: "FoundryClientBase", source_spec: ObjectTypeSpec, source_pk: Any,
+                            link_api_name: str, page_size: int, page_token: Optional[str],
+                            expected_target_type: Optional[str] = None) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        raise NotImplementedError
     def apply_action(self, client: "FoundryClientBase", spec: ActionTypeSpec, params: Dict[str, Any],
                      config: ActionConfig) -> ActionResponse:
         raise NotImplementedError
@@ -462,13 +535,28 @@ class MemoryBackend(Backend):
         row = self._table(client, spec.api_name).get(pk)
         return dict(row) if row is not None else None
 
-    def search(self, client, spec, where, page_size, page_token):
+    def search(self, client, spec, where, page_size, page_token, order_by=None):
+        validate_order_by(spec, order_by)
         rows = [dict(r) for _, r in sorted(self._table(client, spec.api_name).items())]
         if where is not None:
             rows = [r for r in rows if _matches(where, r)]
+        if order_by is not None:
+            rows = sort_rows(spec, rows, order_by)
         start = int(page_token or 0)
         end = start + max(1, page_size)
         return rows[start:end], (str(end) if end < len(rows) else None)
+
+    def aggregate(self, client, spec, where, aggregations):
+        items = validate_aggregations(spec, aggregations)
+        rows = [dict(r) for _, r in sorted(self._table(client, spec.api_name).items())]
+        if where is not None:
+            rows = [r for r in rows if _matches(where, r)]
+        return compute_aggregations(spec, rows, items)
+
+    def list_linked_objects(self, client, source_spec, source_pk, link_api_name, page_size, page_token,
+                            expected_target_type=None):
+        directed = resolve_link(client._link_types, client._object_types, source_spec.api_name, link_api_name, expected_target_type)
+        return list_local_linked_rows(lambda t: self._table(client, t), directed, source_pk, page_size, page_token)
 
     def _record(self, spec: ActionTypeSpec, params: Dict[str, Any]) -> None:
         """Hook for JournalBackend: called after an executed action, before the store changes."""
@@ -503,15 +591,15 @@ def _apply_rules(store: Dict[str, Dict[str, Dict[str, Any]]], spec: ActionTypeSp
 
 
 class ValidateOnlyBackend(Backend):
-    """Checks parameter types, required flags and rule shapes without a store, for programs that do not hold the
-    objects (fleet-ops host programs on gad): existence is judged where the objects live. Nothing executes."""
-
+    """Checks parameter types, required flags and rule shapes without a store (host programs on gad). Nothing executes."""
     def get_object(self, client, spec, pk):
         raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
-
-    def search(self, client, spec, where, page_size, page_token):
+    def search(self, client, spec, where, page_size, page_token, order_by=None):
         raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
-
+    def aggregate(self, client, spec, where, aggregations):
+        raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
+    def list_linked_objects(self, client, source_spec, source_pk, link_api_name, page_size, page_token, expected_target_type=None):
+        raise OsdkError("NO_STORE", "ValidateOnlyBackend holds no objects")
     def apply_action(self, client, spec, params, config):
         if config.mode is not ActionMode.VALIDATE_ONLY:
             raise OsdkError("VALIDATE_ONLY", f"{spec.api_name}: this backend only validates")
@@ -606,14 +694,39 @@ class LoopbackBackend(Backend):
         q = urllib.parse.quote
         return self._call("GET", f"/api/v2/ontologies/{self._rid(client)}/objects/{q(spec.api_name, safe='')}/{q(str(pk), safe='')}")
 
-    def search(self, client, spec, where, page_size, page_token):
+    def search(self, client, spec, where, page_size, page_token, order_by=None):
+        validate_order_by(spec, order_by)
         body: Dict[str, Any] = {"pageSize": page_size}
         if where is not None:
             body["where"] = where
+        if order_by is not None:
+            body["orderBy"] = order_by.to_wire()
         if page_token:
             body["pageToken"] = page_token
         out = self._call("POST", f"/api/v2/ontologies/{self._rid(client)}/objects/{urllib.parse.quote(spec.api_name, safe='')}/search", body) or {}
         return list(out.get("data", [])), out.get("nextPageToken")
+
+    def aggregate(self, client, spec, where, aggregations):
+        items = validate_aggregations(spec, aggregations)
+        body: Dict[str, Any] = {"aggregation": [a.to_wire() for a in items]}
+        if where is not None:
+            body["where"] = where
+        out = self._call("POST", f"/api/v2/ontologies/{self._rid(client)}/objects/{urllib.parse.quote(spec.api_name, safe='')}/aggregate", body) or {}
+        return parse_aggregate_response(spec, out, items)
+
+    def list_linked_objects(self, client, source_spec, source_pk, link_api_name, page_size, page_token,
+                            expected_target_type=None):
+        directed = resolve_link(client._link_types, client._object_types, source_spec.api_name, link_api_name, expected_target_type)
+        pk = validate_primary_key(source_spec.api_name, source_pk)
+        query = format_link_query(page_size, page_token)
+        q = urllib.parse.quote
+        path = f"/api/v2/ontologies/{self._rid(client)}/objects/{q(source_spec.api_name, safe='')}/{q(str(pk), safe='')}/links/{q(directed.api_name, safe='')}?{query}"
+        out = self._call("GET", path)
+        if out is None:
+            return [], None
+        rows = list(out.get("data", [])) if isinstance(out, dict) and isinstance(out.get("data"), list) else []
+        check_single_row_response(directed, rows)
+        return rows, (out.get("nextPageToken") if isinstance(out, dict) else None)
 
     def apply_action(self, client, spec, params, config):
         local = validate_action(spec, params, None)
@@ -635,20 +748,15 @@ class LoopbackBackend(Backend):
 
 
 # ------------------------------------------------------------------------------------------------ client
-
-
 class ObjectsBase:
     def __init__(self, client: "FoundryClientBase"):
         self._client = client
-
     def _set(self, cls: Type[T]) -> ObjectSet[T]:
         return ObjectSet(self._client, cls)
-
 
 class ActionsBase:
     def __init__(self, client: "FoundryClientBase"):
         self._client = client
-
     def _apply(self, api_name: str, params: Mapping[str, Any], action_config: Optional[ActionConfig]) -> ActionResponse:
         spec = self._client._action_types[api_name]
         wire = {k: to_wire(v) for k, v in params.items() if v is not None}
@@ -658,12 +766,22 @@ class ActionsBase:
             raise ActionValidationError(response)
         return response
 
-
 class FoundryClientBase:
     def __init__(self, backend: Optional[Backend], ontology_api_name: str, object_types: Sequence[ObjectTypeSpec],
-                 classes: Mapping[str, Type[OntologyObject]], action_types: Sequence[ActionTypeSpec]):
+                 classes: Mapping[str, Type[OntologyObject]], action_types: Sequence[ActionTypeSpec],
+                 link_types: Sequence[LinkTypeSpec] = ()):
         self._backend = backend if backend is not None else MemoryBackend()
         self._ontology_api_name = ontology_api_name
         self._object_types = {t.api_name: t for t in object_types}
         self._classes = dict(classes)
         self._action_types = {a.api_name: a for a in action_types}
+        self._link_types = {lt.id: lt for lt in link_types}
+    def _linked_set(self, source_type: str, pk_or_obj: Any, link_api_name: str) -> ObjectSet[Any]:
+        directed = resolve_link(self._link_types, self._object_types, source_type, link_api_name)
+        pk = validate_primary_key(source_type, to_wire(pk_or_obj))
+        return ObjectSet(self, self._classes[directed.target_type], _link_binding=(self._object_types[source_type], pk, directed))
+    def _linked_one(self, source_type: str, pk_or_obj: Any, link_api_name: str) -> Optional[Any]:
+        directed = resolve_link(self._link_types, self._object_types, source_type, link_api_name)
+        pk = validate_primary_key(source_type, to_wire(pk_or_obj))
+        rows, _ = self._backend.list_linked_objects(self, self._object_types[source_type], pk, directed.api_name, 1, None, directed.target_type)
+        return self._classes[directed.target_type].from_dict(rows[0]) if rows else None

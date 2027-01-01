@@ -121,7 +121,8 @@ negative control. Synthetic data only.
 - **Screen:** `InferenceRequestActivity` sets `FLAG_SECURE` on its own window and on the confirmation
   dialog's window, and turns off its Recents snapshot. The prompt excerpt stays out of screenshots, screen
   recording and the Recents thumbnail.
-- **Errors and logs:** the inference path logs nothing. Errors leave only as a fixed code from
+- **Errors and logs:** the inference path logs nothing. (`CpuLibrary` is not on it: when the engine is loaded it
+  writes one of three fixed sentences, which CPU library the text engine uses.) Errors leave only as a fixed code from
   `ErrorCodes.kt`; an exception's message is compared with that list, never passed on. The JNI entry
   points catch every C++ exception, so a failed request does not reach `std::terminate` (whose message
   goes to logcat and the tombstone). The image engine no longer writes to logcat either.
@@ -130,7 +131,7 @@ negative control. Synthetic data only.
   path's PNG/JSON files have a deletion and retention rule (privacy review §4 item 8).
 - **Lint:** `scripts/phi-path-lint.mts` (test: `test/phi-path.test.mts`) fails on Android logging,
   `console.*`, printing, network APIs (java.net, OkHttp, sockets, fetch, sendBeacon, std::net …) and
-  non-fixed error text in the 15 files the prompt passes through, from `packages/awai-inference` to the
+  non-fixed error text in the files the prompt passes through, from `packages/awai-inference` to the
   JNI engines. A new source file in those directories fails the lint until it is listed in `FILES` or,
   with a reason, in `NOT_ON_PATH`.
 - **Native libraries:** `scripts/build-native.py` builds the text engine reproducibly (host paths mapped
@@ -141,6 +142,12 @@ negative control. Synthetic data only.
   unchanged, so an APK carries the pinned bytes. The image engine (`libawai_diffusion.so`,
   `scripts/build-image-native.py`) is pinned under `imageEngine`: it may be absent, but must match when
   present. A change to `native/` needs a Linux rebuild and new pins in the same PR.
+- **Two CPU libraries (x86_64):** `libggml-cpu.so` runs on every CPU that Android supports.
+  `libggml-cpu-fast.so` is the same code built for AVX2, FMA, F16C and BMI2. When the engine is loaded,
+  `native/cpu_library.cpp` asks the CPU, loads the fast one from the folder of the engine's own library
+  and nowhere else, and only then puts the plain one away. A CPU without AVX2, or a fast library that
+  does not load, leaves the plain one in use. arm64 has one library, as before.
+  `test/engine/check.mts` checks all of this on a virtual device.
 - **No INTERNET:** this app's merged manifest requests no `android.permission.INTERNET`.
   `scripts/check-release.py --no-internet APK` (any build type; the operator lane `ci/android/run.mjs` runs it),
   `--merged-manifest XML` (Gradle's merged manifest), `--apk` (release) and `--source` check it. The negative
@@ -231,9 +238,9 @@ Each catalog model can be downloaded from Hugging Face. The canonical client-run
 
 ## All devices (stage 5, AWAI-3377)
 
-> Since the INTERNET split, the pinned-device reads run in Murakumo Net; this app shows only this device. `test/live-devices-5.mjs` must be moved to Murakumo Net before it is run again.
+> Since the INTERNET split, the pinned-device reads run in Murakumo Net; this app shows only this device. `test/live-devices-5.mjs` must be moved to Murakumo Net before it is run again, with a device list of its own.
 
-The All devices section lists this device and every owner-pinned device in `devices.json` (id, kind, HTTPS origin, raw Ed25519 public key). The build validates the file and ships it as a module. Each pinned device adds one usage read to the client descriptor, and its origin to the CSP.
+The All devices section lists this device and every owner-pinned device in `devices.json` (id, kind, HTTPS origin, raw Ed25519 public key). The build validates the file and ships it as a module. The file is empty: the app is the same for everyone, so a device is added by the person who owns it, and the field for that is still to come. Each pinned device adds one usage read to the client descriptor, and its origin to the CSP.
 
 - **Reading:** "Read reports" asks for the canonical consent once per device. Deny sends nothing. The phone then reads `GET /v1/murakumo/usage` over the device's tailnet HTTPS route (Tailscale Serve to the node's loopback reporter). The response is capped at 16 KiB.
 - **Trust:** a report is shown only when its signature verifies against the pinned key and it names the pinned device and kind (`client/usage-report.js`). Otherwise the card says why and shows nothing from it. WebCrypto Ed25519 is used where the WebView has it. Chrome 124, in the Android 15 image, does not, so `client/ed25519.js` checks RFC 8032 in BigInt instead. It is tested against the RFC vectors and against node.
@@ -241,7 +248,7 @@ The All devices section lists this device and every owner-pinned device in `devi
 - **Mac nodes:** the reporter and its operator steps are in [`node/README.md`](node/README.md).
 - No read starts inference anywhere, and nothing but the request leaves the phone.
 
-`test/live-devices-5.mjs` runs the APK on an emulator this run owns and reads benjamin over the tailnet. Evidence: [`docs/evidence/murakumo-devices-5-20261118.json`](../../docs/evidence/murakumo-devices-5-20261118.json), 11/11, with [the phone screen](../../docs/evidence/murakumo-devices-5-20261118-phone.png).
+`test/live-devices-5.mjs` runs the APK on an emulator this run owns and reads one node over the tailnet (`--device`, `--origin`). Evidence: [`docs/evidence/murakumo-devices-5-20261118.json`](../../docs/evidence/murakumo-devices-5-20261118.json), 11/11, with [the phone screen](../../docs/evidence/murakumo-devices-5-20261118-phone.png).
 
 - Deny sends no request to the reporter.
 - Allow shows the signed report: model, RAM, CPU, GPU and disk.

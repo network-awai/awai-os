@@ -32,8 +32,24 @@ States of the settings dialog since 2026-12-25:
 | Remove | confirmation names what is erased and that apps are limited until the next declaration | Remove, Cancel |
 | Screen lock refused | unchanged, dialog stays open | Save, Remove age group |
 
-These states are not in Figma yet: the account used for this work can only view
-the file.
+States added on 2027-01-01, for a PC that is slow or was just restarted:
+
+| State | What the person sees | Actions |
+| --- | --- | --- |
+| Settings open, the account is still being checked (longer than 0.5 s) | "Reading your account settings…" | Close |
+| Saving | "Saving…"; Home waits up to 20 s and tries once more by itself | Save is off until it ends |
+| The check did not end in time | nothing was saved, keep the device unlocked and press Save again; the choice stays | Save, Cancel |
+| An app is tapped and the record is not read yet | Home is still reading; the app opens when it is done | Close |
+| The record could not be read | the age group is unchanged, keep the device unlocked | Try again, Close |
+| The account link has ended | the link has ended, link again | Link account, Close |
+| Linking on a PC whose own browser is still closed | the QR code at once, no "approve in this device's browser" | Set up later |
+
+On a PC the account settings open right after the account is linked, before the
+rest of the setup. An account link lasts 30 days. The record of the age group
+stays when the link ends, and counts again after the same account is linked.
+
+The states since 2026-12-25 are not in Figma yet: the account used for this work
+can only view the file, and cannot make a new one.
 
 The Figma proposal covers phone and PC/tablet setup, returning accounts,
 settings, retry and the storage disclosure. [AwaiSpec proposal](https://www.figma.com/design/umqCqP5KSjLWh9fhCI1HaN?node-id=932-415) · [Disclosure](https://www.figma.com/design/umqCqP5KSjLWh9fhCI1HaN?node-id=933-441).
@@ -87,7 +103,10 @@ does not change the first row. A closed app is explained in one sentence, with a
 button to the account settings when declaring the age group helps. Home holds the
 declared group in memory only, forgets it before the record or the linked account
 changes, and reads it again before it refuses anybody. An unknown value opens
-nothing. The classes are the rows of `android/home/reviewed-age-classes.json`. Each
+nothing. Android keeps the record closed until the first unlock after a start, so
+Home reads it at that unlock. An app that was tapped before the answer was there
+opens when the answer allows it, at most 45 seconds later and only while the
+device is unlocked. The classes are the rows of `android/home/reviewed-age-classes.json`. Each
 row is a proposal (`approval: null`) and changes nothing until the owner approves
 it in AWAI-181.
 
@@ -100,11 +119,9 @@ approval when Home has a different signer. The agenda preview also requires
 Android's existing signature permission `READ_AGENDA`. Home omits the preview
 when Android denies that permission.
 
-A full build pins the calendar artifact it just built. A separately signed
-Home build accepts an already reviewed Yotei artifact through
-`--approved-yotei SHA256=APK`. The build checks its exact bytes, signer,
-package, version and offline permission surface. Use the final signed
-artifact's digest for new approvals. Store verifies the exact bundled
+Every build of Home and of the Store carries the reviewed list `reviewed-calendar-approvals.json` from Home's sources,
+because each of them checks the calendar before it opens it.
+Use the final signed artifact's digest for new approvals. Store verifies the exact bundled
 version, digest, size and signer against its signed catalog and checks the
 actual APK requests no permissions. Ordinary Android apps outside the Store
 catalog retain the existing launcher path.

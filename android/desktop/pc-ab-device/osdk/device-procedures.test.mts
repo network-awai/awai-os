@@ -3,13 +3,16 @@
 // procedures. Fakes only: nothing here reaches adb, a device, the network or an OSDK server.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { seed, type DeviceSeed } from "./device-ops.mts";
+import { classOf } from "./adb-serial.mts";
+import type { CometBackend } from "./comet.mts";
+import { adbPort, execute as executeAction, seed, validate as validateAction, type DevicePort, type DeviceSeed } from "./device-ops.mts";
 import {
-  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, STANDARD_APP_PACKAGES, assessHomeRoleMigration, classOf, cli, execute, parseWagaraOverlays, realPort, runFunction, validate,
+  DEVICE_PROCEDURE_NAMES, INSTALLER_AUTORUNS, PROCEDURES, REPO_ROOT, STANDARD_APP_PACKAGES, assessHomeRoleMigration, cli, execute, parseWagaraOverlays, realPort, runFunction, validate,
   type ProcedurePort, type Step,
 } from "./device-procedures.mts";
 import { FleetError, Journal, act, main as fleetMain, type Writer } from "./fleet-ops.mts";
@@ -58,7 +61,7 @@ test("serial classes: emulator, loopback VM, and everything else is a device", (
   assert.equal(classOf("127.0.0.1:15585"), "local-vm");
   assert.equal(classOf("localhost:6520"), "local-vm");
   assert.equal(classOf("10.77.0.2:5555"), "device");
-  assert.equal(classOf("LXYMQR720265220"), "device");
+  assert.equal(classOf("MADEUPSERIAL0042"), "device");
 });
 
 test("a Function on an unregistered device serial is refused before any command runs", () => {
@@ -150,6 +153,54 @@ test("targets and parameters fail closed", async () => {
   await refused("device-ontology-probe-build", "emulator-5554", {}, /target-class-not-allowed:emulator/);
   await refused("home-role", "emulator-5554", {}, /read-only-procedure-is-a-function/);
   await refused("no-such", "emulator-5554", {}, /unknown-procedure/);
+});
+
+test("a hardware serial is recorded only as sha256; VM serials and network endpoints stay readable", async () => {
+  const w = await withDevice(), ctx = { writer: w, port: fakePort([]), now: () => at(1), history: w.dir };
+  const serial = "MADEUPSERIAL0042";
+  for (const [s, device] of [[serial, undefined], [serial, DEVICE], [`adb-${serial}-AbCdEf._adb-tls-connect._tcp`, DEVICE]] as const) {
+    const v = await validate(ctx, "store-scheduler-instrumentation", s, device, { api: "33" });
+    assert.equal(v.decision, "fail-closed-block");
+    assert.equal(JSON.stringify(v).includes(serial), false, "result");
+  }
+  const journal = readFileSync(w.journal.file, "utf8");
+  assert.equal(journal.includes(serial), false, "journal");
+  assert.ok(journal.includes(`sha256:${createHash("sha256").update(serial).digest("hex")}`));
+  assert.throws(() => runFunction(ctx, "home-role", serial, DEVICE, {}), (e: Error) => !e.message.includes(serial));
+  await validate(ctx, "store-install-permission", "emulator-5554", undefined, {});
+  assert.ok(readFileSync(w.journal.file, "utf8").includes("emulator:emulator-5554"));
+});
+
+test("a failed input of a credential leaves no trace of the value in the result or the journal", async () => {
+  // The real adb port, with a program in place of adb that fails, and a made-up value.
+  const dir = mkdtempSync(path.join(tmpdir(), "adb-fails-")), made = "8642097531", before = process.env.AWAI_ADB;
+  writeFileSync(path.join(dir, "adb"), `#!${process.execPath}\nconsole.error(process.argv.join(" ")); process.exit(1);\n`, { mode: 0o755 });
+  process.env.AWAI_ADB = path.join(dir, "adb");
+  try {
+    let text = "";
+    try { text = JSON.stringify(adbPort.inputText("192.0.2.10:5555", made)); } catch (error) { text = String((error as Error).message); }
+    assert.equal(text.includes(made), false, "the adb port repeats the value");
+    assert.match(text, /"ok":false/);
+  } finally { if (before === undefined) delete process.env.AWAI_ADB; else process.env.AWAI_ADB = before; }
+  // Both ways to send it, with a transport whose error repeats what it was given. Only true or false is asserted, so a failure prints no value.
+  for (const via of ["adb", "comet"] as const) {
+    const w = await withDevice();
+    await act(w, "update-control-path", { pathId: `${DEVICE}.comet-hid`, availability: "confirmed", observedAt: T0, endpoint: "glkvm.local" });
+    let given = "";
+    const fail = (v: string): never => { given = v; throw new Error(`command failed: type ${v}`); };
+    const port = {
+      mdnsServices: () => [], userState: () => ({ ok: true, state: "RUNNING_LOCKED", detail: "" }), inputKey: () => ({ ok: true, detail: "key" }), inputText: (_e: string, v: string) => fail(v),
+      windowState: () => ({ ok: true, keyguardShowing: true, screenOn: true, detail: "" }),
+    } as unknown as DevicePort;
+    const comet = { info: () => ({ reachable: true, hidOnline: true, keyboardOnline: true, atxEnabled: false, detail: "" }), wake: () => {}, key: () => {}, snapshot: () => "a".repeat(64), type: fail } as unknown as CometBackend;
+    const ctx = { writer: w, port, comet, now: () => at(1), sleep: () => {}, evidenceDir: dir } as unknown as Parameters<typeof executeAction>[0];
+    const v = await validateAction(ctx, "unlock-device", DEVICE, { runId: `leak-${via}`, params: { via } });
+    let out = "";
+    try { out = JSON.stringify(await executeAction(ctx, `leak-${via}`, v.receipt, "x")); } catch (error) { out = String(error); }
+    assert.equal(given.length > 0, true, `${via}: the credential step ran`);
+    assert.equal(out.includes(`type ${given}`), false, `${via}: result`);
+    assert.equal(readFileSync(w.journal.file, "utf8").includes(`type ${given}`), false, `${via}: journal`);
+  }
 });
 
 test("a state-changing procedure on a device refuses while update_engine is not idle (an OTA is being applied)", async () => {

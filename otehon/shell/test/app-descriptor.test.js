@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { clientRuntimeProblems } from "../vendor/kotoba-client-runtime.js";
-import { chatOperation } from "../src/bot-chat-contract.js";
+import { CHAT_ORIGIN, chatOperation } from "../src/bot-chat-contract.js";
 import { createEgovHostBroker } from "../src/egov-host.js";
 import { createSaifuHostBroker } from "../src/saifu-host.js";
 import {
@@ -151,7 +151,7 @@ test("unknown operation names fail closed at broker and host boundaries", async 
       null,
     ]) {
       await assert.rejects(
-        broker.invoke(selector, { input: "https://21mbp.tail110d8b.ts.net:8443/v1/bot-chat/turn", init: { method: "POST" } }),
+        broker.invoke(selector, { input: CHAT_ORIGIN + "/v1/bot-chat/turn", init: { method: "POST" } }),
         /not eligible and supported/,
       );
     }
@@ -207,7 +207,7 @@ test("time-bounded legacy alias bridge routes strictly through identical authori
     );
 
     // 2) Both canonical and legacy invocations pass through the identical endpoint validator.
-    const badEndpointPayload = { input: "https://21mbp.tail110d8b.ts.net:8443/v1/bot-chat/wrong", init: { method: "POST" } };
+    const badEndpointPayload = { input: CHAT_ORIGIN + "/v1/bot-chat/wrong", init: { method: "POST" } };
     await assert.rejects(
       narrowedBroker.invoke(canonicalReq, badEndpointPayload),
       /request does not match declared service method\/path\/query/,
@@ -233,7 +233,7 @@ test("time-bounded legacy alias bridge routes strictly through identical authori
     globalThis.fetch = async () => { fetchCalls++; throw new Error("unexpected-fetch"); };
     try {
       const validPayload = {
-        input: "https://21mbp.tail110d8b.ts.net:8443/v1/bot-chat/turn",
+        input: CHAT_ORIGIN + "/v1/bot-chat/turn",
         init: { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
       };
       await assert.rejects(narrowedBroker.invoke(canonicalReq, validPayload), /not approved/);

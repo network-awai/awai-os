@@ -26,6 +26,10 @@ stager_path = ROOT / "android/desktop/mainline-standard-apps/stage-standard-apps
 spec = spec_from_file_location("standard_app_stager", stager_path)
 stager = module_from_spec(spec)
 spec.loader.exec_module(stager)
+import sys
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from product_apps import validate_release_pins
 
 
 def stage(source, build_tools, store_trust, repository, earliest, latest, revision,
@@ -44,8 +48,7 @@ def stage(source, build_tools, store_trust, repository, earliest, latest, revisi
     if receipt.resolve() != receipt:
         raise ValueError("symlinked standard app receipt")
     pins = stager.load_lock(receipt)
-    if {pin["id"] for pin in pins} != set(stager.APPS):
-        raise ValueError("all six verified standard APKs are required for this product stage")
+    validate_release_pins(pins)
     for pin in pins:
         expected = STANDARD_APPS / (stager.APPS[pin["id"]][1] + ".apk")
         apk = source / expected

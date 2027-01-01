@@ -153,6 +153,27 @@ The result is `results.json` in the evidence folder: `complete` only with steps 
   is needed twice: over the published Hozon and over the published Drive (its old ID). The entries of the plan are
   `network.awai.hozon/over-published`, `…/from-old-id`, `…/from-old-id-through-published` and `…/over-published-700ms`.
   An OS image asks for the same: `stage-target-files` takes these results as `updateChecks`.
+- `netLog: true` turns on WebView's own network log for the app. `webLog` has one record per start: every request with its
+  address, the servers looked up, and `typedSent`, the typed texts found in the bytes sent (plain, UTF-16 or base64). No log: `no-web-log`.
+- `network.otherHosts` lists what everybody else on the device connected to in the same time, for example the system.
+- `open` starts the app with a web address, as a link from another app does. `screenLock: true` sets a screen lock for that app.
+- `into` names the field a text goes into. `beside` names a button in the same row: an older WebView gives the field no label, and then the
+  field left of that button is taken.
+- Each run has its device for itself (`cuttlefish-own.mts`, AWAI-5076). It takes a lock for its number, keeps the sockets of the device in
+  its own folder and at the end stops only what it started. A number that another run or another session uses is refused. gad has taps
+  for the numbers 1 to 10.
+- `filler` names a service of an app in `over` that fills in forms, and sets it for that app. `fill-check-service/` (built by its
+  `build.mts`) fills forms with made-up values; the result's `filler` lists what WebView told it about each field.
+- **Home contacts nobody (AWAI-4999).** `home-check-plan.json` (`network.awai.home/contacts-nobody`) opens Home, types a question, sends it to
+  the Manimani on the device, leaves Home and starts it again. A single packet that leaves the device is `unexpected-network`.
+  - When it runs: for every new AwaiHome.apk before it goes into an image. `stage-target-files` refuses an AwaiHome.apk without this
+    result in `updateChecks`. Home 26 is excepted by its SHA-256, because it was in images before the check existed.
+  - To run it for a new build, put its SHA-256 into a copy of that plan. The Murakumo and Itonami in `over` have to be signed with
+    the publishers that this Home accepts.
+  - The app locks `lock-7735hs.json` and `lock-vm-arm64.json` ask for the same: the gate `webview-privacy` fails on a pull request that
+    puts a new Home there without its `results.json` as `docs/evidence/home-contacts-nobody/<SHA-256>.json`.
+  - On each pull request, `packages/awai-webview-privacy/test/form-service-off.test.mts` checks the source: no app in this repository
+    creates a WebView before the rule that turns the form service off.
 
 ### Does an app's data come back: `cuttlefish-storage-check` (AWAI-4117)
 
@@ -249,7 +270,7 @@ the host never runs them, and `plan` reports their digests.
 | `apply-source-patches` | applies or dry-run checks (`checkOnly=yes\|no`) any of the named source patch profiles (`gralloc-keep-stdio`, `graphics-mapper-labels`, `itonami-launcher`, `setupwizard-welcome`, `swcodec-seccomp`, `taskbar-default`, `wifi-sta-overlay`, `bootanimation`, `agent-access`, `pc-avb-build`, `pc-avb-disk`, `pc-graphics`, `shipping-debug-lockdown`, `pc-ab-device`, `target-files`, `pc-ab-device-vm-arm64`, `vm-arm64`) on `srcRoot` using SHA-256-verified Python appliers with no shell. Replaces the 14 host patch applier `.sh` scripts under `android/desktop` (AWAI-4378) |
 | `relocate-userdata` | relocates `p13 userdata` (`26877952..60432383`, 16 GiB) after `p14 awai_boot_state` (`60432384..60434431`) to aligned LBA `60434432..end` on `target` via `relocate_userdata.py`, zeroing the new 16 MiB head and old 1 MiB head, pre-formatting Android-compatible ext4 (`encrypt,quota,metadata_csum,64bit`, 4 KiB blocks, 256 B inodes; opt-out via `noFormat=yes`), and verifying Disk GUID, `p1..p12`, ext4 superblock, and `p14` SHA-256 invariance (AWAI-4332, `4332-relocate`) |
 
-None of these runs a shell (owner instruction 2026-12-09, AWAI-4373). All unitless build, VM, staging, patching and readback kinds (`gbl-build`, `vm-sign`, `vm-boot-test`, `vm-uefi-keys-test`, `vm-live-iso-check`, `vm-misc-recovery-test`, `vm-installer-test`, and the 12 AWAI-4377/AWAI-4378 builders in `fleet-builders.mts`) run as transient systemd units on the factory host (`HOSTED_PROGRAM`), so a long build or VM run survives the ssh session; the operation's workdir is `/home/gad/github/workspaces/claude/awai-fleet-ops/<operationId>` and EFI files live in `…/awai-fleet-ops/efi/<sha256>.efi`. A test checks that every host program is valid Python and starts no shell.
+None of these runs a shell (owner instruction 2026-12-09, AWAI-4373). All unitless build, VM, staging, patching and readback kinds (`gbl-build`, `vm-sign`, `vm-boot-test`, `vm-uefi-keys-test`, `vm-live-iso-check`, `vm-misc-recovery-test`, `vm-installer-test`, and the 12 AWAI-4377/AWAI-4378 builders in `fleet-builders.mts`) run as transient systemd units on the factory host (`HOSTED_PROGRAM`), so a long build or VM run survives the ssh session; the operation's workdir is `/home/gad/.local/state/awai-fleet-ops/<operationId>` (runs before 2027-01-01 and the EFI files, `efi/<sha256>.efi`, stay in `/home/gad/github/workspaces/claude/awai-fleet-ops`). A test checks that every host program is valid Python and starts no shell.
 
 The GBL pipeline of AWAI-4329, as operations:
 
@@ -299,7 +320,8 @@ Product signing is not a fleet operation (`vm-sign` uses only the VM-only db key
 | `upload-release-asset` | `gh release create/upload`, prerelease | pilot tag `awai-meiji-*-<build>-os-ota`, `<sha256>.zip` or the manifest files, under 2 GiB, no name with other bytes; reads the asset back |
 | `publish-common-release` | `publish-common-release.mts`: GitHub draft, upload, readback, then visible, then a PR for the record | tag `awai-<codename>-<build>`; the record as merged on `main` passes `requirePublishable` (again at execute and just before the release becomes visible); files match the size and SHA-256 of the record; OTA manifests verify; `requiresOwner: true`, `--approval` needed. Steps: [releases/README.md](../../../../releases/README.md) |
 | `publish-index` | `publish-index.py` (OTA or `--iso`, offer or `--withdraw`) | pilot device, pilot release-asset URL, manifest signature, input hashes, clean checkout; an OTA offer also needs a fleet `BootObservation` (from `AWAI_FLEET_HISTORY`) of a `vm-boot-test` `android` boot of the same target-files with `bootCompleted` (AWAI-4332); keeps the result only if the two index files and the one key changed |
-| `feed-pr` | branch, commit, PR, squash auto-merge | checkout at `origin/main`, only pilot index files and pilot keys changed |
+| `feed-pr` | branch, commit, PR; it never merges | checkout at `origin/main`, only pilot index files and pilot keys changed |
+| `merge-feed-pr` | squash merge of that PR (`--pr N`), only at the commit that was checked | `awai-vm/osdk-cicscd-toc` and `awai-vm/apk` are both green on the head commit (a missing, running, red or unreadable check refuses); PR open, mergeable, from a branch here to `main`, only pilot index files and pilot keys changed |
 | `deploy-feed-worker` | `wrangler deploy` of `awai-ota-feed` | clean checkout at `origin/main`, Worker checks pass, owned account, every `deploy/ota-feed` change since the last deploy is a pilot index change; records the rollback version and reads each changed key back live. With `--worker-change true` a merged Worker code change may ship too: the whole `deploy/ota-feed/test` suite must pass, each route in `WORKER_PROBES` is read back live after the deploy (AWAI-4332: `GET /v1/report` gets 405 with `allow: POST`), and a failed probe rolls the Worker back to the recorded version. A change to `customer-indexes.json` / `src/customer-indexes.js` requires `--customer-change true` and explicit owner approval (`requiresOwner: true`, `--approval`), validates every customer offer against `ship-os-7735hs.json` (`8/8` `ship`, non-`UNSHIPPABLE`, non-rehearsal, `release-2026-12` signed manifest), probes customer keys + pilot health keys + negative 404 probe, and rolls back automatically on failure |
 
 | `sign-manifest-owner` | `op read` (owner approves) piped to `AwaiReleaseSigner sign` | manifest and signer present, signature new, the key reference set in the named env var (only its SHA-256 is recorded); `requiresOwner: true`; verifies after |
@@ -599,9 +621,15 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   All Android jobs sign with one debug key kept on gad, so two builds of one commit give the same file.
   `node awai-repo-ci-b2.mts publish --repo R --sha S --job apk` copies the kept files to the private B2 bucket, reads
   them back and links them from the commit status; it runs on 21mbp, and gad holds no B2 key.
-- **Source (AWAI-4687).** The commit of a private repository goes to gad by git while the run waits for its turn
-  (`awai-repo-ci-source.mts`): 21mbp fetches it from GitHub and pushes it to a bare repository on gad, which sends only
-  what gad does not have yet. A public commit is fetched by gad itself, also by git and while the run waits. When that fails, the full archive is streamed as before. gad has no GitHub credential.
+- **Source (AWAI-4687, AWAI-5172).** A run brings its commit to gad first and asks for a slot only when it is there
+  (`awai-repo-ci-source.mts`); its place in the queue counts from when the run was asked for. A private commit: 21mbp
+  fetches it from GitHub and pushes it to a bare repository on gad, which sends only what gad does not have yet. Fetch and
+  push end when nothing moves for 10 minutes, and after 6 hours at the latest. A public
+  commit is fetched by gad itself, also by git, and when that fails gad downloads its archive to disk, which the slot only
+  unpacks. A commit that cannot be brought ends the run with state `error` and the reason, without a slot. While it is on
+  its way for more than a minute the run says so once a minute on stderr, and every fifth minute it asks for a newer head of
+  the pull request, which ends it. It has no ticket while it is on its way, so `queue` does not list it. gad has no GitHub
+  credential.
 - **Dead runs (AWAI-4687).** Before admission, the first waiting run sweeps gad (`awai-repo-ci-gad.mts`; alone:
   `node awai-repo-ci.mts sweep`). It removes an `rci-*` folder and its `.store` in `/dev/shm/awai-pr-ci` only when the
   run has no container, no process uses the folder and nothing in it was written for 60 minutes. It also removes an
@@ -658,6 +686,24 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   each open PR head and default-branch head gets its `awai-vm/<job>` status
   without anyone starting a run. `verify`, `rollback` (previous release) and
   `uninstall` complete it. A new repository joins with one line in the list.
+- **Merges without checks (AWAI-5054).** `awai-unchecked-merges.mts` asks GitHub for the newest merges of the watched
+  repositories, awai-os and app-itonami-yataverse, and lists each one whose commit had no green result for every check it names
+  at the time of the merge: missing, running, red or late. It then runs all checks on the newest commit of the default branch,
+  one repository at a time. A message goes out only when a default branch ends red, with the merges since the last green commit, or gets no
+  result; `daily` writes the numbers of a day. `look` only shows, `pass` works, `status` lists what was found, `off` and `on` stop and
+  start it. It blocks no merge. A commit pushed straight to the default branch is not found.
+- **No merge without checks (AWAI-5054).** `awai-merge-guard.mts` refuses `gh pr merge` and the merge calls of `gh api` for
+  cloud-itonami/itonami while an official check of the commit is missing, running or red, in one line that names the checks and the
+  command that starts them. `check --pr <org/repo#N>` answers by hand; `awai-merge-guard-hook.mts` answers an agent program before a
+  shell command and asks GitHub only for such a merge. A merge in a command that also pushes is refused, unless `--match-head-commit`
+  names the commit whose checks were seen. When GitHub does not answer, only this merge is refused. While the check machine does not
+  answer, `except --pr <org/repo#N> --reason "<why>"` lets one commit through for two hours and writes the reason down, never past a
+  red check. It is a net against forgetting, not a lock. It does not see: a merge on the website or through another program; `gh`
+  called by a script file, python, node, `ssh` or `cat <<E | bash`; `gh` from a variable, `$(which gh)` or with arguments from an
+  array; `curl`; graphql with `query=@file`, `--input` or an id nobody can read; an ssh address after `-R`, `${R:-…}` or a `readonly`
+  variable; `gh api repos/…/merges` and a change of the default branch itself. When the guard itself cannot run, the command goes on.
+  It works only where a person has added it to the settings of the agent program. `line` prints that line. It names a folder with the
+  commit in its name, not `current`, waits 120 seconds, and ends with `exit 0`; a new version needs a new line.
 - **Boot promises in a VM.** `host-ops.mts plan|run boot-promises-vm` starts a factory image on gad with Secure Boot and a TPM,
   and shows that a changed loader, a wrong key, changed bytes and an older image are refused, and that userdata is encrypted.
   Two VMs at most, no product key. First results: `docs/evidence/awai-3612-20261225/`. A pass there is not a pass on a PC.

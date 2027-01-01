@@ -14,8 +14,36 @@ every ship criterion. The results come from the target's ship profile
 
 **Each target names the awai-os commit its image was built from (`awaiOs`).** The commit comes from
 `android/desktop/manifest/builds/<target>-<build>.json`, which has one only when the whole image was built
-from an empty output directory and from source staged from that commit. With `null` the target cannot be
+from an empty output directory and from source staged from that commit, or when it goes back to such a build and code
+explains every difference (see below). With `null` the target cannot be
 published, and the file says what is missing. No build before 1796452002 shows a commit.
+
+An image with other apps than its full build does not need another full build (AWAI-4953). Its file then names the full build and
+lists every file that is not the same (`derived`). `derived-source.mts` reads both commits again and accepts only:
+
+- an app that is, by SHA-256, the one in the source record of the final commit;
+- build number, date, user and host in `build.prop`;
+- the lines for new apps in the two lists `apkcerts.txt` and `filesystem_config.txt`;
+- the files that a build makes from these: partition images, `vbmeta.img`, `care_map.pb` and the digest. In `vendor_boot.img` only the AVB footer may differ, and
+  `boot.img` and `init_boot.img` have to be equal;
+- a file with the same entries, when an input is named that explains it.
+
+Every input that is no app and changed between the two commits has to be named with both versions and what it does. One file or one input
+without a reason, and the commit is not shown. The options and scores are in
+[`derived-source-decision.mts`](../android/desktop/pc-ab-device/osdk/derived-source-decision.mts).
+
+```bash
+cd android/desktop/pc-ab-device/osdk       # FILE: the result of compare-target-files, with the full build as the reference
+node derived-source.mts inputs --target T --from FULL-BUILD --commit C                         # the changed inputs to explain
+node derived-source.mts record --target T --build B --from FULL-BUILD --commit C --comparison FILE --inputs INPUTS.json
+```
+
+**The update packages have to come from the image that was checked.** The build record holds the chain, read from the files at the sitting:
+`targetFilesSha256` (the unsigned archive that was compared), then `signing` with `signedTargetFilesSha256`, `otaFullSha256` and, if there is one,
+`otaIncrementalSha256`. A target without this chain cannot be published, nor one whose `ota-full` or `ota-incremental` is another file.
+
+**The target-files are never published**, neither unsigned nor signed. `META/apkcerts.txt` and `META/apexkeys.txt` in them name the paths of key
+files. They hold no key and are not on the device.
 
 Two targets of one release may name different commits. Then nothing that a target is built from may have
 changed between its commit and the newest one in the release; the target's

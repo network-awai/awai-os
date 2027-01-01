@@ -32,6 +32,8 @@ const PURE_JAVA_V1_SOURCES = [
   "KikenSaitoDeltaPuller.java",
   "KikenSaitoHttpsFetcher.java",
   "KikenSaitoRpzPolicy.java",
+  "ExcludedHosts.java",
+  "PrivateHosts.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
 
 const PURE_JAVA_V2_GUARD_SOURCES = [
@@ -293,6 +295,7 @@ test("4. Android API 37 Java 8 compile check for CallScreeningService, ApkPreIns
       path.join(PLATFORM_DIR, "StoreSequence.java"),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBars.java"),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBarAppearance.java"),
+      path.join(REPO_ROOT, "packages/awai-webview-privacy/android/network/awai/webview/FormServiceOff.java"),
       // Generated awai_osdk types + runtime used by HostActivity (codex:awaios-polyglot-osdk, #1201)
       ...(readdirSync(OSDK_DIR, { recursive: true }) as string[])
         .filter((name) => name.endsWith(".java"))
@@ -308,7 +311,7 @@ test("4. Android API 37 Java 8 compile check for CallScreeningService, ApkPreIns
         "-encoding",
         "UTF-8",
         "-cp",
-        androidJar,
+        `${androidJar}${path.delimiter}${path.join(REPO_ROOT, "android/store/http-libs/webkit-1.14.0-classes.jar")}`,
         "-sourcepath", // what the listed files use is found by itself, so a new class in this package does not break this check
         path.resolve(PLATFORM_DIR, "../../.."),
         "-d",

@@ -1,0 +1,255 @@
+{
+ "schema": "awai.app-check.v1",
+ "date": "2026-12-31",
+ "product": "aosp_cf_x86_64_only_phone",
+ "bootCompleted": true,
+ "apps": [
+  {
+   "package": "network.awai.home",
+   "sha256": "c908f8065755ab3eecb5d751b7320289e0b2fd06271e10d740f139f4ca686fd7",
+   "problems": [],
+   "labels": {
+    "open": [
+     "Awai Otehon",
+     "BOT",
+     "M Manimani 営 · Manimani",
+     "Manimani",
+     "Manimani の接続状況　標準モデルが未設定 · 委任の設定",
+     "Web で公開文書を読む",
+     "この端末と bot　PC",
+     "この端末のアプリ一覧には15 件あります。一覧をメモにまとめたり、アプリを探したりできます。",
+     "アプリ",
+     "アプリを調べる",
+     "セッション",
+     "一覧をメモに",
+     "予定を確認",
+     "今日は何をしましょう？",
+     "会話",
+     "会話の保存と復元",
+     "保存していない会話は Home の終了時に消えます",
+     "営",
+     "営 · 質問ごとに端末で確認します",
+     "営を開く",
+     "操作履歴",
+     "新しい会話",
+     "新しい会話 Manimani · 発言 1 件 · タブ 0 件",
+     "検索",
+     "端末のテキストファイルを開く",
+     "表示中の変更をまとめる",
+     "設定",
+     "送信"
+    ],
+    "typed": [
+     "Awai Otehon",
+     "BOT",
+     "Home と生成時に確認",
+     "M Manimani 営 · Manimani",
+     "Manimani",
+     "Manimani の接続状況　標準モデルが未設定 · 委任の設定",
+     "Web で公開文書を読む",
+     "zebra question 4999",
+     "この端末と bot　PC",
+     "この端末のアプリ一覧には15 件あります。一覧をメモにまとめたり、アプリを探したりできます。",
+     "アプリ",
+     "アプリを調べる",
+     "セッション",
+     "一覧をメモに",
+     "予定を確認",
+     "今日は何をしましょう？",
+     "会話",
+     "会話の保存と復元",
+     "保存していない会話は Home の終了時に消えます",
+     "再確認",
+     "営",
+     "営を開く",
+     "操作履歴",
+     "新しい会話",
+     "新しい会話 Manimani · 発言 1 件 · タブ 0 件",
+     "検索",
+     "標準モデルが未設定です。下書きを残したままモデルを準備できます。",
+     "準備方法",
+     "端末のテキストファイルを開く",
+     "表示中の変更をまとめる",
+     "設定",
+     "送信"
+    ],
+    "review": [
+     "やめる",
+     "今回のみ",
+     "今回の依頼\nzebra question 4999\n\n今回だけ端末内で生成します。外部への送信はありません。\n\n営に渡す全文\n日本語で質問に答えてください。操作は行いません。操作や保存を実行したと答えないでください。\nzebra question 4999",
+     "営の Manimani に渡しますか？"
+    ],
+    "sent": [],
+    "left": []
+   },
+   "id": "network.awai.home/contacts-nobody",
+   "abis": [],
+   "over": [
+    {
+     "package": "network.awai.murakumo",
+     "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
+     "ok": true,
+     "versionCode": 1001,
+     "stoppedAt": null
+    },
+    {
+     "package": "network.itonami.app",
+     "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e",
+     "ok": true,
+     "versionCode": 1005,
+     "stoppedAt": null
+    }
+   ],
+   "install": {
+    "rc": 0,
+    "out": "Performing Streamed Install\nSuccess"
+   },
+   "versionCode": 51,
+   "internetPermission": true,
+   "activity": "network.awai.home/.HomeActivity",
+   "coldStartMs": 437,
+   "startLabels": [
+    "Awai OS Meiji",
+    "Awai Otehon",
+    "あとで設定",
+    "いつもの Awai を、 この PC に。",
+    "この端末で続ける",
+    "ステップ 1 / 2",
+    "スマートフォン等のパスキー対応端末（QR コード）で連携するか、「あとで設定」でスキップできます。",
+    "プロフィールの転送はまだ利用できません。この端末で続けるか、あとで設定してください。",
+    "ユーザー補助",
+    "接続済み · インターネット利用可能 · Awai OS Meiji",
+    "設定"
+   ],
+   "inFront": true,
+   "mainScreenUsed": true,
+   "webLog": [
+    {
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      },
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      },
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      },
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      },
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      }
+     ],
+     "looked": [
+      "127.0.0.1:9",
+      "https://content-autofill.googleapis.com"
+     ],
+     "bytesSent": 800,
+     "typedSent": []
+    },
+    {
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      },
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      },
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      },
+      {
+       "method": "GET",
+       "url": "https://content-autofill.googleapis.com/v1/pages/ChNDaHJvbWUvMTQ5LjAuNzgyNy41EjIJQhawq11BDj0SEQ29hYMPKgoYASAEKAU4BEgGIYJ40_in4PPoKSwTuIG-djlOMgIgAQ==",
+       "queryBytes": 9,
+       "error": "ERR_PROXY_CONNECTION_FAILED"
+      }
+     ],
+     "looked": [
+      "127.0.0.1:9",
+      "https://content-autofill.googleapis.com"
+     ],
+     "bytesSent": 640,
+     "typedSent": []
+    }
+   ],
+   "warmRestartMs": 628,
+   "againLabels": [
+    "Awai Otehon",
+    "BOT",
+    "M Manimani 営 · Manimani",
+    "Manimani",
+    "Manimani の接続状況　標準モデルが未設定 · 委任の設定",
+    "Web で公開文書を読む",
+    "この端末と bot　PC",
+    "この端末のアプリ一覧には15 件あります。一覧をメモにまとめたり、アプリを探したりできます。",
+    "アプリ",
+    "アプリを調べる",
+    "セッション",
+    "一覧をメモに",
+    "予定を確認",
+    "今日は何をしましょう？",
+    "会話",
+    "会話の保存と復元",
+    "保存していない会話は Home の終了時に消えます",
+    "営",
+    "営 · 質問ごとに端末で確認します",
+    "営を開く",
+    "操作履歴",
+    "新しい会話",
+    "新しい会話 Manimani · 発言 1 件 · タブ 0 件",
+    "検索",
+    "端末のテキストファイルを開く",
+    "表示中の変更をまとめる",
+    "設定",
+    "送信"
+   ],
+   "network": {
+    "uid": "10126",
+    "bytesBefore": null,
+    "bytesAfter": [
+     360,
+     9,
+     540,
+     9
+    ],
+    "packetsLeft": 0,
+    "remotes": [],
+    "hosts": [],
+    "otherHosts": [],
+    "guestOnline": true,
+    "expected": "none"
+   },
+   "crashes": 0,
+   "anrs": 0,
+   "complete": true
+  }
+ ],
+ "note": "Result of cuttlefish-app-check for Home 51 with its publisher signature. The screen texts of the two other apps are left out; everything else is as the check wrote it (SHA-256 of the whole file: 053eca65e12b2ec74f4b21f3caf3ae80c310e6e1cbff79e4aceaac1096eeb048)."
+}

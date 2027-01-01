@@ -765,7 +765,6 @@ public final class SagiBougyoGaibuShokai {
         REVIEWED_ENDPOINT_BY_ID = Collections.unmodifiableMap(byId);
     }
 
-    private static final Pattern GFTD_HOST_PATTERN = Pattern.compile("(?i)(?:^|\\.)gftd(?:\\.|$)");
     private static final Pattern CREDENTIAL_CARD_PATTERN = Pattern.compile("^(kagi://|card:)[a-zA-Z0-9._:/-]{3,128}$");
     private static final Pattern HEX_8 = Pattern.compile("^[0-9a-f]{8}$");
     private static final Pattern HEX_64 = Pattern.compile("^[0-9a-f]{64}$");
@@ -971,37 +970,14 @@ public final class SagiBougyoGaibuShokai {
                     "Fail-closed SSRF guard: empty hostname.", null, null);
         }
 
-        if (GFTD_HOST_PATTERN.matcher(host).find()) {
-            return new SsrfValidationResult(false, "SSRF_FORBIDDEN_GFTD_DOMAIN",
-                    "Fail-closed SSRF guard: host '" + host + "' matches prohibited *.gftd.* exclusion.", null, null);
+        if (ExcludedHosts.contains(host, 0)) {
+            return new SsrfValidationResult(false, "SSRF_EXCLUDED_DOMAIN",
+                    "Fail-closed SSRF guard: host '" + host + "' is excluded.", null, null);
         }
 
-        if ("localhost".equals(host)
-                || host.endsWith(".localhost")
-                || host.endsWith(".local")
-                || host.endsWith(".internal")
-                || "metadata.google.internal".equals(host)
-                || "instance-data".equals(host)
-                || "host.docker.internal".equals(host)) {
+        if (PrivateHosts.contains(host)) {
             return new SsrfValidationResult(false, "SSRF_PRIVATE_OR_METADATA_HOST_BLOCKED",
-                    "Fail-closed SSRF guard: local/internal/metadata host '" + host + "' is blocked.", null, null);
-        }
-
-        if (isObfuscatedIpLiteral(host)) {
-            return new SsrfValidationResult(false, "SSRF_PRIVATE_OR_METADATA_HOST_BLOCKED",
-                    "Fail-closed SSRF guard: obfuscated numeric IP host '" + host + "' is blocked.", null, null);
-        }
-
-        int[] ipv4 = parseIpv4Octets(host);
-        if (ipv4 != null && isPrivateOrReservedIpv4(ipv4)) {
-            return new SsrfValidationResult(false, "SSRF_PRIVATE_OR_METADATA_HOST_BLOCKED",
-                    "Fail-closed SSRF guard: private/loopback/link-local/metadata IPv4 '" + host + "' is blocked.",
-                    null, null);
-        }
-
-        if (isPrivateOrReservedIpv6(host)) {
-            return new SsrfValidationResult(false, "SSRF_PRIVATE_OR_METADATA_HOST_BLOCKED",
-                    "Fail-closed SSRF guard: private/loopback/ULA/link-local/mapped IPv6 '" + host + "' is blocked.",
+                    "Fail-closed SSRF guard: private, loopback, link-local or metadata host '" + host + "' is blocked.",
                     null, null);
         }
 
@@ -1013,89 +989,6 @@ public final class SagiBougyoGaibuShokai {
 
         return new SsrfValidationResult(true, "OK",
                 "HTTPS public URL verified by fail-closed SSRF guard.", normalized, host);
-    }
-
-    private static int[] parseIpv4Octets(String host) {
-        String[] parts = host.split("\\.", -1);
-        if (parts.length != 4) return null;
-        int[] nums = new int[4];
-        for (int i = 0; i < 4; i++) {
-            String p = parts[i];
-            if (p.isEmpty() || p.length() > 3) return null;
-            for (int j = 0; j < p.length(); j++) {
-                if (p.charAt(j) < '0' || p.charAt(j) > '9') return null;
-            }
-            int v = Integer.parseInt(p);
-            if (v < 0 || v > 255) return null;
-            nums[i] = v;
-        }
-        return nums;
-    }
-
-    private static boolean isPrivateOrReservedIpv4(int[] o) {
-        int a = o[0];
-        int b = o[1];
-        if (a == 0) return true; // 0.0.0.0/8
-        if (a == 10) return true; // 10.0.0.0/8
-        if (a == 127) return true; // 127.0.0.0/8
-        if (a == 169 && b == 254) return true; // 169.254.0.0/16 (incl. 169.254.169.254)
-        if (a == 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-        if (a == 192 && b == 168) return true; // 192.168.0.0/16
-        if (a == 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10
-        if (a == 192 && b == 0) return true; // 192.0.0.0/16
-        if (a == 198 && (b == 18 || b == 19)) return true; // 198.18.0.0/15
-        if (a >= 224) return true; // multicast/reserved
-        return false;
-    }
-
-    private static boolean isPrivateOrReservedIpv6(String rawHost) {
-        String h = rawHost.toLowerCase(Locale.ROOT);
-        if (h.startsWith("[") && h.endsWith("]")) {
-            h = h.substring(1, h.length() - 1);
-        }
-        int zoneIdx = h.indexOf('%');
-        if (zoneIdx >= 0) h = h.substring(0, zoneIdx);
-        if (!h.contains(":")) return false;
-        if ("::1".equals(h) || "::".equals(h)
-                || "0:0:0:0:0:0:0:1".equals(h)
-                || "0:0:0:0:0:0:0:0".equals(h)
-                || "0000:0000:0000:0000:0000:0000:0000:0001".equals(h)
-                || "0000:0000:0000:0000:0000:0000:0000:0000".equals(h)) {
-            return true;
-        }
-        // Contract explicitly blocks ::ffff:0:0/96 (IPv4-mapped IPv6) fail-closed
-        if (h.startsWith("::ffff:") || h.startsWith("0:0:0:0:0:ffff:") || h.startsWith("0000:0000:0000:0000:0000:ffff:")) {
-            return true;
-        }
-        String first = h.split(":", -1)[0];
-        if (!first.isEmpty() && first.length() <= 4 && first.matches("^[0-9a-f]+$")) {
-            int val = Integer.parseInt(first, 16);
-            if ((val & 0xfe00) == 0xfc00) return true; // fc00::/7 (ULA)
-            if ((val & 0xffc0) == 0xfe80) return true; // fe80::/10 (link-local)
-            if ((val & 0xff00) == 0xff00) return true; // ff00::/8 (multicast)
-        }
-        return false;
-    }
-
-    private static boolean isObfuscatedIpLiteral(String host) {
-        if (host.matches("^\\d+$") || host.matches("(?i)^0x[0-9a-f]+$")) return true;
-        String[] parts = host.split("\\.", -1);
-        if (parts.length >= 2 && parts.length <= 4) {
-            boolean allNumeric = true;
-            boolean hasObfuscation = parts.length != 4;
-            for (int i = 0; i < parts.length; i++) {
-                String p = parts[i];
-                if (!p.matches("(?i)^(0x[0-9a-f]+|0[0-7]+|\\d+)$")) {
-                    allNumeric = false;
-                    break;
-                }
-                if (p.toLowerCase(Locale.ROOT).startsWith("0x") || (p.length() > 1 && p.startsWith("0"))) {
-                    hasObfuscation = true;
-                }
-            }
-            if (allNumeric && hasObfuscation) return true;
-        }
-        return false;
     }
 
     private static String stripTrailingDots(String s) {
@@ -1405,20 +1298,9 @@ public final class SagiBougyoGaibuShokai {
                 throw new IOException("SSRF blocked: " + ssrf.reason);
             }
             InetAddress[] addrs = InetAddress.getAllByName(ssrf.hostname);
-            for (int i = 0; i < addrs.length; i++) {
-                InetAddress addr = addrs[i];
-                if (addr.isAnyLocalAddress() || addr.isLoopbackAddress()
-                        || addr.isLinkLocalAddress() || addr.isSiteLocalAddress()
-                        || addr.isMulticastAddress()) {
+            for (InetAddress addr : addrs) {
+                if (PrivateHosts.contains(addr.getHostAddress())) {
                     throw new IOException("SSRF DNS rebinding guard blocked resolved address");
-                }
-                String hostAddr = addr.getHostAddress();
-                int[] v4 = parseIpv4Octets(hostAddr);
-                if (v4 != null && isPrivateOrReservedIpv4(v4)) {
-                    throw new IOException("SSRF DNS rebinding guard blocked private IPv4");
-                }
-                if (isPrivateOrReservedIpv6(hostAddr)) {
-                    throw new IOException("SSRF DNS rebinding guard blocked private IPv6");
                 }
             }
 

@@ -54,6 +54,11 @@ public class AgentAccessLogicTest {
         ok(out1.contains("Pairing address: 192.0.2.10:40123"), "EN pairing address missing: " + out1);
         ok(out1.contains("adb pair 192.0.2.10:40123 123456"), "EN pair line missing: " + out1);
 
+        // The bar and the notification speak of Esc only while a service hears it in every window (AWAI-5170)
+        String itonami = "network.itonami.app/.ScreenNavigationService", reader = "com.android.talkback/.TalkBackService";
+        eq(EscStopPolicy.leaseLine("ends in 9 min", "Esc x2 to stop", Arrays.asList(reader, itonami)), "ends in 9 min \u00b7 Esc x2 to stop", "service running");
+        eq(EscStopPolicy.leaseLine("ends in 9 min", "Esc x2 to stop", Arrays.asList(reader)), "ends in 9 min", "no such service");
+
         // 2. PORT -> CODE ordering (root cause of item:1328 pairEndpointPresent=false)
         PairingSessionState s2 = new PairingSessionState();
         s2.requestPairing();

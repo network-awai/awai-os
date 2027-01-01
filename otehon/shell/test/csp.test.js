@@ -30,7 +30,7 @@ test("the http preview allows its own origin like the link page", () => {
 test("the shell template carries the build placeholders", async () => {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
   const template = await readFile(path.join(root, "index.html"), "utf8");
-  for (const token of ["__SCRIPT_SRC__", "__STYLE_SRC__", "__IMAGE_SRC__", "__DAPPS_JSON__", "__RELAY_ORIGIN__", "__SUPPORT_DESK_ORIGIN__", "__COMPUTE_DESK_ORIGIN__", "__COMPUTE_PROVIDER_DID__"]) {
+  for (const token of ["__SCRIPT_SRC__", "__STYLE_SRC__", "__IMAGE_SRC__", "__DAPPS_JSON__", "__AGENT_ORIGIN__", "__RELAY_ORIGIN__", "__SUPPORT_DESK_ORIGIN__", "__COMPUTE_DESK_ORIGIN__", "__COMPUTE_PROVIDER_DID__"]) {
     assert.ok(template.includes(token), token);
   }
   // What build.mjs writes by default must equal the pre-change template.
@@ -41,6 +41,7 @@ test("the shell template carries the build placeholders", async () => {
     .replace("__STYLE_SRC__", styleSrc("file"))
     .replace("__IMAGE_SRC__", imageSrc("file"))
     .replace("__DAPPS_JSON__", catalog)
+    .replace("__AGENT_ORIGIN__", "https://agent.invalid:8443")
     .replace("__RELAY_ORIGIN__", "https://relay.awai.network")
     .replace("__SUPPORT_DESK_ORIGIN__", "")
     .replace("__COMPUTE_DESK_ORIGIN__", "")

@@ -8,10 +8,12 @@
 // home-ontology.json, ...). The output follows the public Palantir OSDK shape, the reference model until
 // Kotoba conforms to it:
 //   Python  FoundryClient(backend=...).ontology.objects.<Type>.get(pk) / .where(<Type>.object_type.<prop> == v)
+//           .ontology.objects.<Type>.pivot_to(<link>) / .ontology.links.<Type>(obj_or_pk).<link>()
 //           .ontology.actions.<action>(..., action_config=ActionConfig(mode=ActionMode.VALIDATE_ONLY))
 //   Java    FoundryClient.builder().backend(...).build().ontology().objects().<Type>().fetch(pk) / .where(<Type>Filter.<prop>().eq(v))
+//           .ontology().objects().<Type>().pivotTo(<Type>Links.<LINK>) / .ontology().links().<Type>(obj).<link>() / obj.$link(client).<link>()
 //           .ontology().actions().<action>().validate(<Action>ActionRequest.builder()...build()) / .apply(...)
-// Python is stdlib only (awai_osdk/_runtime.py); Java is plain Java 8 with no dependency beyond the JDK / Android
+// Python is stdlib only (awai_osdk/_query.py, _links.py, _runtime.py); Java is plain Java 8 with no dependency beyond the JDK / Android
 // framework (android/shared/src/network/awai/osdk/runtime), so it builds in the APK javac step and in Soong.
 // The output is deterministic: no timestamps, inputs in a fixed order, each file names its source and its SHA-256.
 import { createHash } from "node:crypto";
@@ -39,20 +41,27 @@ export type Target = {
   java: string;
   /** Where the Java goes: the APK source set or the host tree. */
   javaRoot: string;
+  /**
+   * True when the source .mts file passed parent/child metadata backwards to @osdk/maker defineLink
+   * (putting the singular parent name in one.metadata -> oneToManyLinkMetadata and plural child name
+   * in toMany.metadata -> manyToOneLinkMetadata). Normalizing here preserves all 52 links without
+   * modifying out-of-scope source ontologies; remove once the upstream .mts definitions are fixed.
+   */
+  swappedLinkMetadata?: boolean;
 };
 
 export const TARGETS: Target[] = [
   { source: "android/desktop/pc-ab-device/osdk/ontology.json", apiName: "awai-7735hs-fleet", python: "fleet", java: "fleet", javaRoot: JAVA_HOST_DIR },
   { source: "android/desktop/pc-ab-device/osdk/decision-ontology.json", apiName: "awai-7735hs-decisions", python: "decision", java: "decision", javaRoot: JAVA_HOST_DIR },
   { source: "android/desktop/pc-ab-device/osdk/device-inventory-ontology.json", apiName: "awai-device-inventory", python: "device_inventory", java: "deviceinventory", javaRoot: JAVA_HOST_DIR },
-  { source: "android/desktop/pc-ab-device/osdk/disk-ontology.json", apiName: "awai-build-host-disk", python: "disk", java: "disk", javaRoot: JAVA_HOST_DIR },
+  { source: "android/desktop/pc-ab-device/osdk/disk-ontology.json", apiName: "awai-build-host-disk", python: "disk", java: "disk", javaRoot: JAVA_HOST_DIR, swappedLinkMetadata: true },
   { source: "android/desktop/pc-ab-device/osdk/emulator-ontology.json", apiName: "awai-test-environments", python: "emulator", java: "emulator", javaRoot: JAVA_HOST_DIR },
-  { source: "android/desktop/pc-ab-device/osdk/maturity-ontology.json", apiName: "awai-os-maturity", python: "maturity", java: "maturity", javaRoot: JAVA_HOST_DIR },
-  { source: "android/desktop/pc-ab-device/osdk/ownership-ontology.json", apiName: "awai-ownership", python: "ownership", java: "ownership", javaRoot: JAVA_HOST_DIR },
-  { source: "android/desktop/pc-ab-device/osdk/pipeline-ontology.json", apiName: "awai-os-cicscd-toc", python: "pipeline", java: "pipeline", javaRoot: JAVA_HOST_DIR },
+  { source: "android/desktop/pc-ab-device/osdk/maturity-ontology.json", apiName: "awai-os-maturity", python: "maturity", java: "maturity", javaRoot: JAVA_HOST_DIR, swappedLinkMetadata: true },
+  { source: "android/desktop/pc-ab-device/osdk/ownership-ontology.json", apiName: "awai-ownership", python: "ownership", java: "ownership", javaRoot: JAVA_HOST_DIR, swappedLinkMetadata: true },
+  { source: "android/desktop/pc-ab-device/osdk/pipeline-ontology.json", apiName: "awai-os-cicscd-toc", python: "pipeline", java: "pipeline", javaRoot: JAVA_HOST_DIR, swappedLinkMetadata: true },
   { source: "android/agent-home/home-ontology.json", apiName: "awai-home", python: "home", java: "home", javaRoot: JAVA_APP_DIR },
   { source: "android/agent-home/design/agent-os-ontology.json", apiName: "awai-agent-os", python: "agent_os", java: "agentos", javaRoot: JAVA_HOST_DIR },
-  { source: "android/agent-home/design/dapp-package-ontology.json", apiName: "awai-dapp-package", python: "dapp_package", java: "dapppackage", javaRoot: JAVA_HOST_DIR },
+  { source: "android/agent-home/design/dapp-package-ontology.json", apiName: "awai-dapp-package", python: "dapp_package", java: "dapppackage", javaRoot: JAVA_HOST_DIR, swappedLinkMetadata: true },
 ];
 
 // ------------------------------------------------------------------------------------------------ model
@@ -65,7 +74,24 @@ export type ObjType = { api: string; pk: string; title: string; description: str
 export type Param = { api: string; type: string; required: boolean; target?: string; description: string };
 export type Rule = { kind: "addObject" | "modifyObject" | "modifyInterface"; target: string; objectParameter?: string; primaryKey?: string; values: [string, string][] };
 export type Action = { api: string; description: string; params: Param[]; rules: Rule[] };
-export type Model = { target: Target; sha256: string; objects: ObjType[]; actions: Action[]; interfaces: string[] };
+export type LinkType = {
+  id: string;
+  oneSide: string;
+  manySide: string;
+  onePk: string;
+  manyFk: string;
+  forwardApi: string;
+  reverseApi: string;
+  metadataSwapped: boolean;
+};
+export type OutgoingLink = {
+  linkId: string;
+  apiName: string;
+  sourceType: string;
+  targetType: string;
+  cardinality: "ONE_TO_MANY" | "MANY_TO_ONE";
+};
+export type Model = { target: Target; sha256: string; objects: ObjType[]; actions: Action[]; links: LinkType[]; interfaces: string[] };
 
 type Json = Record<string, any>;
 
@@ -123,7 +149,91 @@ export function readModel(target: Target, raw = readFileSync(path.join(REPO, tar
     });
     return { api: md.apiName, description: String(md.displayMetadata?.description ?? ""), params, rules };
   });
-  return { target, sha256: createHash("sha256").update(raw).digest("hex"), objects, actions, interfaces: Object.keys(ontology.interfaceTypes ?? {}) };
+  const links = parseLinks(target, ontology.linkTypes as Json | undefined, byName);
+  return { target, sha256: createHash("sha256").update(raw).digest("hex"), objects, actions, links, interfaces: Object.keys(ontology.interfaceTypes ?? {}) };
+}
+
+function parseLinks(target: Target, rawLinks: Json | undefined, byName: Map<string, ObjType>): LinkType[] {
+  if (!rawLinks) return [];
+  const swapped = Boolean(target.swappedLinkMetadata);
+  const links: LinkType[] = [];
+  const seenIds = new Set<string>();
+  const seenPy = new Set<string>();
+  const seenJava = new Set<string>();
+  const seenConst = new Set<string>();
+  const seenWire = new Set<string>();
+  for (const [key, wrapper] of Object.entries(rawLinks).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const lt = wrapper?.linkType as Json;
+    if (!lt || typeof lt.id !== "string" || !lt.id) fail(`${target.source}: link ${key} is missing id`);
+    if (key !== lt.id) fail(`${target.source}: link key ${key} does not match id ${lt.id}`);
+    if (seenIds.has(lt.id)) fail(`${target.source}: duplicate link id ${lt.id}`);
+    seenIds.add(lt.id);
+    if (lt.redacted) fail(`${lt.id}: redacted links are not supported`);
+    if (lt.status?.type !== "active") fail(`${lt.id}: link status ${lt.status?.type} is not supported`);
+    if (lt.definition?.type !== "oneToMany") fail(`${lt.id}: link definition ${lt.definition?.type} is not supported`);
+    const body = lt.definition.oneToMany as Json;
+    if (body.cardinalityHint !== "ONE_TO_MANY") fail(`${lt.id}: cardinality ${body.cardinalityHint} is not supported`);
+    const oneObj = byName.get(body.objectTypeRidOneSide) ?? fail(`${lt.id}: unknown one-side object ${body.objectTypeRidOneSide}`);
+    const manyObj = byName.get(body.objectTypeRidManySide) ?? fail(`${lt.id}: unknown many-side object ${body.objectTypeRidManySide}`);
+    const mappings = body.oneSidePrimaryKeyToManySidePropertyMapping as Json[];
+    if (!Array.isArray(mappings) || mappings.length !== 1) fail(`${lt.id}: composite foreign keys are not supported`);
+    const map = mappings[0]!;
+    if (map.from?.object !== oneObj.api || map.from?.apiName !== oneObj.pk) {
+      fail(`${lt.id}: source mapping must target primary key ${oneObj.api}.${oneObj.pk}`);
+    }
+    if (map.to?.object !== manyObj.api || typeof map.to?.apiName !== "string") {
+      fail(`${lt.id}: target mapping must reference ${manyObj.api}`);
+    }
+    const pkProp = oneObj.props.find((p) => p.api === oneObj.pk);
+    const fkProp = manyObj.props.find((p) => p.api === map.to.apiName);
+    if (!pkProp || !fkProp) fail(`${lt.id}: foreign key ${manyObj.api}.${map.to.apiName} not found`);
+    if (pkProp.type !== fkProp.type) fail(`${lt.id}: key type mismatch ${pkProp.type} vs ${fkProp.type}`);
+    const rawOneToMany = body.oneToManyLinkMetadata?.apiName;
+    const rawManyToOne = body.manyToOneLinkMetadata?.apiName;
+    if (typeof rawOneToMany !== "string" || !rawOneToMany || typeof rawManyToOne !== "string" || !rawManyToOne) {
+      fail(`${lt.id}: link metadata apiName is required on both sides`);
+    }
+    const forwardApi = swapped ? rawManyToOne : rawOneToMany;
+    const reverseApi = swapped ? rawOneToMany : rawManyToOne;
+    const checkUnique = (set: Set<string>, label: string, k: string) => {
+      if (set.has(k)) fail(`${target.source}: duplicate ${label} link ${k} (on ${lt.id})`);
+      set.add(k);
+    };
+    checkUnique(seenWire, "wire", `${oneObj.api}.${forwardApi}`);
+    checkUnique(seenWire, "wire", `${manyObj.api}.${reverseApi}`);
+    checkUnique(seenPy, "Python", `${oneObj.api}.${snake(forwardApi)}`);
+    checkUnique(seenPy, "Python", `${manyObj.api}.${snake(reverseApi)}`);
+    checkUnique(seenJava, "Java", `${oneObj.api}.${camel(forwardApi)}`);
+    checkUnique(seenJava, "Java", `${manyObj.api}.${camel(reverseApi)}`);
+    checkUnique(seenConst, "Java constant", `${oneObj.api}.${constantName(forwardApi)}`);
+    checkUnique(seenConst, "Java constant", `${manyObj.api}.${constantName(reverseApi)}`);
+    links.push({
+      id: lt.id,
+      oneSide: oneObj.api,
+      manySide: manyObj.api,
+      onePk: oneObj.pk,
+      manyFk: fkProp.api,
+      forwardApi,
+      reverseApi,
+      metadataSwapped: swapped,
+    });
+  }
+  return links;
+}
+
+function outgoingByType(links: LinkType[]): Map<string, OutgoingLink[]> {
+  const map = new Map<string, OutgoingLink[]>();
+  const add = (entry: OutgoingLink) => {
+    const list = map.get(entry.sourceType) ?? [];
+    list.push(entry);
+    map.set(entry.sourceType, list);
+  };
+  for (const l of links) {
+    add({ linkId: l.id, apiName: l.forwardApi, sourceType: l.oneSide, targetType: l.manySide, cardinality: "ONE_TO_MANY" });
+    add({ linkId: l.id, apiName: l.reverseApi, sourceType: l.manySide, targetType: l.oneSide, cardinality: "MANY_TO_ONE" });
+  }
+  for (const list of map.values()) list.sort((a, b) => (a.apiName < b.apiName ? -1 : a.apiName > b.apiName ? 1 : 0));
+  return map;
 }
 
 // ------------------------------------------------------------------------------------------------ naming
@@ -156,6 +266,8 @@ export function camel(name: string, upper = false): string {
   return !upper && JAVA_RESERVED.has(out) ? `${out}_` : out;
 }
 
+const constantName = (name: string) => snake(name).replace(/_+$/, "").toUpperCase();
+
 const PY_TYPE: Record<string, string> = { string: "str", integer: "int", long: "int", double: "float", boolean: "bool", timestamp: "str", objectReference: "str", interfaceReference: "str" };
 const JAVA_TYPE: Record<string, string> = { string: "String", integer: "Integer", long: "Long", double: "Double", boolean: "Boolean", timestamp: "String", objectReference: "String", interfaceReference: "String" };
 const JAVA_ENUM: Record<string, string> = { string: "STRING", integer: "INTEGER", long: "LONG", double: "DOUBLE", boolean: "BOOLEAN", timestamp: "TIMESTAMP", objectReference: "OBJECT_REFERENCE", interfaceReference: "INTERFACE_REFERENCE" };
@@ -172,31 +284,71 @@ function header(model: Model, comment: string): string {
 
 // ------------------------------------------------------------------------------------------------ Python
 
-export function emitPython(model: Model): string {
+export function emitPythonLinks(model: Model): string {
+  const byType = outgoingByType(model.links);
   const L: string[] = [];
   L.push(header(model, "#").trimEnd());
-  L.push(`"""Ontology ${model.target.apiName}: ${model.objects.length} object types, ${model.actions.length} actions (Palantir Python OSDK shape)."""`);
-  L.push("from __future__ import annotations", "", "import dataclasses", "from typing import Optional", "",
-    "from . import _runtime as _rt",
-    "from ._runtime import (  # noqa: F401", "    ActionConfig, ActionMode, ActionResponse, ActionValidationError, JournalBackend, LoopbackBackend, MemoryBackend, ObjectEdit,", "    OsdkError, ReturnEditsMode, ValidateOnlyBackend, ValidationResult,", ")", "",
-    `ONTOLOGY_API_NAME = ${q(model.target.apiName)}`, "");
+  L.push(`"""Link types for ${model.target.apiName}: ${model.links.length} oneToMany links (Palantir Python OSDK shape)."""`);
+  L.push("from __future__ import annotations", "", "from typing import Any, Optional", "", "from . import _links as _lk", "", "LINK_TYPES = {");
+  for (const l of model.links) {
+    L.push(`    ${q(l.id)}: _lk.LinkTypeSpec(${q(l.id)}, ${q(l.oneSide)}, ${q(l.manySide)}, ${q(l.onePk)}, ${q(l.manyFk)}, ${q(l.forwardApi)}, ${q(l.reverseApi)}, ${l.metadataSwapped ? "True" : "False"}),`);
+  }
+  L.push("}", "");
+  const typeNames = [...byType.keys()].sort();
+  for (const typeName of typeNames) {
+    const outgoing = byType.get(typeName)!;
+    L.push(`class ${typeName}LinkDescriptors:`);
+    for (const o of outgoing) {
+      L.push(`    ${snake(o.apiName)} = _lk.LinkDescriptor(${q(o.apiName)}, ${q(o.sourceType)}, ${q(o.targetType)}, _lk.LinkCardinality.${o.cardinality}, ${q(o.linkId)})`);
+    }
+    L.push("", `class ${typeName}Links:`);
+    L.push("    def __init__(self, client: Any, primary_key: Any):", "        self._client = client", "        self._pk = primary_key");
+    for (const o of outgoing) {
+      if (o.cardinality === "ONE_TO_MANY") {
+        L.push(`    def ${snake(o.apiName)}(self) -> Any:`, `        return self._client._linked_set(${q(o.sourceType)}, self._pk, ${q(o.apiName)})`);
+      } else {
+        L.push(`    def ${snake(o.apiName)}(self) -> Optional[Any]:`, `        return self._client._linked_one(${q(o.sourceType)}, self._pk, ${q(o.apiName)})`);
+      }
+    }
+    L.push("");
+  }
+  L.push("class OntologyLinks:", '    """client.ontology.links"""', "    def __init__(self, client: Any):", "        self._client = client");
+  for (const typeName of typeNames) {
+    L.push(`    def ${typeName}(self, primary_key_or_object: Any) -> ${typeName}Links:`, `        return ${typeName}Links(self._client, primary_key_or_object)`);
+  }
+  return `${L.join("\n")}\n`;
+}
+
+export function emitPython(model: Model): string {
+  const hasLinks = model.links.length > 0;
+  const byType = outgoingByType(model.links);
+  const L: string[] = [];
+  L.push(header(model, "#").trimEnd());
+  L.push(`"""Ontology ${model.target.apiName}: ${model.objects.length} object types, ${model.actions.length} actions, ${model.links.length} links (Palantir Python OSDK shape)."""`);
+  L.push("from __future__ import annotations", "", "import dataclasses", "from typing import Optional",
+    "from . import _runtime as _rt");
+  if (hasLinks) L.push(`from . import ${model.target.python}_links as _ol`);
+  L.push("from ._runtime import (  # noqa: F401", "    ActionConfig, ActionMode, ActionResponse, ActionValidationError, AggregateResponse, Aggregation, AggregationGroup, AggregationType, DirectedLink, JournalBackend, LinkCardinality, LinkDescriptor, LinkTypeSpec, LoopbackBackend, MemoryBackend, MetricResult, ObjectEdit,", "    OrderBy, OrderDirection, OrderField, OsdkError, ReturnEditsMode, ValidateOnlyBackend, ValidationResult,", ")",
+    `ONTOLOGY_API_NAME = ${q(model.target.apiName)}`);
+  if (hasLinks) L.push("LINK_TYPES = _ol.LINK_TYPES");
   for (const o of model.objects) {
     const pk = o.props.find((p) => p.api === o.pk) ?? fail(`${o.api}: primary key ${o.pk} is not a property`);
     const rest = o.props.filter((p) => p !== pk);
-    L.push("", `class _${o.api}Properties:`, `    """${o.api}.object_type: the properties to filter on."""`, "");
+    L.push(`class _${o.api}Properties:`);
     for (const p of o.props) L.push(`    ${snake(p.api)} = _rt.PropertyDescriptor(${q(p.api)}, ${q(p.type)})`);
-    L.push("", "", "@dataclasses.dataclass(frozen=True)", `class ${o.api}(_rt.OntologyObject):`);
-    L.push(`    """${doc(o.description) || o.api} (primary key ${o.pk})."""`, "");
+    L.push("@dataclasses.dataclass(frozen=True)", `class ${o.api}(_rt.OntologyObject):`);
+    L.push(`    """${doc(o.description) || o.api} (primary key ${o.pk})."""`);
     L.push(`    ${snake(pk.api)}: ${PY_TYPE[pk.type]}`);
     for (const p of rest) L.push(`    ${snake(p.api)}: Optional[${PY_TYPE[p.type]}] = None`);
-    L.push("", `    object_type = _${o.api}Properties`);
+    L.push(`    object_type = _${o.api}Properties`);
+    if (byType.has(o.api)) L.push(`    link_types = _ol.${o.api}LinkDescriptors`);
     L.push(`    __ontology_object_type__ = _rt.ObjectTypeSpec(${q(o.api)}, ${q(o.pk)}, ${q(o.title)}, (`);
     for (const p of o.props) L.push(`        _rt.PropertySpec(${q(p.api)}, ${q(snake(p.api))}, ${q(p.type)}),`);
-    L.push("    ))", "");
+    L.push("    ))");
   }
-  L.push("", "OBJECT_TYPES = {");
+  L.push("OBJECT_TYPES = {");
   for (const o of model.objects) L.push(`    ${q(o.api)}: ${o.api},`);
-  L.push("}", "", "ACTION_TYPES = {");
+  L.push("}", "ACTION_TYPES = {");
   for (const a of model.actions) {
     L.push(`    ${q(a.api)}: _rt.ActionTypeSpec(${q(a.api)}, (`);
     for (const p of a.params) L.push(`        _rt.ParameterSpec(${q(p.api)}, ${q(snake(p.api))}, ${q(p.type)}, ${p.required ? "True" : "False"}${p.target ? `, ${q(p.target)}` : ""}),`);
@@ -207,10 +359,10 @@ export function emitPython(model: Model): string {
     }
     L.push("    )),");
   }
-  L.push("}", "", "", "class OntologyObjects(_rt.ObjectsBase):", '    """client.ontology.objects"""');
-  for (const o of model.objects) L.push("", "    @property", `    def ${o.api}(self) -> _rt.ObjectSet[${o.api}]:`, `        return self._set(${o.api})`);
-  L.push("", "", "class OntologyActions(_rt.ActionsBase):", '    """client.ontology.actions"""');
-  if (model.actions.length === 0) L.push("", "    pass");
+  L.push("}", "class OntologyObjects(_rt.ObjectsBase):", '    """client.ontology.objects"""');
+  for (const o of model.objects) L.push("    @property", `    def ${o.api}(self) -> _rt.ObjectSet[${o.api}]:`, `        return self._set(${o.api})`);
+  L.push("class OntologyActions(_rt.ActionsBase):", '    """client.ontology.actions"""');
+  if (model.actions.length === 0) L.push("    pass");
   for (const a of model.actions) {
     const names = new Set<string>();
     const ordered = [...a.params.filter((p) => p.required), ...a.params.filter((p) => !p.required)];
@@ -220,17 +372,18 @@ export function emitPython(model: Model): string {
       names.add(n);
       return p.required ? `${n}: ${PY_TYPE[p.type]}` : `${n}: Optional[${PY_TYPE[p.type]}] = None`;
     });
-    L.push("", `    def ${snake(a.api)}(self, *, ${[...args, "action_config: Optional[ActionConfig] = None"].join(", ")}) -> ActionResponse:`);
+    L.push(`    def ${snake(a.api)}(self, *, ${[...args, "action_config: Optional[ActionConfig] = None"].join(", ")}) -> ActionResponse:`);
     L.push(`        """${doc(a.description) || a.api}"""`);
     L.push(`        return self._apply(${q(a.api)}, {${a.params.map((p) => `${q(p.api)}: ${snake(p.api)}`).join(", ")}}, action_config)`);
   }
-  L.push("", "", "class Ontology:", '    """client.ontology"""', "", "    def __init__(self, client: _rt.FoundryClientBase):",
-    "        self.objects = OntologyObjects(client)", "        self.actions = OntologyActions(client)", "", "",
-    "class FoundryClient(_rt.FoundryClientBase):", `    """Client of ${model.target.apiName}; backend defaults to an in-process MemoryBackend."""`, "",
+  L.push("class Ontology:", '    """client.ontology"""', "    def __init__(self, client: _rt.FoundryClientBase):",
+    "        self.objects = OntologyObjects(client)", "        self.actions = OntologyActions(client)");
+  if (hasLinks) L.push("        self.links = _ol.OntologyLinks(client)");
+  L.push("class FoundryClient(_rt.FoundryClientBase):", `    """Client of ${model.target.apiName}; backend defaults to an in-process MemoryBackend."""`,
     "    def __init__(self, backend: Optional[_rt.Backend] = None, *, ontology_api_name: str = ONTOLOGY_API_NAME):",
-    "        super().__init__(backend, ontology_api_name, [c.__ontology_object_type__ for c in OBJECT_TYPES.values()], OBJECT_TYPES, list(ACTION_TYPES.values()))",
-    "        self.ontology = Ontology(self)", "", "",
-    `__all__ = ["FoundryClient", "ONTOLOGY_API_NAME", ${model.objects.map((o) => q(o.api)).join(", ")}]`);
+    `        super().__init__(backend, ontology_api_name, [c.__ontology_object_type__ for c in OBJECT_TYPES.values()], OBJECT_TYPES, list(ACTION_TYPES.values())${hasLinks ? ", list(LINK_TYPES.values())" : ""})`,
+    "        self.ontology = Ontology(self)",
+    `__all__ = ["FoundryClient", "ONTOLOGY_API_NAME"${hasLinks ? ', "LINK_TYPES"' : ""}, ${model.objects.map((o) => q(o.api)).join(", ")}]`);
   return `${L.join("\n")}\n`;
 }
 
@@ -243,9 +396,11 @@ function javaFile(model: Model, pkg: string, imports: string[], body: string[]):
 
 const rt = (name: string) => `${JAVA_RUNTIME_PACKAGE}.${name}`;
 
-function javaObject(model: Model, pkg: string, o: ObjType): string {
+function javaObject(model: Model, pkg: string, o: ObjType, hasLinks: boolean): string {
   const pk = o.props.find((p) => p.api === o.pk)!;
   const B: string[] = [];
+  const imports = ["java.util.LinkedHashMap", "java.util.Map", "java.util.Optional", rt("ObjectTypeSpec"), rt("OntologyObject"), rt("PropertySpec"), rt("PropertyType"), rt("Values")];
+  if (hasLinks) imports.push(rt("OntologyClient"));
   B.push(`/** ${doc(o.description) || o.api} Primary key {@code ${o.pk}}. */`, `public final class ${o.api} implements OntologyObject {`);
   B.push(`    public static final ObjectTypeSpec SPEC = new ObjectTypeSpec(${q(o.api)}, ${q(o.pk)}, ${q(o.title)},`);
   B.push(o.props.map((p) => `            new PropertySpec(${q(p.api)}, PropertyType.${JAVA_ENUM[p.type]})`).join(",\n") + ");", "");
@@ -259,8 +414,9 @@ function javaObject(model: Model, pkg: string, o: ObjType): string {
       ? `    public ${JAVA_TYPE[p.type]} ${camel(p.api)}() { return ${camel(p.api)}; }`
       : `    public Optional<${JAVA_TYPE[p.type]}> ${camel(p.api)}() { return Optional.ofNullable(${camel(p.api)}); }`);
   }
-  B.push("", `    @Override public String $apiName() { return ${q(o.api)}; }`, `    @Override public Object $primaryKey() { return ${camel(pk.api)}; }`, "");
-  B.push("    /** The object as ontology JSON: property api names, unset properties omitted. */", "    @Override public Map<String, Object> toMap() {",
+  B.push("", `    @Override public String $apiName() { return ${q(o.api)}; }`, `    @Override public Object $primaryKey() { return ${camel(pk.api)}; }`);
+  if (hasLinks) B.push(`    public ${o.api}Links $link(OntologyClient client) { return ${o.api}Links.forObject(client, this); }`);
+  B.push("", "    /** The object as ontology JSON: property api names, unset properties omitted. */", "    @Override public Map<String, Object> toMap() {",
     "        Map<String, Object> m = new LinkedHashMap<>();");
   for (const p of o.props) B.push(`        if (${camel(p.api)} != null) m.put(${q(p.api)}, ${camel(p.api)});`);
   B.push("        return m;", "    }", "");
@@ -280,7 +436,39 @@ function javaObject(model: Model, pkg: string, o: ObjType): string {
   for (const p of o.props) B.push(`        public Builder ${camel(p.api)}(${JAVA_TYPE[p.type]} value) { this.${camel(p.api)} = value; return this; }`);
   B.push("", "        /** Checks the primary key and every property against the ontology; throws OsdkException otherwise. */",
     `        public ${o.api} build() {`, `            ${o.api} o = new ${o.api}(this);`, "            SPEC.validate(o.toMap());", "            return o;", "        }", "    }", "}");
-  return javaFile(model, pkg, ["java.util.LinkedHashMap", "java.util.Map", "java.util.Optional", rt("ObjectTypeSpec"), rt("OntologyObject"), rt("PropertySpec"), rt("PropertyType"), rt("Values")], B);
+  return javaFile(model, pkg, imports, B);
+}
+
+function javaLinks(model: Model, pkg: string, typeName: string, outgoing: OutgoingLink[]): string {
+  const imports = [rt("LinkCardinality"), rt("LinkDescriptor"), rt("LinkTypeSpec"), rt("OntologyClient")];
+  const hasOneToMany = outgoing.some((o) => o.cardinality === "ONE_TO_MANY");
+  const hasManyToOne = outgoing.some((o) => o.cardinality === "MANY_TO_ONE");
+  if (hasOneToMany) imports.push(rt("ObjectSet"));
+  if (hasManyToOne) {
+    imports.push("java.util.Optional", rt("Backend"));
+  }
+  const B = [`/** Typed link traversal for ${typeName}. */`, `public final class ${typeName}Links {`];
+  for (const o of outgoing) {
+    B.push(`    public static final LinkDescriptor<${o.sourceType}, ${o.targetType}> ${constantName(o.apiName)} = new LinkDescriptor<>(${q(o.apiName)}, ${q(o.sourceType)}, ${q(o.targetType)}, LinkCardinality.${o.cardinality}, ${q(o.linkId)}, ${o.targetType}.SPEC, ${o.targetType}::fromMap);`);
+  }
+  B.push("", "    private final OntologyClient client;", "    private final Object primaryKey;", "",
+    `    private ${typeName}Links(OntologyClient client, Object primaryKey) {`,
+    "        this.client = client;", "        this.primaryKey = primaryKey;", "    }", "",
+    `    public static ${typeName}Links forObject(OntologyClient client, Object primaryKey) { return new ${typeName}Links(client, primaryKey); }`,
+    `    public static ${typeName}Links forObject(OntologyClient client, ${typeName} object) { return new ${typeName}Links(client, object == null ? null : object.$primaryKey()); }`, "");
+  for (const o of outgoing) {
+    if (o.cardinality === "ONE_TO_MANY") {
+      B.push(`    public ObjectSet<${o.targetType}> ${camel(o.apiName)}() {`,
+        `        LinkTypeSpec.Directed directed = client.resolveLink(${q(o.sourceType)}, ${q(o.apiName)}, ${q(o.targetType)});`,
+        `        return ObjectSet.forLink(client, ${o.sourceType}.SPEC, primaryKey, directed, ${o.targetType}.SPEC, ${o.targetType}::fromMap);`, "    }");
+    } else {
+      B.push(`    public Optional<${o.targetType}> ${camel(o.apiName)}() {`,
+        `        Backend.Page page = client.backend().listLinkedObjects(client, ${o.sourceType}.SPEC, primaryKey, ${q(o.apiName)}, ${q(o.targetType)}, 1, null);`,
+        `        return page.data.isEmpty() ? Optional.<${o.targetType}>empty() : Optional.of(${o.targetType}.fromMap(page.data.get(0)));`, "    }");
+    }
+  }
+  B.push("}");
+  return javaFile(model, pkg, imports, B);
 }
 
 function javaFilter(model: Model, pkg: string, o: ObjType): string {
@@ -328,6 +516,8 @@ function javaAction(model: Model, pkg: string, a: Action, objectNames: Set<strin
 }
 
 function javaNamespaces(model: Model, pkg: string): Record<string, string> {
+  const hasLinks = model.links.length > 0;
+  const byType = outgoingByType(model.links);
   const objects = [`/** client.ontology().objects() */`, "public final class OntologyObjects {", "    private final OntologyClient client;", "",
     "    OntologyObjects(OntologyClient client) { this.client = client; }", ""];
   for (const o of model.objects) objects.push(`    public ObjectSet<${o.api}> ${o.api}() { return new ObjectSet<>(client, ${o.api}.SPEC, ${o.api}::fromMap); }`);
@@ -342,25 +532,51 @@ function javaNamespaces(model: Model, pkg: string): Record<string, string> {
   const ontology = ["/** client.ontology() */", "public final class Ontology {", "    private final OntologyClient client;", "",
     "    Ontology(OntologyClient client) { this.client = client; }", "",
     "    public OntologyObjects objects() { return new OntologyObjects(client); }", "",
-    "    public OntologyActions actions() { return new OntologyActions(client); }", "}"];
+    "    public OntologyActions actions() { return new OntologyActions(client); }"];
+  if (hasLinks) ontology.push("", "    public OntologyLinks links() { return new OntologyLinks(client); }");
+  ontology.push("}");
+  const clientImports = ["java.util.Arrays", "java.util.Collections", "java.util.List", rt("ActionTypeSpec"), rt("Backend"), rt("ObjectTypeSpec"), rt("OntologyClient")];
   const client = [`/** Client of ${model.target.apiName}. The backend defaults to an in-process MemoryBackend. */`, "public final class FoundryClient extends OntologyClient {",
     `    public static final String ONTOLOGY_API_NAME = ${q(model.target.apiName)};`,
     `    public static final List<ObjectTypeSpec> OBJECT_TYPES = Collections.unmodifiableList(Arrays.<ObjectTypeSpec>asList(${model.objects.map((o) => `${o.api}.SPEC`).join(", ")}));`,
-    `    public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(${model.actions.map((a) => `${camel(a.api, true)}ActionRequest.SPEC`).join(", ")}));`, "",
-    "    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }", "",
-    "    public Ontology ontology() { return new Ontology(this); }", "",
+    `    public static final List<ActionTypeSpec> ACTION_TYPES = Collections.unmodifiableList(Arrays.<ActionTypeSpec>asList(${model.actions.map((a) => `${camel(a.api, true)}ActionRequest.SPEC`).join(", ")}));`];
+  if (hasLinks) {
+    clientImports.push("java.util.LinkedHashMap", "java.util.Map", rt("LinkTypeSpec"), rt("ObjectFactory"), rt("OntologyObject"));
+    client.push("    public static final List<LinkTypeSpec> LINK_TYPES = Collections.unmodifiableList(Arrays.<LinkTypeSpec>asList(");
+    client.push(model.links.map((l) => `            new LinkTypeSpec(${q(l.id)}, ${q(l.oneSide)}, ${q(l.manySide)}, ${q(l.onePk)}, ${q(l.manyFk)}, ${q(l.forwardApi)}, ${q(l.reverseApi)}, ${l.metadataSwapped ? "true" : "false"})`).join(",\n") + "));");
+    client.push("    private static final Map<String, ObjectFactory<? extends OntologyObject>> OBJECT_FACTORIES = buildFactories();",
+      "    private static Map<String, ObjectFactory<? extends OntologyObject>> buildFactories() {",
+      "        Map<String, ObjectFactory<? extends OntologyObject>> m = new LinkedHashMap<>();");
+    for (const o of model.objects) client.push(`        m.put(${q(o.api)}, ${o.api}::fromMap);`);
+    client.push("        return Collections.unmodifiableMap(m);", "    }", "");
+    client.push("    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES, LINK_TYPES, OBJECT_FACTORIES); }", "");
+  } else {
+    client.push("", "    private FoundryClient(Builder b) { super(b.backend, b.ontologyApiName, OBJECT_TYPES, ACTION_TYPES); }", "");
+  }
+  client.push("    public Ontology ontology() { return new Ontology(this); }", "",
     "    public static Builder builder() { return new Builder(); }", "",
     "    public static final class Builder {", "        private Backend backend;", "        private String ontologyApiName = ONTOLOGY_API_NAME;", "",
     "        private Builder() {}", "",
     "        public Builder backend(Backend backend) { this.backend = backend; return this; }", "",
     "        public Builder ontologyApiName(String ontologyApiName) { this.ontologyApiName = ontologyApiName; return this; }", "",
-    "        public FoundryClient build() { return new FoundryClient(this); }", "    }", "}"];
-  return {
+    "        public FoundryClient build() { return new FoundryClient(this); }", "    }", "}");
+  const files: Record<string, string> = {
     "OntologyObjects.java": javaFile(model, pkg, [rt("ObjectSet"), rt("OntologyClient")], objects),
     "OntologyActions.java": javaFile(model, pkg, [rt("ActionClient"), rt("OntologyClient")], actions),
     "Ontology.java": javaFile(model, pkg, [rt("OntologyClient")], ontology),
-    "FoundryClient.java": javaFile(model, pkg, ["java.util.Arrays", "java.util.Collections", "java.util.List", rt("ActionTypeSpec"), rt("Backend"), rt("ObjectTypeSpec"), rt("OntologyClient")], client),
+    "FoundryClient.java": javaFile(model, pkg, clientImports, client),
   };
+  if (hasLinks) {
+    const ontoLinks = ["/** client.ontology().links() */", "public final class OntologyLinks {", "    private final OntologyClient client;", "",
+      "    OntologyLinks(OntologyClient client) { this.client = client; }", ""];
+    for (const typeName of [...byType.keys()].sort()) {
+      ontoLinks.push(`    public ${typeName}Links ${typeName}(Object primaryKey) { return ${typeName}Links.forObject(client, primaryKey); }`,
+        `    public ${typeName}Links ${typeName}(${typeName} object) { return ${typeName}Links.forObject(client, object); }`);
+    }
+    ontoLinks.push("}");
+    files["OntologyLinks.java"] = javaFile(model, pkg, [rt("OntologyClient")], ontoLinks);
+  }
+  return files;
 }
 
 /** relative path under javaRoot -> source */
@@ -374,9 +590,11 @@ export function emitJava(model: Model): Record<string, string> {
     out[key] = source;
   };
   const objectNames = new Set(model.objects.map((o) => o.api));
+  const byType = outgoingByType(model.links);
   for (const o of model.objects) {
-    put(`${o.api}.java`, javaObject(model, pkg, o));
+    put(`${o.api}.java`, javaObject(model, pkg, o, byType.has(o.api)));
     put(`${o.api}Filter.java`, javaFilter(model, pkg, o));
+    if (byType.has(o.api)) put(`${o.api}Links.java`, javaLinks(model, pkg, o.api, byType.get(o.api)!));
   }
   for (const a of model.actions) put(`${camel(a.api, true)}ActionRequest.java`, javaAction(model, pkg, a, objectNames));
   for (const [name, source] of Object.entries(javaNamespaces(model, pkg))) put(name, source);
@@ -390,6 +608,7 @@ export function generateAll(targets = TARGETS): Map<string, string> {
   const files = new Map<string, string>();
   for (const target of targets) {
     const model = readModel(target);
+    if (model.links.length > 0) files.set(`${PYTHON_DIR}/${target.python}_links.py`, emitPythonLinks(model));
     files.set(`${PYTHON_DIR}/${target.python}.py`, emitPython(model));
     for (const [rel, source] of Object.entries(emitJava(model))) files.set(`${target.javaRoot}/${rel}`, source);
   }

@@ -1,6 +1,6 @@
 package network.awai.murakumo;
 final class Engine {
- static {System.loadLibrary("awai_llama");}
+ static {System.loadLibrary("awai_llama");CpuLibrary.use();}
  static native boolean load(String path);
  static native boolean loadWithGpuLayers(String path,int nGpuLayers);
  static native boolean loaded();

@@ -14,7 +14,9 @@ import org.json.JSONObject
 import java.io.File
 
 object AgentTransport {
- const val origin="https://21mbp.tail110d8b.ts.net:8443"
+ /** From agent-transport.json, which the owner puts on the device. */
+ @Volatile var origin=""
+ private val ORIGIN=Regex("https://[a-z0-9-]+\\.[a-z0-9-]+\\.ts\\.net:8443")
  @Volatile var ready=true
  @Volatile var managed=false
  fun configure(owner:Activity){
@@ -23,7 +25,8 @@ object AgentTransport {
   try{
    require(file.isFile&&file.length() in 1..4096);val c=JSONObject(file.readText())
    require(c.keys().asSequence().toSet()==setOf("schema","origin","proxy"))
-   require(c.getString("schema")=="awai.agent-transport.v1"&&c.getString("origin")==origin&&c.getString("proxy")=="10.77.0.1:10844")
+   require(c.getString("schema")=="awai.agent-transport.v1"&&ORIGIN.matches(c.getString("origin"))&&c.getString("proxy")=="10.77.0.1:10844")
+   origin=c.getString("origin")
    if(android.os.Build.VERSION.SDK_INT>=37 && owner.checkSelfPermission("android.permission.ACCESS_LOCAL_NETWORK")!=android.content.pm.PackageManager.PERMISSION_GRANTED){
     owner.requestPermissions(arrayOf("android.permission.ACCESS_LOCAL_NETWORK"),3104)
     return
@@ -37,7 +40,7 @@ object AgentTransport {
     cm.getLinkProperties(n)?.let { p -> p.interfaceName=="eth0" && p.linkAddresses.any { a -> a.address.hostAddress=="10.77.0.2" && a.prefixLength==24 } }==true
    }
    require(networks.size==1 && cm.bindProcessToNetwork(networks.single()))
-   val config=ProxyConfig.Builder().addProxyRule(c.getString("proxy")).addBypassRule("21mbp.tail110d8b.ts.net").setReverseBypassEnabled(true).build()
+   val config=ProxyConfig.Builder().addProxyRule(c.getString("proxy")).addBypassRule(java.net.URI(origin).host).setReverseBypassEnabled(true).build()
    ProxyController.getInstance().setProxyOverride(config,owner.mainExecutor){ready=true}
   }catch(_:Exception){ready=false}
  }

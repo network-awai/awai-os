@@ -61,6 +61,7 @@ Tracking: [AWAI-3595](https://linear.app/kotobalabs/issue/AWAI-3595).
    - Only the canonical `kotoba-client-runtime` consent host asks for approval. `DS / Consent sheet` is a visual reference for it, not an implementation.
    - Show that a denial sent nothing.
    - Apps never draw their own approval button, batch approvals or remember approvals.
+     Not yet so everywhere (2027-01-01, AWAI-5152): Home and the Store, for example, ask in native dialogs of their own. Home keeps one approval for a conversation, and the Store keeps the approval for automatic updates for up to 90 days.
 4. **Honest state.**
    - Loading, empty, denied, error (with retry), stale and unknown are distinct states.
    - Never show a value that was not fetched.
@@ -79,7 +80,7 @@ Tracking: [AWAI-3595](https://linear.app/kotobalabs/issue/AWAI-3595).
    - Nothing pretends to be production or real money.
    - Signing uses the device key, and the private key never leaves the device.
 9. **Type and language.**
-   - Typeface: Noto Sans JP, with body 16, label 14 and caption 12.
+   - Typeface: Noto Sans JP, with body 16, label 14 and caption 12. Not yet so in `@awai/ui`, where `.awai-caption` is 14 (2027-01-01, AWAI-5152).
    - At 200% text size, text wraps and the screen scrolls vertically.
    - Japanese and English messages are complete sentences with named placeholders.
 10. **Tokens.**

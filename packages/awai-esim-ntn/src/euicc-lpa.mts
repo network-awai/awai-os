@@ -16,6 +16,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { isPrivateOrLoopbackHost } from "../../awai-private-host/private-host.mts";
 import {
   AWAI_ESIM_NTN_SCHEMA,
   type AuditReceipt,
@@ -30,7 +31,7 @@ import {
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const FQDN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
-const FORBIDDEN_HOST_RE = /(?:^|\.)gftd\.|(?:^|\.)localhost$|^127\.|^10\.|^192\.168\.|^169\.254\.|^\[|:/i;
+const FORBIDDEN_HOST_RE = /(?:^|\.)gftd\./i;
 
 export function sha256Hex(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
@@ -113,7 +114,7 @@ export function validateSmdpHostPolicy(
   allowlist: readonly SmdpHostPolicy[],
 ): { readonly ok: true; readonly policy: SmdpHostPolicy } | { readonly ok: false; readonly errorCode: FailClosedErrorCode; readonly reason: string } {
   const normalized = smdpHost.trim().toLowerCase();
-  if (!normalized || IPV4_RE.test(normalized) || FORBIDDEN_HOST_RE.test(normalized) || !FQDN_RE.test(normalized)) {
+  if (!normalized || IPV4_RE.test(normalized) || FORBIDDEN_HOST_RE.test(normalized) || !FQDN_RE.test(normalized) || isPrivateOrLoopbackHost(normalized)) {
     return { ok: false, errorCode: "UNREVIEWED_SMDP_HOST", reason: `Forbidden or invalid SM-DP+ host: ${normalized || "<empty>"}` };
   }
   const match = allowlist.find((p) => p.fqdn.toLowerCase() === normalized);

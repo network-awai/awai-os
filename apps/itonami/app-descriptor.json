@@ -21,7 +21,7 @@
         "agent-conversation-history"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -31,7 +31,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -58,7 +58,7 @@
         "agent-conversation-history"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -68,7 +68,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -95,7 +95,7 @@
         "agent-session-metadata"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -105,7 +105,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -132,7 +132,7 @@
         "session-title"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -142,7 +142,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -168,7 +168,7 @@
         "bot-directory-metadata"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -178,7 +178,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -206,7 +206,7 @@
         "generated-image-metadata"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -216,7 +216,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -245,11 +245,11 @@
         "bounded-live-conversation"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "browser-action": "open-bot-voice-session-v1"
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -276,7 +276,7 @@
         "private-mail-aliases"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -286,7 +286,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -314,7 +314,7 @@
         "mail-counterparty"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -324,7 +324,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -351,7 +351,7 @@
         "private-mail-aliases"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -361,7 +361,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -388,7 +388,7 @@
         "identity-custody-metadata"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -398,7 +398,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [
@@ -425,7 +425,7 @@
         "identity-custody-metadata"
       ],
       "endpoint": {
-        "origin": "https://21mbp.tail110d8b.ts.net:8443",
+        "origin": "https://agent.invalid:8443",
         "routes": [
           {
             "method": "POST",
@@ -435,7 +435,7 @@
         ]
       },
       "disclosure": {
-        "recipient": "pinned device 21mbp",
+        "recipient": "pinned device agent",
         "country": null,
         "countryStatus": "pending",
         "data": [

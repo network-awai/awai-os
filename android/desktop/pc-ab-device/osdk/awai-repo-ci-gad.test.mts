@@ -133,6 +133,16 @@ function queue(t: TestContext, patch: Partial<QueueDeps> = {}) {
 
 const failed = (r: { gates: Array<{ id: string; passed: boolean }> }) => r.gates.filter((g) => !g.passed).map((g) => g.id);
 
+test("a run whose commit took long to arrive keeps the place of the time it was asked for (AWAI-5172)", (t) => {
+  const q = queue(t);
+  q.tick(3_600_000);
+  q.ask(1), q.ask(2);
+  const late = takeTicket({ ...q.deps, self: "boot 3 3" }, parseRequest(JSON.stringify({ ...request(3), waitedMs: 600_000 })));
+  assert.deepEqual([late.requestedAtMs, "waitedMs" in late], [q.deps.now() - 600_000, false]);
+  assert.equal(q.try(3).ticket.slot, 1);
+  assert.throws(() => parseRequest(JSON.stringify({ ...request(3), waitedMs: -1 })), /waitedMs/);
+});
+
 test("of jobs with the same length the oldest request goes first, whoever asks", (t) => {
   const q = queue(t);
   q.ask(1), q.ask(2), q.ask(3);

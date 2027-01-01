@@ -30,9 +30,10 @@ public final class LoopbackBackend implements Backend {
     public LoopbackBackend(String baseUrl, String token) { this(baseUrl, token, 10_000); }
 
     public LoopbackBackend(String baseUrl, String token, int timeoutMillis) {
+        String rawUrl = baseUrl != null ? baseUrl : System.getenv("YATAVERSE_OSDK_URL");
         URI uri;
         try {
-            uri = URI.create(baseUrl == null ? "" : baseUrl);
+            uri = URI.create(rawUrl == null ? "" : rawUrl);
         } catch (IllegalArgumentException bad) {
             throw new OsdkException("NON_LOOPBACK_REFUSED", "not a URL");
         }
@@ -40,9 +41,10 @@ public final class LoopbackBackend implements Backend {
         boolean loopback = host != null && (host.equals("127.0.0.1") || host.equals("localhost") || host.equals("[::1]") || host.equals("::1"));
         if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || !loopback || uri.getUserInfo() != null)
             throw new OsdkException("NON_LOOPBACK_REFUSED", "the OSDK server must be on 127.0.0.1, localhost or ::1");
-        if (token == null || token.isEmpty()) throw new OsdkException("NO_TOKEN", "no token given");
-        this.base = baseUrl.replaceAll("/+$", "");
-        this.token = token;
+        String resolvedToken = token != null ? token : System.getenv("YATAVERSE_OSDK_TOKEN");
+        if (resolvedToken == null || resolvedToken.isEmpty()) throw new OsdkException("NO_TOKEN", "no token given");
+        this.base = rawUrl.replaceAll("/+$", "");
+        this.token = resolvedToken;
         this.timeoutMillis = timeoutMillis;
     }
 
@@ -115,10 +117,12 @@ public final class LoopbackBackend implements Backend {
     }
 
     @SuppressWarnings("unchecked")
-    @Override public Page search(OntologyClient client, ObjectTypeSpec type, Filter where, int pageSize, String pageToken) {
+    @Override public Page search(OntologyClient client, ObjectTypeSpec type, Filter where, OrderBy orderBy, int pageSize, String pageToken) {
+        QueryOps.validateOrderBy(type, orderBy);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("pageSize", pageSize);
         if (where != null) body.put("where", where.toWire());
+        if (orderBy != null) body.put("orderBy", orderBy.toWire());
         if (pageToken != null) body.put("pageToken", pageToken);
         Object out = call("POST", "/api/v2/ontologies/" + rid(client) + "/objects/" + enc(type.apiName) + "/search", body);
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -129,6 +133,39 @@ public final class LoopbackBackend implements Backend {
             Object token = ((Map<String, Object>) out).get("nextPageToken");
             next = token instanceof String ? (String) token : null;
         }
+        return new Page(rows, next);
+    }
+
+    @Override public AggregateResponse aggregate(OntologyClient client, ObjectTypeSpec type, Filter where, List<Aggregation> aggregations) {
+        List<Aggregation> validated = QueryOps.validateAggregations(type, aggregations);
+        List<Object> wireAggs = new ArrayList<>(validated.size());
+        for (Aggregation a : validated) wireAggs.add(a.toWire());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("aggregation", wireAggs);
+        if (where != null) body.put("where", where.toWire());
+        Object out = call("POST", "/api/v2/ontologies/" + rid(client) + "/objects/" + enc(type.apiName) + "/aggregate", body);
+        return QueryOps.parseAggregateResponse(type, out, validated);
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override public Page listLinkedObjects(OntologyClient client, ObjectTypeSpec sourceType, Object primaryKey,
+                                            String linkApiName, String expectedTargetType, int pageSize, String pageToken) {
+        LinkTypeSpec.Directed directed = client.resolveLink(sourceType.apiName, linkApiName, expectedTargetType);
+        Object pk = LinkOps.validatePrimaryKey(sourceType.apiName, primaryKey);
+        String query = LinkOps.formatLinkQuery(pageSize, pageToken);
+        String path = "/api/v2/ontologies/" + rid(client) + "/objects/" + enc(sourceType.apiName)
+                + "/" + enc(pk) + "/links/" + enc(directed.apiName) + "?" + query;
+        Object out = call("GET", path, null);
+        if (out == null) return new Page(new ArrayList<Map<String, Object>>(), null);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        String next = null;
+        if (out instanceof Map) {
+            Object data = ((Map<String, Object>) out).get("data");
+            if (data instanceof List) for (Object o : (List<Object>) data) if (o instanceof Map) rows.add((Map<String, Object>) o);
+            Object token = ((Map<String, Object>) out).get("nextPageToken");
+            next = token instanceof String ? (String) token : null;
+        }
+        LinkOps.checkSingleRowResponse(directed, rows);
         return new Page(rows, next);
     }
 

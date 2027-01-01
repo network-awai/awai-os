@@ -1943,7 +1943,7 @@ export const SOURCE_PATCH_PROFILES: Record<string, { script: string; files: read
     script: "android/desktop/target-files/apply.py",
     files: ["android/desktop/target-files/apply.py", "android/desktop/target-files/mkbootimg-header-version.patch"],
   },
-  "vm-arm64": { script: "android/desktop/vm-arm64/stage-vm-arm64.py", files: ["android/desktop/vm-arm64/stage-vm-arm64.py"] },
+  "vm-arm64": { script: "android/desktop/vm-arm64/stage-vm-arm64.py", files: ["android/desktop/vm-arm64/stage-vm-arm64.py", ...["minigbm-upstream-2d-real-format", "drm-hwcomposer-upstream-2d-send-frames"].map((p) => `android/desktop/vm-arm64/patches/${p}.patch`)] },
 };
 for (const target of ["7735hs", "vm-arm64"]) SOURCE_PATCH_PROFILES[`pc-ab-device-${target}`] = { ...SOURCE_PATCH_PROFILES["pc-ab-device"], target };
 

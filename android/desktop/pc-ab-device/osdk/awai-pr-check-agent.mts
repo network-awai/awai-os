@@ -37,6 +37,8 @@ export const MIN_FREE_GIB = 35;
 export const GOES_FIRST = join(dirname(REPO_CI_LEDGER), "android-build-waits.json");
 /** It asks for three hours at most, so a time further away is a mistake and does not count. */
 const MAX_FIRST_MS = 3 * 3600_000 + 5 * 60_000;
+/** New checks of others go first, but not for ever: after this time without a turn the next one queues behind them. */
+export const TURN_MS = 30 * 60_000;
 /** Checks that gave no result at all (no room, no answer) are started again this often; a red result stands. */
 export const MAX_STARTS = 3;
 const RETRY: RepoCiRetryPolicy = { ...REPO_CI_RETRY_POLICY, failure: { ...REPO_CI_RETRY_POLICY.failure, maxRetries: 0 } };
@@ -202,6 +204,12 @@ async function explain(w: World, repo: string, pr: number, sha: string, title: s
   return sent.ok ? `red; ${old ? "comment changed" : "comment written"}` : null;
 }
 
+/** Since when others wait and nothing was started. A time that cannot be is now. */
+function heldSince(file: string, now: number): number {
+  const at = Date.parse(String((existsSync(file) ? json<{ since?: unknown }>(readFileSync(file, "utf8")) : null)?.since));
+  return at <= now ? at : now;
+}
+
 export interface PassReport { at: string; read: string[]; started: string[]; lines: Line[]; notes: string[] }
 
 export async function pass(w: World, repos: string[], execute: boolean): Promise<PassReport> {
@@ -241,9 +249,17 @@ export async function pass(w: World, repos: string[], execute: boolean): Promise
   if (full) report.notes.push(`the check machine has ${queue.freeGiB ?? "an unknown number of"} GiB free, less than ${MIN_FREE_GIB}: nothing is started`);
   if (queue?.first) report.notes.push(`${queue.first} goes first: nothing is started`);
   const waiting = tickets.filter((t) => t.alive && t.state === "waiting").length;
-  if (waiting) report.notes.push(`${waiting} other checks wait: nothing is started before them`);
+  const turnFile = join(w.dir, "turn.json");
+  const held = waiting ? heldSince(turnFile, w.now()) : null;
+  const turn = held !== null && w.now() - held >= TURN_MS;
+  if (waiting) report.notes.push(turn ? `${waiting} other checks wait, and this agent started nothing for ${Math.floor((w.now() - held) / 60_000)} minutes: the next one queues behind them` : `${waiting} other checks wait: nothing is started before them`);
+  // Without an answer nobody knows who waits, so the time goes on.
+  if (execute && queue) {
+    if (held === null) rmSync(turnFile, { force: true });
+    else save(turnFile, { since: new Date(held).toISOString() });
+  }
   if (running.length) report.notes.push("a check of this agent runs: the next one is started after it");
-  if (execute && (!queue || full || queue.first || waiting || running.length)) return report;
+  if (execute && (!queue || full || queue.first || (waiting && !turn) || running.length)) return report;
   const knownFile = join(w.dir, "known.json");
   const known = new Set(existsSync(knownFile) ? json<string[]>(readFileSync(knownFile, "utf8")) ?? [] : []);
   for (const repo of repos) {
@@ -260,6 +276,7 @@ export async function pass(w: World, repos: string[], execute: boolean): Promise
       const pid = w.start(["run", ...target, "--execute", "--publish", "--wait-min", String(WAIT_MIN)], `${base}.out`);
       save(`${base}.json`, { repo, pr: next.pr, title: next.title, sha: next.sha, job, starts, startedAt: report.at, pid, out: `${base}.out` } satisfies Run);
     }
+    rmSync(turnFile, { force: true });
     report.started.push(`${repo}#${next.pr} ${next.sha.slice(0, 10)}${next.start ? ` (${next.start.join(", ")})` : ""}`);
     break;
   }
@@ -272,7 +289,7 @@ export async function pass(w: World, repos: string[], execute: boolean): Promise
 }
 
 /** The command line of a process, empty when there is none. A number alone can belong to another program by now. */
-const commandOf = (pid: number): string => (Number.isInteger(pid) && pid > 1 ? spawnSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 10_000 }).stdout ?? "" : "");
+export const commandOf = (pid: number): string => (Number.isInteger(pid) && pid > 1 ? spawnSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 10_000 }).stdout ?? "" : "");
 
 const GATEWAY = "http://127.0.0.1:18236/v1/chat/completions";
 
@@ -291,11 +308,11 @@ export function firstOf(text: string, now: number): string | null {
   return until > now && until - now <= MAX_FIRST_MS ? (typeof f?.by === "string" && /^[A-Z]+-\d+$/.test(f.by) ? f.by : "an Android build") : null;
 }
 
-function thisMac(): World {
+export function thisMac(name = "awai-pr-check-agent"): World {
   const here = fileURLToPath(new URL("./awai-repo-ci.mts", import.meta.url));
   const call = (cmd: string, args: string[], input?: string, timeout = 60_000) => spawnSync(cmd, args, { input, timeout, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return {
-    dir: join(homedir(), ".local/state/awai-pr-check-agent"),
+    dir: join(homedir(), ".local/state", name),
     words: [hostname(), hostname().split(".")[0]!, userInfo().username],
     now: () => Date.now(),
     gh: (args, input) => {
@@ -321,7 +338,7 @@ function thisMac(): World {
           method: "POST",
           headers: { "content-type": "application/json", "x-yamata-route-prefer": "local" },
           // no tools: the answer is text and nothing else
-          body: JSON.stringify({ model: MODEL, messages, max_tokens: 1200, temperature: 0, reasoning_effort: "none", stream: false }),
+          body: JSON.stringify({ model: MODEL, messages, max_tokens: 2_400, temperature: 0, reasoning_effort: "none", stream: false }),
           signal: AbortSignal.timeout(240_000),
         });
         const text = r.ok ? ((await r.json()) as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0]?.message?.content : null;

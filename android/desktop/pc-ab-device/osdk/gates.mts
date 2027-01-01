@@ -22,6 +22,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { guardBinding, guardEnv } from "./run-guard.mts";
+import { buildRootOnlyHumanStep } from "./zero-root-host-ops.mts";
 
 export const GATE_SCHEMA = "awai.gate-receipt.v1" as const;
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -73,6 +74,8 @@ export const GATES: Gate[] = [
     steps: [{ argv: node("--test", "apps/horei/test/edn.test.mjs", "apps/horei/test/fulltext.test.mjs", "apps/horei/test/model.test.mjs") }, { argv: node("apps/horei/scripts/build.mjs") }] },
   { id: "soudan", kind: "ci", runsOn: "awai-ci", ciStep: "soudan", description: "Soudan: public check, generated SDK, tests, and its screen in Japanese and English (AWAI-3505)", programs: ["apps/soudan/package.json", "apps/soudan/scripts/check-public.mts", "apps/soudan/test/screen.test.mts"],
     steps: [{ argv: ["pnpm", "run", "test"], cwd: "apps/soudan" }] },
+  { id: "hataraku", kind: "ci", runsOn: "awai-ci", ciStep: "hataraku", description: "Hataraku: the app signs and checks the ontology's records byte for byte, and the decision where it lives recomputes (AWAI-4961)", programs: ["android/hataraku/test/core.test.mts", "android/hataraku/test/connect-alone.test.mts", "android/hataraku/test/connect.test.mts", "android/hataraku/test/other-side.mts", "android/hataraku/connect/connect.mts", "android/hataraku/test/make-vectors.mts", "android/hataraku/test/loop.mts", "android/hataraku/check/device.mts", "android/hataraku/check/app.mts", "android/hataraku/check/cpu.mts", "android/hataraku/check/image.mts", "android/hataraku/build.mts", "android/hataraku/engine/build-engine.mts"],
+    steps: [{ argv: node("--test", "android/hataraku/test/core.test.mts", "android/hataraku/test/connect-alone.test.mts", "android/hataraku/test/connect.test.mts") }] },
   { id: "save-contract", kind: "ci", runsOn: "awai-ci", ciStep: "save-contract", description: "Saving an app's data follows one contract, and the table of apps says which pass (AWAI-4153, AWAI-4151)", programs: ["packages/awai-shell/contract.mts", "packages/awai-shell/test/save.test.mts", "packages/awai-shell/test/bridge.test.mts", "packages/awai-shell/test/host.test.mts"],
     steps: [{ argv: node("--test", "packages/awai-shell/test/save.test.mts", "packages/awai-shell/test/bridge.test.mts", "packages/awai-shell/test/host.test.mts") }, { argv: node("packages/awai-shell/contract.mts") }] },
   { id: "kiken-saito-device-preflight", kind: "ci", runsOn: "awai-ci", ciStep: "kiken-saito-device-preflight", description: "Kiken Saito device preflight and build identity", programs: ["android/tests/kiken-saito/kiken-saito-device-preflight.test.mts", "android/tests/build-identity.py"],
@@ -80,8 +83,8 @@ export const GATES: Gate[] = [
   { id: "operator-unit", kind: "ci", runsOn: "awai-ci", ciStep: "operator-unit", description: "Operator tool and Store release unit tests", programs: [],
     steps: [{ argv: node("--test", "scripts/operator/*.test.mts", "scripts/operator/virtio-dryrun/virtio-dryrun.test.mts") },
       { argv: node("--test", "android/tests/next-catalog.test.mts", "android/tests/store-release.test.mts") }] },
-  { id: "awai-esim-ntn", kind: "ci", runsOn: "awai-ci", ciStep: "awai-esim-ntn", description: "eSIM NTN unit tests and Cuttlefish harness check", programs: ["packages/awai-esim-ntn/src/cuttlefish-harness.mts"],
-    steps: [{ argv: node("--test", "packages/awai-esim-ntn/test/esim-ntn.test.mts") }, { argv: node("packages/awai-esim-ntn/src/cuttlefish-harness.mts", "--check") }] },
+  { id: "awai-esim-ntn", kind: "ci", runsOn: "awai-ci", ciStep: "awai-esim-ntn", description: "eSIM NTN unit tests and Cuttlefish harness check", programs: ["packages/awai-esim-ntn/src/cuttlefish-harness.mts", "packages/awai-private-host/private-host.test.mts"],
+    steps: [{ argv: node("--test", "packages/awai-esim-ntn/test/esim-ntn.test.mts", "packages/awai-private-host/private-host.test.mts") }, { argv: node("packages/awai-esim-ntn/src/cuttlefish-harness.mts", "--check") }] },
   { id: "murakumo-phi-path", kind: "ci", runsOn: "awai-ci", ciStep: "murakumo-phi-path", description: "Murakumo phi path tests and source release check", programs: ["apps/murakumo/scripts/check-release.py"],
     steps: [{ argv: node("--test", "apps/murakumo/test/phi-path.test.mts") }, { argv: py("apps/murakumo/scripts/check-release.py", "--source") }, { argv: py("-m", "unittest", "-v", "apps/murakumo/test/release_check_test.py") }] },
   { id: "otehon-yotei-fast", kind: "ci", runsOn: "awai-ci", ciStep: "otehon-yotei-fast", description: "Otehon Yotei fast check", programs: ["scripts/ci/otehon-yotei.mts"], steps: [{ argv: node("scripts/ci/otehon-yotei.mts", "--mode", "fast") }] },
@@ -100,15 +103,18 @@ export const GATES: Gate[] = [
   { id: "golden-journeys-v1", kind: "ci", runsOn: "awai-ci", ciStep: "golden-journeys-v1", description: "Awai OS Golden Journey v1 (01-04) OSDK contract checks and unit tests (AWAI-4732, AWAI-4791)", programs: ["tests/golden-journeys/awai-os-golden-journeys.mts", "tests/golden-journeys/awai-os-golden-journeys-part2.mts", "tests/golden-journeys/awai-os-golden-journeys.test.mts"],
     steps: [{ argv: node("tests/golden-journeys/awai-os-golden-journeys.mts", "--check") }, { argv: node("--test", "tests/golden-journeys/awai-os-golden-journeys.test.mts") }] },
   { id: "common-ship-bar", kind: "ci", runsOn: "awai-ci", ciStep: "common-ship-bar", description: "The common ship criteria and each target's profile resolve, 7735HS keeps its verdicts, the customer feed offers only builds that pass, PC drivers and firmware stay out of other targets, and a release record passes only with every criterion of every target (AWAI-4808)", programs: ["android/desktop/pc-ab-device/osdk/ship-os.mts"],
-    steps: [{ argv: node("--test", "android/desktop/pc-ab-device/osdk/ship-os.test.mts", "android/desktop/pc-ab-device/osdk/products.test.mts", "android/desktop/pc-ab-device/osdk/release-record.test.mts", "android/desktop/pc-ab-device/osdk/publish-common-release.test.mts", "deploy/ota-feed/test/worker.test.js") },
+    steps: [{ argv: node("--test", "android/desktop/pc-ab-device/osdk/ship-os.test.mts", "android/desktop/pc-ab-device/osdk/products.test.mts", "android/desktop/pc-ab-device/osdk/release-record.test.mts", "android/desktop/pc-ab-device/osdk/publish-common-release.test.mts", "android/desktop/pc-ab-device/osdk/pilot-feed-pr.test.mts", "deploy/ota-feed/test/worker.test.js") },
       { argv: node("android/desktop/pc-ab-device/osdk/release-record.mts", "check") },
-      { argv: node("--test", "android/desktop/pc-ab-device/osdk/vm-arm64-actions.test.mts", "android/desktop/pc-ab-device/osdk/pc-source-compare.test.mts", "android/desktop/pc-ab-device/osdk/target-files-compare.test.mts", "android/desktop/pc-ab-device/osdk/gate-error.test.mts", "android/desktop/pc-ab-device/osdk/product-signing-actions.test.mts") }, { argv: ["python3", "android/desktop/vm-arm64/test_stage_vm_arm64.py"] },
+      { argv: node("--test", "android/desktop/pc-ab-device/osdk/vm-arm64-actions.test.mts", "android/desktop/pc-ab-device/osdk/pc-source-compare.test.mts", "android/desktop/pc-ab-device/osdk/target-files-compare.test.mts", "android/desktop/pc-ab-device/osdk/recompile-parts.test.mts", "android/desktop/pc-ab-device/osdk/gate-error.test.mts", "android/desktop/pc-ab-device/osdk/product-signing-actions.test.mts") }, { argv: ["python3", "android/desktop/vm-arm64/test_stage_vm_arm64.py"] }, { argv: ["python3", "android/desktop/vm-arm64/test_vm_colours.py"] },
       { argv: ["python3", "android/release-signing/product/test_product_signing.py"] }, { argv: ["python3", "android/desktop/mainline-generic/test_stage_pinned_gbl.py"] },
-      { argv: ["python3", "android/desktop/test_products.py"] }, { argv: ["python3", "android/desktop/mainline-standard-apps/test_stage_standard_apps.py"] }] },
+      { argv: ["python3", "android/desktop/test_products.py"] }, { argv: ["python3", "-B", "deploy/ota-feed/test/test_publish_index.py"] }, { argv: ["python3", "-B", "deploy/ota-feed/test/test_publish_vm_builds.py"] },
+      { argv: ["python3", "android/desktop/mainline-standard-apps/test_stage_standard_apps.py"] }] },
   { id: "cuttlefish-snapshot-ota-contract", kind: "ci", runsOn: "awai-ci", ciStep: "cuttlefish-snapshot-ota-contract", description: "Cuttlefish snapshot restore and A/B OTA rollback OSDK contract checks and unit tests (AWAI-4791)", programs: ["android/desktop/pc-ab-device/osdk/cuttlefish-snapshot-ota-contract.mts", "android/desktop/pc-ab-device/osdk/cuttlefish-snapshot-ota-contract.test.mts"],
     steps: [{ argv: node("android/desktop/pc-ab-device/osdk/cuttlefish-snapshot-ota-contract.mts", "--check") }, { argv: node("--test", "android/desktop/pc-ab-device/osdk/cuttlefish-snapshot-ota-contract.test.mts") }] },
   { id: "perf-awai-os-ota-webview-ipc", kind: "ci", runsOn: "awai-ci", ciStep: "perf-awai-os-ota-webview-ipc", description: "N/10N count-based performance contract for OTA delta and WebView 157 lazy mount IPC (AWAI-4791)", programs: ["tests/perf-contracts/perf-awai-os-ota-webview-ipc.mts", "tests/perf-contracts/perf-awai-os-ota-webview-ipc.test.mts"],
     steps: [{ argv: node("tests/perf-contracts/perf-awai-os-ota-webview-ipc.mts", "--check") }, { argv: node("--test", "tests/perf-contracts/perf-awai-os-ota-webview-ipc.test.mts") }] },
+  { id: "adr-oac-conformance", kind: "ci", runsOn: "awai-ci", ciStep: "adr-oac-conformance", description: "No-R2 ADR (docs/adr/20261123-no-r2-yataverse-only.md) as clause records with a conformance test over the tracked tree (KOTOBA-1123); spec sentences checked against the code (KOTOBA-1131)", programs: ["docs/adr/oac/20261123-no-r2-yataverse-only.mts", "docs/adr/oac/20261123-no-r2-yataverse-only.test.mts", "docs/spec-clauses/spec-clauses.mts", "docs/spec-clauses/spec-clauses.test.mts"],
+    steps: [{ argv: node("--test", "docs/adr/oac/20261123-no-r2-yataverse-only.test.mts", "docs/spec-clauses/spec-clauses.test.mts") }] },
 
   // ---------- gates migrated from .github/workflows (GitHub Actions is disabled for this repository) ----------
   { id: "agent-home", kind: "ci", runsOn: "awai-ci", migratedFrom: ".github/workflows/agent-home.yml", description: "Agent Home ontology drift, polyglot check, tests and build", programs: ["android/agent-home/package.json"],
@@ -261,6 +267,9 @@ export function executeGate(req: GateRequest, receiptDigest: string, root = REPO
   if (!v.ok) return out;
   if (receiptDigest !== v.receiptDigest) return { ...out, ok: false, reasons: ["receipt does not match the VALIDATE_ONLY digest of this request"] };
   const g = gates.find(x => x.id === req.gateId)!;
+  if (g.id === "runner-kvm-access" && process.env.GITHUB_ACTIONS !== "true") {
+    return { ...out, ok: false, reasons: [JSON.stringify(buildRootOnlyHumanStep("runner-kvm-udev-rule", { gateId: g.id }))] };
+  }
   // A guarded program checks that this run is executing: one run row per step in a private journal
   // (validateReceiptDigest = this receipt, the program's path, SHA-256 and exact arguments).
   const dir = g.guarded ? mkdtempSync(path.join(tmpdir(), "gate-run-")) : undefined;

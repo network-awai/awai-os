@@ -71,25 +71,49 @@ test("parseMeasure marks mounts and live cwds as in use", () => {
 
 test("MEASURE_PROGRAM runs with its awai_osdk bundle and returns a typed HostVolume", async () => {
   const { execFileSync } = await import("node:child_process");
-  const { chmodSync, mkdtempSync, writeFileSync } = await import("node:fs");
+  const { chmodSync, linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const path = (await import("node:path")).default;
   const { attachOsdkBundle } = await import("./polyglot/host-bundle.mts");
-  const { MEASURE_PROGRAM, measureInput, parseMeasured } = await import("./disk-control.mts");
-  // Stand-ins for nice/findmnt so the program runs off gad: nice drops its flags and prints a du line.
+  const { MEASURE_PROGRAM, MEASURE_SOURCE, measureInput, parseMeasured } = await import("./disk-control.mts");
+  const { readdirSync, statSync } = await import("node:fs");
+  // Exercise os.scandir+os.lstat measurements directly (regular files, cross-dir hardlinks, and EACCES unreadable).
   const bin = mkdtempSync(path.join(tmpdir(), "disk-bin-"));
-  for (const [name, body] of [["nice", 'eval "d=\\${$#}"; printf "123\\t%s\\n" "$d"'], ["findmnt", "printf '/\\n/home/gad/x\\n'"]]) {
-    writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`); chmodSync(path.join(bin, name), 0o755);
+  const work = mkdtempSync(path.join(tmpdir(), "disk-scan-"));
+  const unr = path.join(work, "ws-unr", "locked");
+  try {
+    writeFileSync(path.join(bin, "findmnt"), "#!/bin/sh\nprintf '/\\n/mnt/other\\n'\n"); chmodSync(path.join(bin, "findmnt"), 0o755);
+    const wsA = path.join(work, "ws-a"), wsB = path.join(work, "ws-b");
+    mkdirSync(wsA, { recursive: true }); mkdirSync(wsB, { recursive: true }); mkdirSync(unr, { recursive: true });
+    writeFileSync(path.join(wsA, "own.bin"), Buffer.alloc(65536));
+    writeFileSync(path.join(wsA, "shared.bin"), Buffer.alloc(65536));
+    linkSync(path.join(wsA, "shared.bin"), path.join(wsB, "shared.bin"));
+    writeFileSync(path.join(unr, "secret.bin"), Buffer.alloc(8192));
+    chmodSync(unr, 0o000);
+    const input = measureInput("gad", new Date("2026-12-16T00:00:00Z"), [`${work}/*`]);
+    const run = (given: Record<string, unknown>) => JSON.parse(execFileSync("python3", ["-I", "-c", MEASURE_PROGRAM],
+      { input: JSON.stringify(given), encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).trim().split("\n").pop()!);
+    const out = run(attachOsdkBundle(MEASURE_PROGRAM, input));
+    const { volume, consumers } = parseMeasured(out, input);
+    assert.equal(volume.volumeId, "gad:/");
+    assert.equal(volume.source, MEASURE_SOURCE);
+    assert.equal(volume.measuredAt, "2026-12-16T00:00:00.000Z");
+    assert.ok(volume.sizeBytes > 0 && volume.freeBytes > 0);
+    const a = consumers.find((c) => c.path === wsA)!, u = consumers.find((c) => c.path === path.join(work, "ws-unr"))!;
+    assert.ok(a.bytes >= 131072 && (a.exclusiveBytes ?? 0) >= 65536 && (a.sharedBytes ?? 0) >= 65536, `expected split hardlink bytes: ${JSON.stringify(a)}`);
+    assert.equal(a.unreadable, false);
+    assert.equal(u.unreadable, true);
+    assert.ok((u.unreadableCount ?? 0) >= 1);
+    assert.equal(u.verdict, "unknown");
+    assert.match(u.reason, /unreadable.*EACCES/);
+    assert.doesNotMatch(MEASURE_PROGRAM, /\b(?:du|find|grep|tune2fs)\b/);
+    assert.ok(MEASURE_PROGRAM.includes("aw4600") && MEASURE_PROGRAM.includes("/swap*") && MEASURE_PROGRAM.includes("/var/tmp"));
+    assert.deepEqual(run(input), { ok: false, error: "AWAI_OSDK_BUNDLE_REFUSED" });
+    assert.throws(() => parseMeasured({ ...out, volume: { ...out.volume, floorBytes: 1 } }, input), /AWAI_OSDK_INVALID/);
+    void readdirSync; void statSync;
+  } finally {
+    try { chmodSync(unr, 0o755); } catch {}
+    rmSync(bin, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
   }
-  const input = measureInput("gad", new Date("2026-12-16T00:00:00Z"));
-  const run = (given: Record<string, unknown>) => JSON.parse(execFileSync("python3", ["-I", "-c", MEASURE_PROGRAM],
-    { input: JSON.stringify(given), encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).trim().split("\n").pop()!);
-  const out = run(attachOsdkBundle(MEASURE_PROGRAM, input));
-  const { volume, consumers } = parseMeasured(out, input);
-  assert.equal(volume.volumeId, "gad:/");
-  assert.equal(volume.measuredAt, "2026-12-16T00:00:00.000Z");
-  assert.ok(volume.sizeBytes > 0 && volume.freeBytes > 0);
-  for (const c of consumers) assert.equal(c.bytes, 123);
-  assert.deepEqual(run(input), { ok: false, error: "AWAI_OSDK_BUNDLE_REFUSED" });
-  assert.throws(() => parseMeasured({ ...out, volume: { ...out.volume, floorBytes: 1 } }, input), /AWAI_OSDK_INVALID/);
 });

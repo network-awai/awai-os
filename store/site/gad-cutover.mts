@@ -10,11 +10,11 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HOST = "gad";
+export const HOST = "gad@gad";
 const ENV_FILE = "/home/gad/.config/awai-store-site-sync.env";
 const OUT = "/dev/shm/awai-store-site-sync";
 const TIMER = "awai-store-site-sync.timer";
-const AS_GAD = "sudo -u gad XDG_RUNTIME_DIR=/run/user/1000";
+const USER_RUNTIME = "XDG_RUNTIME_DIR=/run/user/1000";
 /** Cloudflare tokens are 40 or more URL-safe characters; anything else would also break the env file. */
 const TOKEN = /^[A-Za-z0-9_-]{40,200}$/;
 
@@ -43,15 +43,15 @@ export const UPLOADED = {
 export const ACTIVATE = [
   "set -eu",
   "umask 077",
+  `mkdir -p "$(dirname ${ENV_FILE})"`,
   `cat > ${ENV_FILE}`,
-  `chown gad:gad ${ENV_FILE}`,
-  `${AS_GAD} git -C /home/gad/workspaces/awai-os fetch --quiet --depth 1 origin main`,
-  `${AS_GAD} git -C /home/gad/workspaces/awai-os checkout --quiet --detach FETCH_HEAD`,
-  `${AS_GAD} AWAI_STORE_NOW=${UPLOADED.now} env -C /home/gad/workspaces/awai-os /bin/sh -c "set -a; . ${ENV_FILE}; set +a; /home/gad/.local/bin/node store/site/sync-from-pointer.mts --publish --out ${OUT} --receipt-out /home/gad/.local/state/awai-store-site/last-receipt.json; code=\\$?; rm -rf ${OUT} ${OUT}-cars; exit \\$code"`,
-  `${AS_GAD} systemctl --user enable --now ${TIMER}`,
+  `git -C /home/gad/workspaces/awai-os fetch --quiet --depth 1 origin main`,
+  `git -C /home/gad/workspaces/awai-os checkout --quiet --detach FETCH_HEAD`,
+  `AWAI_STORE_NOW=${UPLOADED.now} env -C /home/gad/workspaces/awai-os /bin/sh -c "set -a; . ${ENV_FILE}; set +a; /home/gad/.local/bin/node store/site/sync-from-pointer.mts --publish --out ${OUT} --receipt-out /home/gad/.local/state/awai-store-site/last-receipt.json; code=\\$?; rm -rf ${OUT} ${OUT}-cars; exit \\$code"`,
+  `${USER_RUNTIME} systemctl --user enable --now ${TIMER}`,
 ].join("\n");
 
-export const STOP_TIMER = `${AS_GAD} systemctl --user disable --now ${TIMER}`;
+export const STOP_TIMER = `${USER_RUNTIME} systemctl --user disable --now ${TIMER}`;
 
 function readHidden(prompt: string): Promise<string> {
   const input = process.stdin;

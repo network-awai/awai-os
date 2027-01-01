@@ -214,7 +214,7 @@ public abstract class HostActivity extends Activity {
         // light/dark backgrounds, so the lib's default matches the frame.
         SystemBars.applyForUiMode(this, getResources().getConfiguration());
         frame = new FrameLayout(this); nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK; frame.setBackgroundColor(getColor(getResources().getIdentifier("awai_background","color",getPackageName())));
-        web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT);
+        network.awai.webview.FormServiceOff.apply(); web = new WebView(this); web.setBackgroundColor(Color.TRANSPARENT);
         if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)WebView.setWebContentsDebuggingEnabled(true);
         frame.addView(web, new FrameLayout.LayoutParams(-1,-1));
         frame.setOnApplyWindowInsetsListener((view, insets)->{
@@ -382,6 +382,7 @@ public abstract class HostActivity extends Activity {
         @Override public void onReceive(Context c, Intent i) { if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh(); window.dispatchEvent(new Event('awai:time'))",null); }
     };
     private boolean timeChangedRegistered;
+    private final DockApps.CameraWatch cameraWatch = new DockApps.CameraWatch(this,()->{ if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); });
     // AWAI-4358 D37: an app installed, removed, disabled or updated while Home was in front kept the old app list
     // (cachedApps), so a removed app still had a tile that failed to open and a new app had none until Home was left.
     // AWAI-4358 D39: battery saver or animator duration scale 0 (reduce motion), switched while Home was in front
@@ -395,8 +396,8 @@ public abstract class HostActivity extends Activity {
     private final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { cachedApps=null; if(ready&&web!=null)web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     };
-    @Override protected void onPause() { sessionResumed=false; launchReceipt=null; endStoreReview(); if("store".equals(mode()))ScreenProvider.detach(web); if(timeChangedRegistered){unregisterReceiver(timeChanged);unregisterReceiver(packagesChanged);unregisterReceiver(powerSaveChanged);getContentResolver().unregisterContentObserver(animatorScaleChanged);timeChangedRegistered=false;} if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); sessionResumed=true; if (launchReceipt!=null && web!=null) web.post(this::receiptIfVisible); if("store".equals(mode()))ScreenProvider.attach(web); IntentFilter tf=new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);tf.addAction(Intent.ACTION_TIME_CHANGED);registerReceiver(timeChanged,tf,Context.RECEIVER_NOT_EXPORTED);timeChangedRegistered=true;IntentFilter pf=new IntentFilter(Intent.ACTION_PACKAGE_ADDED);pf.addAction(Intent.ACTION_PACKAGE_REMOVED);pf.addAction(Intent.ACTION_PACKAGE_CHANGED);pf.addAction(Intent.ACTION_PACKAGE_REPLACED);pf.addDataScheme("package");registerReceiver(packagesChanged,pf,Context.RECEIVER_NOT_EXPORTED);IntentFilter sf=new IntentFilter(Intent.ACTION_PACKAGES_SUSPENDED);sf.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);registerReceiver(packagesChanged,sf,Context.RECEIVER_NOT_EXPORTED);registerReceiver(powerSaveChanged,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),Context.RECEIVER_NOT_EXPORTED);getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,animatorScaleChanged);if(ready&&web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('awai:time'))",null); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
+    @Override protected void onPause() { sessionResumed=false; launchReceipt=null; endStoreReview(); if("store".equals(mode()))ScreenProvider.detach(web); if(timeChangedRegistered){if("home".equals(mode()))cameraWatch.stop();unregisterReceiver(timeChanged);unregisterReceiver(packagesChanged);unregisterReceiver(powerSaveChanged);getContentResolver().unregisterContentObserver(animatorScaleChanged);timeChangedRegistered=false;} if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(true)",null); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); sessionResumed=true; if (launchReceipt!=null && web!=null) web.post(this::receiptIfVisible); if("store".equals(mode()))ScreenProvider.attach(web); IntentFilter tf=new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED);tf.addAction(Intent.ACTION_TIME_CHANGED);registerReceiver(timeChanged,tf,Context.RECEIVER_NOT_EXPORTED);timeChangedRegistered=true;if("home".equals(mode()))cameraWatch.start();IntentFilter pf=new IntentFilter(Intent.ACTION_PACKAGE_ADDED);pf.addAction(Intent.ACTION_PACKAGE_REMOVED);pf.addAction(Intent.ACTION_PACKAGE_CHANGED);pf.addAction(Intent.ACTION_PACKAGE_REPLACED);pf.addDataScheme("package");registerReceiver(packagesChanged,pf,Context.RECEIVER_NOT_EXPORTED);IntentFilter sf=new IntentFilter(Intent.ACTION_PACKAGES_SUSPENDED);sf.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED);registerReceiver(packagesChanged,sf,Context.RECEIVER_NOT_EXPORTED);registerReceiver(powerSaveChanged,new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),Context.RECEIVER_NOT_EXPORTED);getContentResolver().registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),false,animatorScaleChanged);if(ready&&web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('awai:time'))",null); if(web!=null)web.evaluateJavascript("window.awaiVisibility && window.awaiVisibility(false)",null); cachedApps=null; if (ready) web.evaluateJavascript("window.awaiRefresh && window.awaiRefresh()",null); }
     // AWAI-4358 D93: a pinch or Ctrl and + enlarges the page (kept for low vision), and the size stayed through every page
     // and the Home button: at 3x nothing on Home could be read. Home returns to normal size; zoomBy stops at the minimum.
     private void resetZoom(){if(web!=null)web.zoomBy(0.02f);}
@@ -555,7 +556,7 @@ public abstract class HostActivity extends Activity {
             return true;
         }
         boolean moved = invokeSetupTransition(method, action, expected);
-        if (moved && "link-after-setup".equals(action))
+        if (moved && ("link-after-setup".equals(action) || (pc && "linked".equals(action)))) // a PC has no later page for the age group (AWAI-181)
             runOnUiThread(() -> showAccountPreferences(null));
         return moved;
     }
@@ -665,10 +666,10 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public boolean openAccountLink(String address) {
             if(!"home".equals(mode()) || address==null || address.length()>4096)return false;
             Uri uri=Uri.parse(address);
-            if(!isAllowedAccountLinkUri(uri))return false;
+            if(!isAllowedAccountLinkUri(uri))return false; final boolean burauza=AccountGate.canLaunch(HostActivity.this,BURAUZA_PACKAGE);
             runOnUiThread(()->{
                 Intent intent=new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE);
-                if(isVerifiedBurauzaAvailable(intent)) intent.setPackage(BURAUZA_PACKAGE);
+                if(burauza&&isVerifiedBurauzaAvailable(intent)) intent.setPackage(BURAUZA_PACKAGE);
                 try {startActivity(intent);}
                 catch(android.content.ActivityNotFoundException unavailable){message(Strings.get(HostActivity.this, "awai_no_browser_account_link"));}
             });
@@ -690,7 +691,7 @@ public abstract class HostActivity extends Activity {
                     "appearance".equals(kind)?Settings.ACTION_SETTINGS:null;
                 if(action==null)return;
                 try{
-                    Intent i=new Intent(action);
+                    Intent i=new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     if("ethernet".equals(kind)) i.putExtra("extra_ethernet_settings",true);
                     startActivity(i);
                 }catch(ActivityNotFoundException unavailable){message(Strings.get(HostActivity.this, "awai_settings_not_found"));}
@@ -721,7 +722,7 @@ public abstract class HostActivity extends Activity {
         /** Open screensaver / wallpaper picker (Settings-owned). */
         @JavascriptInterface public void openScreensaverSettings(){
             if(!"home".equals(mode()))return;
-            runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
+            runOnUiThread(()->{ try{ startActivity(new Intent(Settings.ACTION_DREAM_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }catch(Exception e){ message(Strings.get(HostActivity.this, "awai_screensaver_open_failed")); } });
         }
         /** AWAI-4349 item 1328: open the Agent access consent screen (network.awai.agentaccess), which shows the pairing
          *  code and addresses. Opening it changes nothing; the person turns access on there. False when it is not installed. */
@@ -781,7 +782,7 @@ public abstract class HostActivity extends Activity {
             JSONArray agenda=new JSONArray();if("home".equals(mode())){
                 // The new ID first; the retired ID while its final handover build is still installed.
                 for(String authority:new String[]{"network.awai.yotei.agenda","network.itonami.yotei.agenda"}){try(Cursor c=getContentResolver().query(Uri.parse("content://"+authority+"/events"),null,null,null,null)){if(c!=null&&c.moveToFirst()){agenda=typedAgenda(new JSONArray(c.getString(0)));break;}}catch(Exception absent){}}}
-            o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
+            if("home".equals(mode()))o.put("dock",DockApps.shown(HostActivity.this));o.put("agenda",agenda);o.put("catalogOnline","store".equals(mode())&&Catalog.hasOnline(HostActivity.this));String msg=getSharedPreferences("host",0).getString("message","");o.put("message",msg);getSharedPreferences("host",0).edit().remove("message").apply();return o.toString();
         }catch(Exception e){return "{\"mode\":\""+mode()+"\",\"platform\":\"android\",\"runtime\":\"android\",\"apps\":[],\"installed\":{},\"agenda\":[]}";}}
         /** The key list this Store uses, for the page's own catalog check (AWAI-3775). */
         @JavascriptInterface public String keyList(){if(!"store".equals(mode()))return "{}";try{KeyList k=StoreTrust.load(HostActivity.this);
@@ -792,10 +793,10 @@ public abstract class HostActivity extends Activity {
         @JavascriptInterface public void launch(String id){runOnUiThread(()->launchPackage(id));}
         @JavascriptInterface public void openStore(){runOnUiThread(()->launchPackage("network.awai.store"));}
         @JavascriptInterface public void openAppearance(){if(!"home".equals(mode()))return;runOnUiThread(()->{Intent i=new Intent();i.setClassName(getPackageName(),"network.awai.home.AppearanceActivity");startActivity(i);});}
-        @JavascriptInterface public void openSettings(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_SETTINGS)));}
+        @JavascriptInterface public void openSettings(){runOnUiThread(()->startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));}
         @JavascriptInterface public void launchCategory(String category){runOnUiThread(()->{
-            Intent q="phone".equals(category)?new Intent(Intent.ACTION_DIAL):"browser".equals(category)?new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER):"camera".equals(category)?new Intent("android.media.action.STILL_IMAGE_CAMERA"):null;
-            try{if(q==null)throw new SecurityException();ResolveInfo r=getPackageManager().resolveActivity(q,PackageManager.MATCH_DEFAULT_ONLY);if(r==null)throw new SecurityException();launchPackage(r.activityInfo.packageName);}catch(Exception unavailable){message(Strings.get(HostActivity.this, "awai_category_app_not_found"));}
+            String app=DockApps.target(HostActivity.this,category);
+            try{if(app==null)throw new SecurityException();launchPackage(app);}catch(Exception unavailable){message(Strings.get(HostActivity.this, "awai_category_app_not_found"));}
         });}
         @JavascriptInterface public void chooseHome(){if(!"home".equals(mode()))return;runOnUiThread(()->{RoleManager rm=getSystemService(RoleManager.class);if(rm!=null&&rm.isRoleAvailable(RoleManager.ROLE_HOME)&&!rm.isRoleHeld(RoleManager.ROLE_HOME))startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME),10);});}
         /** Why downloads are or are not possible, for the message the Store shows (AWAI-4156). */
@@ -848,8 +849,7 @@ public abstract class HostActivity extends Activity {
                 byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
                 if(bytes.length>budget||bytes.length!=a.getLong("bytes")||!Integrity.sha256(bytes).equals(a.getString("sha256")))throw new SecurityException();
                 temporary=File.createTempFile("online-", ".apk",getFilesDir());try(FileOutputStream output=new FileOutputStream(temporary)){output.write(bytes);output.getFD().sync();}
-                if(!temporary.renameTo(new File(getFilesDir(),Catalog.onlineFileFor(id))))throw new IOException();
-                verifyStaged(c,id);return "ok";
+                Integrity.stage(temporary,new File(getFilesDir(),Catalog.onlineFileFor(id)),()->verifyStaged(c,id));return "ok";
             }catch(Exception invalid){if(temporary!=null)temporary.delete();return "refused";}
         }
         // AWAI-3661: standing update approval. The page may read it, narrow it (stop, exclude) or ask

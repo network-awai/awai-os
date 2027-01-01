@@ -26,7 +26,9 @@
   "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon-minigbm.patch": "changes the board file of lineage_virtio_x86_64; stage-build-candidate writes these settings for this product",
   "android/desktop/pc-ab-device/patches/virtio-x86-64-awai-radeon.patch": "changes the board file and GRUB menu of lineage_virtio_x86_64; stage-build-candidate writes the GPU settings of this product",
   "android/desktop/pc-ab-device/patches/virtio-x86-64-evaluation-product.patch": "changes lineage_virtio_x86_64, the earlier PC product",
-  "android/desktop/target-files/mkbootimg-header-version.patch": "does not apply to the pinned board file (manifest/README.md); ab/boot-image-board.mk sets the header version"
+  "android/desktop/target-files/mkbootimg-header-version.patch": "does not apply to the pinned board file (manifest/README.md); ab/boot-image-board.mk sets the header version",
+  "android/desktop/vm-arm64/patches/drm-hwcomposer-upstream-2d-send-frames.patch": "repairs the colours of the arm64 VM's screen without 3D; this product was built without it, and its next full build takes it (AWAI-4861)",
+  "android/desktop/vm-arm64/patches/minigbm-upstream-2d-real-format.patch": "repairs the colours of the arm64 VM's screen without 3D; this product was built without it, and its next full build takes it (AWAI-4861)"
  },
  "projects": {
   "build/make": {
@@ -46,7 +48,8 @@
   "device/mainline/generic": {
    "patches": [
     { "patch": "android/desktop/mainline-bootanimation/mainline-awai-bootanimation.patch", "sha256": "3aa2ef2dbb62513290ac85a66af1e9ee3da4e33f011e27c9bcdfe20f8a25c27a", "origin": "applied by bootanimation" },
-    { "patch": "android/desktop/mainline-generic/ab/protected-v3/handle-display-probe-errors.patch", "sha256": "6dd66abc02cb3bb44cc486592b1d16777d515b7da9c1d9a5f6911cffad9fd757", "origin": "applied by stage-build-candidate" }
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/handle-display-probe-errors.patch", "sha256": "6dd66abc02cb3bb44cc486592b1d16777d515b7da9c1d9a5f6911cffad9fd757", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/keyboard-esc.patch", "sha256": "6fa91c1cc59a8ec622818e2b756520fdc38249be6136684779cc7fa160b0c7b2", "origin": "applied by stage-build-candidate" }
    ],
    "files": [
     { "path": "AndroidProducts.mk", "sha256": "cd2d0118b9ac85aa96f3dae5db835231e0a198feb4123850c3b8d3acf4cc612f", "stagedBy": "stage-build-candidate" },
@@ -120,21 +123,24 @@
     { "path": "awai-framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/Android.bp", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/Android.bp" },
     { "path": "awai-framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/AndroidManifest.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/AndroidManifest.xml" },
     { "path": "awai-framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/res/values/config.xml", "source": "android/desktop/pc-ab-device/framework-defaults-overlay/rro/AwaiFrameworkDefaultsOverlay/res/values/config.xml" },
-    { "path": "awai-standard-apps/Android.bp", "sha256": "c4b3c4b4587b06a6a2be06a0828e715e19f846ab1c246ccfeb68ac34cbbfc61c", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiHome.apk", "sha256": "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiStandardBurauza.apk", "sha256": "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiStandardDougaka.apk", "sha256": "aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiStandardDrive.apk", "sha256": "714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/Android.bp", "sha256": "2caf815a7ab63761e39e084b488c9154c75a7244da963e71189f88fdd6a9b33b", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiHome.apk", "sha256": "c908f8065755ab3eecb5d751b7320289e0b2fd06271e10d740f139f4ca686fd7", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardBurauza.apk", "sha256": "6b9febb542d1d7c2fa2e7c697818f23c1201a94a79322461ca22c792f96001c0", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardDougaka.apk", "sha256": "255a60d0d51b0bfb4e15f68031493fdfce40cbeae80eb4b80c718a36db721d44", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardDrive.apk", "sha256": "8696f0accbbec4eb29bc6b4284a106e999aa8999dad8273613b290e9674c5e5e", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
     { "path": "awai-standard-apps/AwaiStandardGaka.apk", "sha256": "c918c5657fe2f4e64a60c5fe23188d68d4b8a5f5b6d55fe8d47f7f80589d23cc", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiStandardItonami.apk", "sha256": "ddfc3e903aa7cb46d9aeb2b0708a48915dffda6fd7c752963435c224e5a6189e", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiStandardItonamiStore.apk", "sha256": "dc587534b92a3a04cb8c6c5fe83b9b4c39e953b9e9b8dbe91f76513f1cdcbfe9", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiStandardKagitaba.apk", "sha256": "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiStandardMurakumo.apk", "sha256": "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/AwaiStandardMurakumoNet.apk", "sha256": "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/SHA256SUMS", "sha256": "5c1efc6b7be1758295270e47fc820956de4ca3adced69889cedc14c88afcf37c", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardItonami.apk", "sha256": "4b2e506d5ab1af37c8f311d4119de229f3a5187e7d7aa5f231844f1ee530094b", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardItonamiStore.apk", "sha256": "2e6facbdd4673dfabb050a04f15e874c7c0518877823f8421166b812ba2b5eee", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardKagitaba.apk", "sha256": "3774dc452a94bd22253e9df199a25da6519c522f61a4d2e2bd5945ebe13d181e", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardMurakumo.apk", "sha256": "a8e055be9e79d3f5422c3b64a0da11a90b32a6546a633c7a4ff1d5d4a13fcaed", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardMurakumoNet.apk", "sha256": "3142d8d2b4d5d11dd7a94446a9039791a54e2cf69d469ba9e06044b32b1c5ad9", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardNyuryoku.apk", "sha256": "d6ab0e664e42d4cd9ddac74b169c2af340832e0ea180c4068c510893ec8c2bac", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardTalkback.apk", "sha256": "e0c629613dc2048c5ec4191d2067b3fc3ed6b252a96678234d832b9613977561", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/AwaiStandardYomiage.apk", "sha256": "4f0c92f537d80cdcd4f0be555ffdae27919256e7bb29285deefc5ed511c9bbb3", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/SHA256SUMS", "sha256": "670f7cf93edeb61e6806f0d25191efed2cc9f6461ce3e6302d8ded89eda33e84", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
     { "path": "awai-standard-apps/check-home-fallback.py", "sha256": "2ae6bf693832713df4c3d339e5fea8517f40f8ba975c1854a2aed9b46a5fb56f", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/product.mk", "sha256": "b02f7bbb2e7e16001aee94d981f896e73a3f3c1c2ece9aa558a42b1f0fcac937", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
-    { "path": "awai-standard-apps/receipt.json", "sha256": "dc2fd53d72de481f5e3c81d5df7453531227e0491ede2e235b4aa7ea58054835", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/product.mk", "sha256": "2a34ea04420cbb74871debe3f142d4f33ee7551b1b1c11824024d22a36e9751b", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
+    { "path": "awai-standard-apps/receipt.json", "sha256": "5ab6584c19a6c510763abaa8ca8afda3073b79001c4cfa59aa2424dbd471e546", "stagedBy": "stage-standard-apps-7735hs, from mainline-standard-apps/lock-7735hs.json" },
     { "path": "awai-userdata-grow/Android.bp", "source": "android/desktop/pc-ab-device/userdata-grow/Android.bp" },
     { "path": "awai-userdata-grow/awai_userdata_grow.c", "source": "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.c" },
     { "path": "awai-userdata-grow/awai_userdata_grow.rc", "source": "android/desktop/pc-ab-device/userdata-grow/awai_userdata_grow.rc" },

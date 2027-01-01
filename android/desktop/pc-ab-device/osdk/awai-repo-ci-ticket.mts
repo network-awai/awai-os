@@ -9,6 +9,8 @@ export interface CiRequest {
   memoryMiB: number;
   /** The pull request it runs for. */
   pr?: number;
+  /** How long ago the run was asked for: its place counts from then. A duration, so the clients' clocks do not matter. */
+  waitedMs?: number;
 }
 
 export interface Ticket extends CiRequest {

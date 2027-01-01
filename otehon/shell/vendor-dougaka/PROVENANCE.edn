@@ -14,4 +14,13 @@
                       :date "2026-11-17"
                       ;; 2026-11-17 AWAI-3059: same file as vendor/ (PINS.json); adds the
                       ;; libp2p and nearby peer operations. The Studio host declares neither.
-                      :previous-rev "d6fa95a8df09f1307b313dc1025602d54784eac3"}}
+                      :previous-rev "d6fa95a8df09f1307b313dc1025602d54784eac3"}
+ ;; 2027-01-01 AWAI-4144: retired vendored legacy design-system inline CSS and
+ ;; markup in index.html, dougaka/view.cljs, and studio.css in-place with
+ ;; AWAI-4144 semantic tokens (--awai-*) and dougaka-* classes, preserving
+ ;; CSP, scittle sources, studio-host bundle contract, and SHA256SUMS.
+ :style-migration {:issue "AWAI-4144"
+                   :date "2027-01-01"
+                   :upstream-reference "cloud-itonami/app-itonami-dougaka#23"
+                   :tokens "awai-design-system-ontology-v2"
+                   :files ["index.html" "dougaka/view.cljs" "studio.css"]}}

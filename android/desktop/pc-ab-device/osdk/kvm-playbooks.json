@@ -5,7 +5,7 @@
   "frame": {
     "width": 1920,
     "height": 1080,
-    "note": "Coordinates are video-frame pixels. One relative mouse count moved about one frame pixel on 609cbf (2026-12-09). Every move starts from a park in the top-left corner."
+    "note": "Coordinates are video-frame pixels. One relative mouse count moved about one frame pixel on 609cbf (2026-12-09). The first move of a playbook starts from a park in the top-left corner; each later move starts from where the previous one ended."
   },
   "rules": [
     "Run only in the owner's logged-in KVM tab; never type the KVM password.",

@@ -5,8 +5,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.max
 import network.awai.systembars.SystemBars
+import network.awai.webview.FormServiceOff
 class MainActivity : TauriActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        FormServiceOff.apply()
         super.onCreate(savedInstanceState)
         val content=findViewById<android.view.View>(android.R.id.content)
         ViewCompat.setOnApplyWindowInsetsListener(content){view,insets->

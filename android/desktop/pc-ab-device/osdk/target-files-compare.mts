@@ -397,6 +397,10 @@ def by_weight(found):
     order = {}
     for c, w in found: order.setdefault(c, []).extend(w if isinstance(w, list) else [w])
     return seen[0], [{"cause": c, "shown": order.get(c, [])[:130]} for c in seen]
+def avb_body(image):
+    """The image without its AVB footer and the vbmeta before it, or None when it has none."""
+    if image[-64:-60] != b"AVBf": return None
+    size, offset = struct.unpack(">QQ", image[-52:-36]); return image[:size] if size <= offset <= len(image) and not image[size:offset].strip(b"\0") else None
 Z = {}
 def start(ref, cand, third, swap, tmp):
     Z.update(ref=zipfile.ZipFile(ref), cand=zipfile.ZipFile(cand), third=zipfile.ZipFile(third) if third else None, swap=swap, tmp=tmp)
@@ -423,12 +427,18 @@ try:
             with zipfile.ZipFile(a["third"]) as t: swap += swaps(props(t))
         changed = [n for n in sorted(x) if n in y and x[n] != y[n]]
         images = [n for n in changed if n.startswith("IMAGES/")]
+        new = {n: hashlib.sha256(c.read(n)).hexdigest() for n in sorted(set(y) - set(x)) if c.getinfo(n).file_size < 1 << 30}
     with tempfile.TemporaryDirectory(dir=a.get("scratch") or None) as tmp:
         with ProcessPoolExecutor(int(a.get("jobs") or 6), mp_context=multiprocessing.get_context("fork"), initializer=start, initargs=(a["reference"], a["candidate"], a.get("third"), swap, tmp)) as pool:
             files = list(pool.map(one, [n for n in changed if n not in images], chunksize=4))
-    files += [{"path": n, "kind": "image", "detail": ["built from the files compared here"], "cause": MADE, "causes": [{"cause": MADE, "shown": ["partition image"]}]} for n in images]
+        def shown(n):
+            """boot images are small enough to look inside: is it only the AVB footer, which has the fingerprint and the digest?"""
+            if not n.endswith("boot.img"): return "partition image"
+            with zipfile.ZipFile(a["reference"]) as r, zipfile.ZipFile(a["candidate"]) as c: p, q = avb_body(r.read(n)), avb_body(c.read(n))
+            return "only the AVB footer" if p is not None and p == q else "content"
+        files += [{"path": n, "kind": "image", "detail": ["built from the files compared here"], "cause": MADE, "causes": [{"cause": MADE, "shown": [shown(n)]}]} for n in images]
     record = {"schema": "awai.target-files-comparison.v1", **{k: {"file": a[k], "sha256": a[k + "Sha256"]} for k in ("reference", "candidate")}, "third": a.get("third"),
-              "equal": sum(1 for n in x if y.get(n) == x[n]), "onlyInReference": sorted(set(x) - set(y)), "onlyInCandidate": sorted(set(y) - set(x)), "different": files}
+              "equal": sum(1 for n in x if y.get(n) == x[n]), "onlyInReference": sorted(set(x) - set(y)), "onlyInCandidate": sorted(set(y) - set(x)), "onlyInCandidateSha256": new, "different": files}
     text = json.dumps(record, indent=1) + "\n"
     with open(a["out"], "x") as f: f.write(text)
     kinds, reasons = {}, {}
@@ -453,7 +463,7 @@ export function targetFilesActions(prelude: string, host: (doc: string, required
         jobs: { re: /^([1-9]|1[0-6])$/, default: "6" },
       },
       impl: {
-        kind: "hosted", step: prelude + COMPARE_TARGET_FILES_BODY, user: "root", timeoutMs: 1800_000,
+        kind: "hosted", step: prelude + COMPARE_TARGET_FILES_BODY, user: "gad", timeoutMs: 1800_000,
         input: (p) => ({ reference: p.reference, referenceSha256: p.referenceSha256, candidate: p.candidate, candidateSha256: p.candidateSha256, third: p.third,
           fsckErofs: p.fsckErofs, scratch: p.scratch, out: p.out, jobs: Number(p.jobs) }),
       },

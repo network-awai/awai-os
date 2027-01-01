@@ -756,7 +756,7 @@ test("AWAI-4593 / AWAI-4683: HostActivity openAccountLink pins Burauza routing a
   );
   assert.match(hostSrc, /static final String BURAUZA_PACKAGE = "network\.awai\.burauza";/);
   assert.match(hostSrc, /static final String BURAUZA_SIGNER_META = "network\.awai\.burauza\.signer_sha256";/);
-  assert.match(hostSrc, /if\(isVerifiedBurauzaAvailable\(intent\)\) intent\.setPackage\(BURAUZA_PACKAGE\);/);
+  assert.match(hostSrc, /boolean burauza=AccountGate\.canLaunch\(HostActivity\.this,BURAUZA_PACKAGE\);[\s\S]*if\(burauza&&isVerifiedBurauzaAvailable\(intent\)\) intent\.setPackage\(BURAUZA_PACKAGE\);/);
   assert.match(hostSrc, /PackageManager\.GET_SIGNING_CERTIFICATES/);
   assert.match(hostSrc, /if \("awai\.network"\.equals\(host\)\)/);
   assert.match(hostSrc, /if \("auth\.awai\.network"\.equals\(host\)\)/);

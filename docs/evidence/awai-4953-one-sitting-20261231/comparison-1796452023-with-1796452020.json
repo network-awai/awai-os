@@ -1,0 +1,729 @@
+{
+ "schema": "awai.target-files-comparison.v1",
+ "reference": {
+  "file": "lineage_Generic_x86_64_awai_ab-target_files.zip",
+  "sha256": "64476bb81dff58fec034faface54467568d0e1a26594385f5dc3c0f3ff65a5d5"
+ },
+ "candidate": {
+  "file": "lineage_Generic_x86_64_awai_ab-target_files.zip",
+  "sha256": "0d31efa885fffe3f178ca3dfd5a5bc64245bd10fbe00ffa81cb2c9d57db24dc5"
+ },
+ "third": null,
+ "equal": 12747,
+ "onlyInReference": [],
+ "onlyInCandidate": [],
+ "different": [
+  {
+   "path": "META/care_map.pb",
+   "kind": "content",
+   "sha256": [
+    "c8fc9924919fca2bbaf08aea22572f43faa54ba5e8f3e5511b9f55062bb0e89a",
+    "d5ba43252c6fee8935604590232b23b715b05c37c0a20be9da63613e444219e5"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "block ranges of the partition images, fingerprints"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "META/vbmeta_digest.txt",
+   "kind": "content",
+   "sha256": [
+    "cd92c24a12afe90ff4f5addea6a7c76334ddf4d9543ab73c55ef9d88282f0f10",
+    "d266d2a1b16dca5e2e95cf8491f016443ec0ad16108b22222ca6c4688d24e301"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "a digest"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/build.prop",
+   "kind": "content",
+   "sha256": [
+    "625945b7d8ec07ca7a24765bd2598981a580d70120b12b179d171f511d92cb82",
+    "c5dfc53ffaf3146409d92db06213f1209aa71597e931374bae5e69ff481177e4"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "- ro.build.host=gad",
+      "- ro.build.user=gad",
+      "+ ro.build.host=build",
+      "+ ro.build.user=awai"
+     ]
+    },
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.build.date",
+      "ro.build.date.utc",
+      "ro.build.description",
+      "ro.build.fingerprint",
+      "ro.build.uuid",
+      "ro.build.version.incremental",
+      "ro.system.build.date",
+      "ro.system.build.date.utc",
+      "ro.system.build.fingerprint",
+      "ro.system.build.uuid",
+      "ro.system.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiHome/AwaiHome.apk",
+   "kind": "content",
+   "sha256": [
+    "f0110423fc70ddb353ba5f1729a17e67bd191a4e15845d968b81a4bda996b3b4",
+    "c908f8065755ab3eecb5d751b7320289e0b2fd06271e10d740f139f4ca686fd7"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 8488 and 9320 bytes",
+      "assets/age-classes.json: only in one",
+      "assets/agent-home.css: -   @media (prefers-color-scheme:dark) { .ah-setup-mark { mix-blend-mode:normal; } }; - .ms .ms-excerpts section pre{font-size:14px;padding:10px;line-height:1.45}; - .ms .ms-find button,.ms .ms-find-count button{inline-size:auto;min-block-size:48px;justify-content:center;font-size:14px;padding-inline:12px}; - .ms .ms-follow button{min-width:44px;min-height:44px;font-size:14px;padding:8px 10px}; - .ms .ms-hit span:last-child{white-space:normal;overflow-wrap:anywhere;font-size:14px;font-weight:400}; - .ms .ms-notice{border:1px solid var(--line);padding:18px 20px 8px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere;font-size:15px;line-height:1.65}; - .ms .ms-picker p,.ms .ms-picker small{font-size:14px;color:var(--hint);text-align:start}; - .ms .ms-planner-line button{min-height:44px;padding-inline:10px;font-size:14px;color:var(--blue);text-decoration:underline;text-underline-offset:3px}; - .ms .ms-route p{font-size:15px;color:var(--hint)}; - .ms .ms-saved-row .ms-remove{flex:none;width:auto;padding:8px;color:var(--hint);font-size:13px}; - .ms .ms-topic button{min-height:48px;color:var(--blue);font-size:14px}; - .ms .ms-vault label{min-height:30px;font-size:13px}; - .ms .ms-watch {border-block:1px solid var(--line);margin:6px 0;padding-block:4px;font-size:14px}; - .ms footer small{font-size:11px}; - .ms form input{flex:1;background:none;border:none;padding:8px 12px;font-size:17px}; - .ms h1{margin:18px 0 32px;font-size:clamp(24px,2.1vw,36px);letter-spacing:-.025em;line-height:1.45;overflow-wrap:anywhere}; - .ms h3{font-size:13px;color:var(--hint);letter-spacing:.08em;margin:14px 6px 3px}; - .ms header button{font-size:14px;padding:8px;color:var(--hint)}; - .ms header span{color:var(--blue);background:var(--tint);font-size:13px;border-radius:20px;padding:3px 12px}; - .ms header strong{font-size:17px}; - .ms header strong{font-size:20px}; - .ms pre{line-height:2;font-size:15px}; - .ms p{margin:6px 0 12px;white-space:pre-wrap;font-size:17px;line-height:1.85}; - .ms small{display:block;font-size:13px;color:var(--hint);font-weight:400}; - .ms-chips button,.ms-tab,.ms .ms-ref,.ms-tabs button{border:1px solid var(--line);font-size:15px}; - .ms-evidence{font-size:14px;max-width:100%;min-width:0}; - .ms-excerpts b,.ms-excerpts small{font-size:14px;display:block}; - .ms-line .ms-origin{display:block;color:var(--hint);font-size:14px;line-height:1.6;margin-block:6px;overflow-wrap:anywhere}; - .ms-line strong{color:var(--blue);font-size:15px}; - .ms-picker h2{margin:0;font-size:21px}; - .ms-plan label{display:flex;align-items:center;gap:12px;color:var(--hint);font-size:13px}; - .ms-plan ol{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;margin:8px 0;padding:0;font-size:14px}; - .ms-running label{display:block;font-size:14px;margin-top:6px}; - .ms-sources b,.ms-quote b{font-size:14px;color:var(--blue)}; - .ms-sources span,.ms-quote span{font-size:14px;color:var(--hint)}; - .ms-tabs button{white-space:nowrap;flex:none;font-size:14px}; - .ms-vault button{font-size:14px}; - .ms>aside label{font-size:14px;display:flex;align-items:center;gap:6px;min-height:44px}; - .ms>nav button{flex-direction:column;font-size:14px;gap:5px;width:100%;padding:12px 6px}; - .ms>nav strong{font-size:30px;color:var(--blue);margin-bottom:20px}; - .ms{--ink:var(--text,#152338);--hint:var(--muted,#54637a);--blue:var(--primary,#204fa4);--paper:var(--background,#fff);--tint:color-mix(in srgb,var(--blue) 9%,var(--paper));--fog:color-mix(in srgb,var; - /* Session-first Home. Scope styles to the mounted workspace, never to setup or Store. */; +      as a white glow, so dark mode cuts it to a clean disc instead. The mark itself ends inside 78% of the radius. */; +     -webkit-mask-image:radial-gradient(closest-side circle at 50% 50%,#000 78%,transparent 80%);; +     mask-image:radial-gradient(closest-side circle at 50% 50%,#000 78%,transparent 80%); } }; +    (HostActivity sets no text zoom there), so px text would ignore it. Scope styles to the mounted workspace, never to setup or Store. */; +   /* NEW-71-1: the logo file has no alpha, only a near-white ground. On a dark page the soft mask edge above showed that ground; +   @media (prefers-color-scheme:dark) { .ah-setup-mark { mix-blend-mode:normal;; + .ms .ms-excerpts section pre{font-size:.875rem;padding:10px;line-height:1.45}; + .ms .ms-find button,.ms .ms-find-count button{inline-size:auto;min-block-size:48px;justify-content:center;font-size:.875rem;padding-inline:12px}; + .ms .ms-follow button{min-width:44px;min-height:44px;font-size:.875rem;padding:8px 10px}; + .ms .ms-hit span:last-child{white-space:normal;overflow-wrap:anywhere;font-size:.875rem;font-weight:400}; + .ms .ms-notice{border:1px solid var(--line);padding:18px 20px 8px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere;font-size:.9375rem;line-height:1.65}; + .ms .ms-picker p,.ms .ms-picker small{font-size:.875rem;color:var(--hint);text-align:start}; + .ms .ms-planner-line button{min-height:44px;padding-inline:10px;font-size:.875rem;color:var(--blue);text-decoration:underline;text-underline-offset:3px}; + .ms .ms-route p{font-size:.9375rem;color:var(--hint)}; + .ms .ms-saved-row .ms-remove{flex:none;width:auto;padding:8px;color:var(--hint);font-size:.8125rem}; + .ms .ms-topic button{min-height:48px;color:var(--blue);font-size:.875rem}; + .ms .ms-vault label{min-height:30px;font-size:.8125rem}; + .ms .ms-watch {border-block:1px solid var(--line);margin:6px 0;padding-block:4px;font-size:.875rem}; + .ms footer small{font-size:.6875rem}; + .ms form input{flex:1;background:none;border:none;padding:8px 12px;font-size:1.0625rem}; + .ms h1{margin:18px 0 32px;font-size:clamp(1.5rem,2.1vw,2.25rem);letter-spacing:-.025em;line-height:1.45;overflow-wrap:anywhere}; + .ms h3{font-size:.8125rem;color:var(--hint);letter-spacing:.08em;margin:14px 6px 3px}; + .ms header button{font-size:.875rem;padding:8px;color:var(--hint)}; + .ms header span{color:var(--blue);background:var(--tint);font-size:.8125rem;border-radius:20px;padding:3px 12px}; + .ms header strong{font-size:1.0625rem}; + .ms header strong{font-size:1.25rem}; + .ms pre{line-height:2;font-size:.9375rem}; + .ms p{margin:6px 0 12px;white-space:pre-wrap;font-size:1.0625rem;line-height:1.85}; + .ms small{display:block;font-size:.8125rem;color:var(--hint);font-weight:400}; + .ms-chips button,.ms-tab,.ms .ms-ref,.ms-tabs button{border:1px solid var(--line);font-size:.9375rem}; + .ms-consent input{flex:none;inline-size:24px;block-size:24px;margin:0;accent-color:var(--blue)}; + .ms-consent small{display:block;margin-block-start:4px;font-size:.9375rem;font-weight:400;color:var(--hint)}; + .ms-consent{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding-block:4px 14px;font-weight:600}; + .ms-evidence{font-size:.875rem;max-width:100%;min-width:0}; + .ms-excerpts b,.ms-excerpts small{font-size:.875rem;display:block}; + .ms-line .ms-origin{display:block;color:var(--hint);font-size:.875rem;line-height:1.6;margin-block:6px;overflow-wrap:anywhere}; + .ms-line strong{color:var(--blue);font-size:.9375rem}; + .ms-nearby h3{margin:0 0 6px;font-size:1rem}; + .ms-nearby li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding-block:4px}; + .ms-nearby ul{list-style:none;margin:0 0 14px;padding:0}; + .ms-nearby-digits{display:block;margin-block:6px 14px;font-size:3rem;font-weight:700;font-variant-numeric:tabular-nums}; + .ms-nearby-row{display:flex;flex-wrap:wrap}; + .ms-nearby{border-block-start:1px solid var(--line);padding-block:14px 2px}; + .ms-picker h2{margin:0;font-size:1.3125rem}; + .ms-plan label{display:flex;align-items:center;gap:12px;color:var(--hint);font-size:.8125rem}; + .ms-plan ol{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;margin:8px 0;padding:0;font-size:.875rem}; + .ms-running label{display:block;font-size:.875rem;margin-top:6px}; + .ms-sources b,.ms-quote b{font-size:.875rem;color:var(--blue)}; + .ms-sources span,.ms-quote span{font-size:.875rem;color:var(--hint)}; + .ms-tabs button{white-space:nowrap;flex:none;font-size:.875rem}; + .ms-vault button{font-size:.875rem}; + .ms>aside label{font-size:.875rem;display:flex;align-items:center;gap:6px;min-height:44px}; + .ms>nav button{flex-direction:column;font-size:.875rem;gap:5px;width:100%;padding:12px 6px}; + .ms>nav strong{font-size:1.875rem;color:var(--blue);margin-bottom:20px}; + .ms{--ink:var(--text,#152338);--hint:var(--muted,#54637a);--blue:var(--primary,#204fa4);--paper:var(--background,#fff);--tint:color-mix(in srgb,var(--blue) 9%,var(--paper));--fog:color-mix(in srgb,var; + /* Session-first Home. Text is in rem: on WebView 146 and later the Android font size reaches the page only through rem",
+      "assets/agent-home.js: -   `):\"\",this.name=\"UnsubscriptionError\",this.errors=n}});function ns(e,t){if(e){var n=e.indexOf(t);0<=n&&e.splice(n,1)}}var xn=(function(){function e(t){this.initialTeardown=t,this.closed=!1,this._par; - ${G}`,u++;return}if(PO(A,x,O)){p=A.slice(A.charCodeAt(x+6)===Fr?x+7:x+6,E)||void 0;return}if(O===105&&A.charCodeAt(x+1)===100&&A.charCodeAt(x+2)===58){let Q=A.slice(A.charCodeAt(x+3)===Fr?x+4:x+3,E);Q; - ${k}`,u++}else PO(A,x,O)?p=A.slice(A.charCodeAt(x+6)===Fr?x+7:x+6,E)||void 0:h(A,x,E);x=E+1,E=A.indexOf(`; - ${x}`,u++;break;case\"id\":x.includes(\"\\0\")||(l=x);break;case\"retry\":/^\\d+$/.test(x)?i(parseInt(x,10)):n(new Vl(`Invalid \\`retry\\` value: \"${x}\"`,{type:\"invalid-retry\",value:x,line:E}));break;default:n(; - Manimani \\u306E\\u56DE\\u7B54\\u3068\\u7570\\u306A\\u308A\\u307E\\u3059\\u3002; - Manimani\\u3000`+T(p)}),o.push({sessionId:i.sessionId,kind:\"exchange\",sourceId:c.i-1+\"-\"+c.i,slot:l,exchangeRole:c===a?\"anchor\":\"latest\",excerpt:String(b),comparison:\"none\"})}if(n){let c=ry(e,t,n);if(!; - \\u3042\\u306A\\u305F\\u3000`+T(u)+`; - \\u30C7\\u30FC\\u30BF\\u306E\\u4F7F\\u3044\\u65B9\\u3002`,lock:t?\"\\u3053\\u306E PC \\u3092\\u4FDD\\u8B77\":\"\\u3053\\u306E\\u7AEF\\u672B\\u3092\\u4FDD\\u8B77\",\"agent-access\":\"\\u30A8\\u30FC\\u30B8\\u30A7\\u30F3\\u30C8\\u306E\\u3; - \\u4F9D\\u983C\\uFF1A`;function Qk(e){return[...e.normalize(\"NFKC\").matchAll(/(?:第\\s*)?([0-9]+)\\s*ページ(?:目)?|(?:^|\\s)page\\s+([0-9]+)\\b/gi)].map(t=>t[1]??t[2])}function jd(e){return Qk(e).length>0&&/メモ|ノート; - \\u5019\\u88DC\\u306F `+l+\" \\u3067\\u3059\\u3002\"+u,ref:p,generatedBy:at(s)+\" \\xB7 \\u7AEF\\u672B\\u306E\\u4E88\\u5B9A\\u3068\\u7167\\u5408\\u6E08\\u307F\"})}function tI(e,t){if(!e?.beginPlanner||!e.endPlanner||!e.pl; - \\u5143\\u306E\\u56DE\\u7B54\\u3000`+n}function Od(e,t){return e.owner===t.owner&&e.kind===t.kind&&e.id===t.id}function wd(e){let t=oI(e);return e.map(({label:n,text:i,excerpt:a},r)=>{let s=Array.from(i),o; - \\u56DE\\u7B54\\uFF1A`}function Td(e,t){let n=t.split(/\\s/,1)[0];return xS(e)?.[1]===n}function wR(e,t){return!xS(e)&&!/^(?:NONE|READ|NOTE|START|END|WEB|LINK|OPEN|CLOSE|BROWSE|HISTORY|APPS|NEXT|PREV|SAVE; - `))}function py(e,t){let n=e.assets.find(s=>s.resourceId===e.selected&&s.kind===\"browser\"),i=(n?.title??\"\\u7AEF\\u672B\\u306E\\u30A2\\u30D7\\u30EA\")+\".md\";dt(e,\"write\",i);let a=n?LS(n.source,n):`# \\u7AEF\\u; - `),agendaCount:r.length,appCount:s.length}}var HR={incremental:\"1796450143\",targetFilesSha256:\"d3ce66d297b3294b6d2cb187adae7fb40632dbe0180c790824e28732745a3cc0\",packages:{store:{versionCode:18,sha256:; - `),r=ua(e,\"file\",i,n?.source??\"awai://apps\",a);return(n?.document||n?.web)&&(e.assets.at(-1).origin={browserId:n.resourceId,page:n.document?n.document.index+1:void 0}),r}var II=new WeakMap;function Et; - `).replace(h1,\"\")}function Zx(e,t){return t=gN(t),gN(e)===t}function Sp(){}function Oe(e,t,n,i,a,r){switch(n){case\"children\":typeof i==\"string\"?t===\"body\"||t===\"textarea\"&&i===\"\"||ho(e,i):(typeof i==\"; - `):\"Home \\u306B\\u5171\\u6709\\u3055\\u308C\\u305F\\u4E88\\u5B9A\\u306F\\u3042\\u308A\\u307E\\u305B\\u3093\\u3002\");if(/閉じ|戻って|close/i.test(s))return e.selected=void 0,dt(e,\"close\",\"panel\"),o(\"\\u4F5C\\u696D\\u30D1\\u3; - `):$m(c.textContent??\"\")}if(a=a.trim(),!a)throw Error(\"Empty document\");return{title:i,url:e,text:a.slice(0,24e3),links:r,truncated:a.length>24e3}}async function LR(e,t){let n=qt(e);if(!n)throw Error(; - `):i.map(s=>s.label).join(`; - `);Array.from(r).length<=1200&&t.push(PS(e,\"recent\",a+\"-\"+(e.turns.length-1),\"\\u76F4\\u8FD1\\u306E\\u4F1A\\u8A71 \\xB7 \"+(e.turns.length-a)+\" \\u4EF6\",r))}for(let r=e.turns.length-1;r>=i;r--)e.turns[r].text; - `);for(a=i=0;i<c.length&&!c[i].includes(\"DetermineComponentFrameRoot\");)i++;for(;a<l.length&&!l[a].includes(\"DetermineComponentFrameRoot\");)a++;if(i===c.length||a===l.length)for(i=c.length-1,a=l.lengt; - `)===-1&&A.indexOf(\"\\r\")===-1){s.push(A),o+=A.length,T();return}s.push(A);let x=s.join(\"\");s.length=0,o=0;let E=w(x);E!==\"\"&&(s.push(E),o=E.length),T()}function T(){r!==void 0&&(o+d.length<=r||(f=!0,s; - `)}),n.status=\"drafted\",n.draftId=p,e.turns.push({by:\"assistant\",text:d+`; - `)}function Oy(e,t,n,i,a){let r=pe(t).filter(s=>s.appId===e.appId||s.label===e.label);return r.length===1&&r[0].appId===e.appId&&r[0].label===e.label&&(a===void 0||(typeof a==\"number\"?n.sequence:n.edg; - `)}function Wk(e,t,n,i){let a=my(e,t,n);if(!a||a.candidates.length!==1||e.steps.some(p=>p.state===\"pending\"))return;let{appId:r,label:s}=a.candidates[0];if(!i.has(r))return;let o=e.selected,c=e.steps.; - `)}function Yk(e,t){let n=e.trim(),i=pe(t).filter(c=>c.label&&n.includes(c.label));if(i.length!==1||!n.startsWith(i[0].label)||Ed(n))return;let a=i[0],r=n.slice(a.label.length).normalize(\"NFKC\").repla; - `)}function ZR(e,t,n,i){let a=i&&zm([],i);return e===t&&e.watching&&e.review===n&&!!a&&Date.parse(n.event.at)>Date.now()&&n.schedule===QR(a)&&GR(n.event,a).every((r,s)=>r===n.mask[s])}function JR(e,t,; - `)}function b$(e){return[\"\\u4F9D\\u983C\\u3055\\u308C\\u305F\\u624B\\u9806\\u3092\\u9806\\u306B1\\u884C\\u3067\\u7B54\\u3048\\u3066\\u304F\\u3060\\u3055\\u3044\\u3002\\u30E1\\u30E2\\u306F NOTE \\u3068\\u30DA\\u30FC\\u30B8\\u756; - `+(qt(e)?e+`; - `+JSON.stringify({\\u8CC7\\u6599A:e,\\u8CC7\\u6599B:n,\\u8CC7\\u6599C:i,\\u8CEA\\u554F:t.trim()}):n===void 0?Zq+`; - `+JSON.stringify({\\u8CC7\\u6599A:e,\\u8CC7\\u6599B:n,\\u8CEA\\u554F:t.trim()})}function Jq(e,t,n){if(t.owner!==e||t.selectedAt!==e.selected||!n.trim())return null;let i=Zm(e).find(o=>o.kind===t.kind&&o.id=; - `+c[i].replace(\" at new \",\" at \");return e.displayName&&d.includes(\"<anonymous>\")&&(d=d.replace(\"<anonymous>\",e.displayName)),d}while(1<=i&&0<=a);break}}}finally{lg=!1,Error.prepareStackTrace=n}return; - `+cg+e+yT}var lg=!1;function dg(e,t){if(!e||lg)return\"\";lg=!0;var n=Error.prepareStackTrace;Error.prepareStackTrace=void 0;try{var i={DetermineComponentFrameRoot:function(){try{if(t){var u=function(){; - `+e.map(XR).join(`; - `+e.trim();let{instruction:n,examples:i}=Fq[t[0]];return\"\\u6700\\u5F8C\\u306E\\u4F9D\\u983C\\u306B\\u3064\\u3044\\u3066\\u3001\"+n+`\\u4F8B\\u306E\\u3088\\u3046\\u306B\\u64CD\\u4F5C\\u6848\\u30921\\u884C\\u3060\\u3051\\u7B5; - `+i.map(([a,r])=>\"\\u4F9D\\u983C\\uFF1A\"+a+`; - `+l.summary:\"\"),ref:c,generatedBy:\"Home \\u306E\\u5909\\u66F4 \\xB7 \\u7AEF\\u672B\\u5185\"})}function dr(e,t,n){let i=pe(t),a=i.find(s=>s.appId===n);if(n&&!a)throw Error(\"unavailable\");let r=\"awai://apps\"+(a; - `+n.map(function(i,a){return a+1+\") \"+i.toString()}).join(`; - `+n.stack}}function _n(e){switch(typeof e){case\"bigint\":case\"boolean\":case\"number\":case\"string\":case\"undefined\":return e;case\"object\":return e;default:return\"\"}}function WN(e){var t=e.type;return(e=e.; - `+pe(t).map(s=>\"- \"+s.label+\"  \\xB7  \"+s.appId).join(`; - `,x),M=-1;if(E!==-1&&O!==-1?M=E<O?E:O:E!==-1?E===A.length-1?M=-1:M=E:O!==-1&&(M=O),M===-1)break;h(A,x,M),x=M+1,A.charCodeAt(x-1)===eD&&A.charCodeAt(x)===jO&&x++}return A.slice(x)}function h(A,x,E){if(; - `,x);continue}d=u===0?k:`${d}; - `,x);continue}let O=A.charCodeAt(x);if(DO(A,x,O)){let M=A.charCodeAt(x+5)===Fr?x+6:x+5,k=A.slice(M,E);if(u===0&&A.charCodeAt(E+1)===jO){t({id:l,event:p,data:k}),l=void 0,d=\"\",p=void 0,x=E+2,E=A.indexO; - `,x);for(;E!==-1;){if(x===E){u>0&&t({id:l,event:p,data:d}),l=void 0,d=\"\",u=0,p=void 0,x=E+1,E=A.indexOf(`; - `,x)}return A.slice(x)}for(;x<A.length;){let E=A.indexOf(\"\\r\",x),O=A.indexOf(`; - `:\"\")+t.body}function DR(e,t){if(e.kind===\"browser\"){if(e.web&&qt(e.source)&&t===void 0)return e;if(e.document&&t!==void 0&&Number.isInteger(t)&&/^ui:\\/\\/[\\w.]+\\/pages$/.test(e.source))return e.docume; - var ZC=Object.create;var Fy=Object.defineProperty;var JC=Object.getOwnPropertyDescriptor;var e_=Object.getOwnPropertyNames;var t_=Object.getPrototypeOf,n_=Object.prototype.hasOwnProperty;var I=(e,t)=>; - your choice.`,lock:t?\"Protect this PC\":\"Protect this device\",\"agent-access\":\"Agent access\",done:\"You\\u2019re ready.\"},subtitles:{welcome:t?\"Welcome to Awai OS Meiji for PC.\":\"Welcome to Awai OS Meiji.; +   `):\"\",this.name=\"UnsubscriptionError\",this.errors=n}});function ms(e,t){if(e){var n=e.indexOf(t);0<=n&&e.splice(n,1)}}var Mn=(function(){function e(t){this.initialTeardown=t,this.closed=!1,this._par; + ${A}`,u++;break;case\"id\":A.includes(\"\\0\")||(l=A);break;case\"retry\":/^\\d+$/.test(A)?a(parseInt(A,10)):n(new id(`Invalid \\`retry\\` value: \"${A}\"`,{type:\"invalid-retry\",value:A,line:T}));break;default:n(; + ${G}`,u++;return}if(hO(w,A,O)){m=w.slice(w.charCodeAt(A+6)===ns?A+7:A+6,T)||void 0;return}if(O===105&&w.charCodeAt(A+1)===100&&w.charCodeAt(A+2)===58){let Q=w.slice(w.charCodeAt(A+3)===ns?A+4:A+3,T);Q; + ${I}`,u++}else hO(w,A,O)?m=w.slice(w.charCodeAt(A+6)===ns?A+7:A+6,T)||void 0:b(w,A,T);A=T+1,T=w.indexOf(`; + Manimani`+p(\"gap\")+N(m)}),o.push({sessionId:a.sessionId,kind:\"exchange\",sourceId:c.i-1+\"-\"+c.i,slot:l,exchangeRole:c===i?\"anchor\":\"latest\",excerpt:String(h),comparison:\"none\"})}if(n){let c=My(e,t,n);i; + \\u30C7\\u30FC\\u30BF\\u306E\\u4F7F\\u3044\\u65B9\\u3002`,lock:t?\"\\u3053\\u306E PC \\u3092\\u4FDD\\u8B77\":\"\\u3053\\u306E\\u7AEF\\u672B\\u3092\\u4FDD\\u8B77\",\"agent-access\":\"\\u30A8\\u30FC\\u30B8\\u30A7\\u30F3\\u30C8\\u306E\\u3; + \\u4F9D\\u983C\\uFF1A`;function t_(e){return[...e.normalize(\"NFKC\").matchAll(/(?:第\\s*)?([0-9]+)\\s*ページ(?:目)?|(?:^|\\s)page\\s+([0-9]+)\\b/gi)].map(t=>t[1]??t[2])}function nu(e){return t_(e).length>0&&/メモ|ノート; + \\u56DE\\u7B54\\uFF1A`}function Ud(e,t){let n=t.split(/\\s/,1)[0];return nE(e)?.[1]===n}function SI(e,t){return!nE(e)&&!/^(?:NONE|READ|NOTE|START|END|WEB|LINK|OPEN|CLOSE|BROWSE|HISTORY|APPS|NEXT|PREV|SAVE; + `))}function Dy(e,t){let n=e.assets.find(s=>s.resourceId===e.selected&&s.kind===\"browser\"),a=(n?.title??p(\"guide.deviceApps\"))+\".md\";mt(e,\"write\",a);let i=n?rE(n.source,n):\"# \"+p(\"guide.deviceApps\")+`; + `),agendaCount:r.length,appCount:s.length}}var CI={incremental:\"1796450143\",targetFilesSha256:\"d3ce66d297b3294b6d2cb187adae7fb40632dbe0180c790824e28732745a3cc0\",packages:{store:{versionCode:18,sha256:; + `),r=wi(e,\"file\",a,n?.source??\"awai://apps\",i);return(n?.document||n?.web)&&(e.assets.at(-1).origin={browserId:n.resourceId,page:n.document?n.document.index+1:void 0}),r}var x0=new WeakMap;function At; + `).replace(gD,\"\")}function Ix(e,t){return t=Qw(t),Qw(e)===t}function Hp(){}function ke(e,t,n,a,i,r){switch(n){case\"children\":typeof a==\"string\"?t===\"body\"||t===\"textarea\"&&a===\"\"||Ro(e,a):(typeof a==\"; + `):a.map(s=>s.label).join(`; + `):ly(c.textContent??\"\")}if(i=i.trim(),!i)throw Error(\"Empty document\");return{title:a,url:e,text:i.slice(0,24e3),links:r,truncated:i.length>24e3}}async function wI(e,t){let n=zt(e);if(!n)throw Error(; + `):p(\"guide.noEvents\"));if(/閉じ|戻って|close/i.test(s))return e.selected=void 0,mt(e,\"close\",\"panel\"),o(p(\"guide.panelClosed\"));if(/ファイル|file/i.test(s)){let u=e.assets.findLast(m=>m.kind===\"file\");return ; + `);Array.from(r).length<=1200&&t.push(fE(e,\"recent\",i+\"-\"+(e.turns.length-1),p(\"quote.recent\",{count:e.turns.length-i}),r))}for(let r=e.turns.length-1;r>=a;r--)e.turns[r].text.trim()&&t.push(mE(e,r));; + `);for(i=a=0;a<c.length&&!c[a].includes(\"DetermineComponentFrameRoot\");)a++;for(;i<l.length&&!l[i].includes(\"DetermineComponentFrameRoot\");)i++;if(a===c.length||i===l.length)for(a=c.length-1,i=l.lengt; + `)===-1&&w.indexOf(\"\\r\")===-1){s.push(w),o+=w.length,N();return}s.push(w);let A=s.join(\"\");s.length=0,o=0;let T=k(A);T!==\"\"&&(s.push(T),o=T.length),N()}function N(){r!==void 0&&(o+d.length<=r||(f=!0,s; + `)}),n.status=\"drafted\",n.draftId=m,e.turns.push({by:\"assistant\",text:d+`; + `)}function $U(e){return[\"\\u4F9D\\u983C\\u3055\\u308C\\u305F\\u624B\\u9806\\u3092\\u9806\\u306B1\\u884C\\u3067\\u7B54\\u3048\\u3066\\u304F\\u3060\\u3055\\u3044\\u3002\\u30E1\\u30E2\\u306F NOTE \\u3068\\u30DA\\u30FC\\u30B8\\u756; + `)}function KI(e,t,n,a){let i=a&&fy([],a);return e===t&&e.watching&&e.review===n&&!!i&&Date.parse(n.event.at)>Date.now()&&n.schedule===UI(i)&&VI(n.event,i).every((r,s)=>r===n.mask[s])}function WI(e,t,; + `)}function a_(e,t){let n=e.trim(),a=fe(t).filter(c=>c.label&&n.includes(c.label));if(a.length!==1||!n.startsWith(a[0].label)||$d(n))return;let i=a[0],r=n.slice(i.label.length).normalize(\"NFKC\").repla; + `)}function e_(e,t,n,a){let i=By(e,t,n);if(!i||i.candidates.length!==1||e.steps.some(m=>m.state===\"pending\"))return;let{appId:r,label:s}=i.candidates[0];if(!a.has(r))return;let o=e.selected,c=e.steps.; + `)}function tg(e,t,n,a,i){let r=fe(t).filter(s=>s.appId===e.appId||s.label===e.label);return r.length===1&&r[0].appId===e.appId&&r[0].label===e.label&&(i===void 0||(typeof i==\"number\"?n.sequence:n.edg; + `+(zt(e)?e+`; + `+Bg+e+GT}var Hg=!1;function qg(e,t){if(!e||Hg)return\"\";Hg=!0;var n=Error.prepareStackTrace;Error.prepareStackTrace=void 0;try{var a={DetermineComponentFrameRoot:function(){try{if(t){var u=function(){; + `+JSON.stringify({\\u8CC7\\u6599A:e,\\u8CC7\\u6599B:n,\\u8CC7\\u6599C:a,\\u8CEA\\u554F:t.trim()}):n===void 0?uU+`; + `+JSON.stringify({\\u8CC7\\u6599A:e,\\u8CC7\\u6599B:n,\\u8CEA\\u554F:t.trim()})}function pU(e,t,n){if(t.owner!==e||t.selectedAt!==e.selected||!n.trim())return null;let a=Ey(e).find(o=>o.kind===t.kind&&o.id=; + `+a.map(([i,r])=>\"\\u4F9D\\u983C\\uFF1A\"+i+`; + `+c[a].replace(\" at new \",\" at \");return e.displayName&&d.includes(\"<anonymous>\")&&(d=d.replace(\"<anonymous>\",e.displayName)),d}while(1<=a&&0<=i);break}}}finally{Hg=!1,Error.prepareStackTrace=n}return; + `+d.data:d.peer??\"\",u));try{return await i({runtime:o,requestedCapabilities:[Ky],approvedOperations:o.operations,hostSupportedOperations:[[Ky,Wy,t]],peerAdapters:{[Wy]:{[t]:l}},app:{name:\"Awai Home\",p; + `+e.map(zI).join(`; + `+e.trim();let{instruction:n,examples:a}=tU[t[0]];return\"\\u6700\\u5F8C\\u306E\\u4F9D\\u983C\\u306B\\u3064\\u3044\\u3066\\u3001\"+n+`\\u4F8B\\u306E\\u3088\\u3046\\u306B\\u64CD\\u4F5C\\u6848\\u30921\\u884C\\u3060\\u3051\\u7B5; + `+fe(t).map(s=>\"- \"+s.label+\"  \\xB7  \"+s.appId).join(`; + `+l.summary:\"\"),ref:c,generatedBy:p(\"guide.changesOrigin\")})}function Tr(e,t,n){let a=fe(t),i=a.find(s=>s.appId===n);if(n&&!i)throw Error(\"unavailable\");let r=\"awai://apps\"+(i?\"/\"+i.appId:\"\");return m; + `+n.map(function(a,i){return i+1+\") \"+a.toString()}).join(`; + `+n.stack}}function $n(e){switch(typeof e){case\"bigint\":case\"boolean\":case\"number\":case\"string\":case\"undefined\":return e;case\"object\":return e;default:return\"\"}}function ON(e){var t=e.type;return(e=e.; + `+p(\"agenda.offer\",{event:l})+(aa()===\"ja\"?\"\":\" \")+u,ref:m,generatedBy:p(\"agenda.checked\",{origin:ft(s)})})}function GI(e,t){if(!e?.beginPlanner||!e.endPlanner||!e.plannerStatus||!e.reviewPlanner||!e.; + `+p(\"quote.differs\")+`; + `+p(\"quote.original\",{text:n})}function Kd(e,t){return e.owner===t.owner&&e.kind===t.kind&&e.id===t.id}function Wd(e){let t=t0(e);return e.map(({label:n,text:a,excerpt:i},r)=>{let s=Array.from(a),o=e.; + `+p(\"who.me\")+p(\"gap\")+N(u)+`; + `,A),M=-1;if(T!==-1&&O!==-1?M=T<O?T:O:T!==-1?T===w.length-1?M=-1:M=T:O!==-1&&(M=O),M===-1)break;b(w,A,M),A=M+1,w.charCodeAt(A-1)===JD&&w.charCodeAt(A)===yO&&A++}return w.slice(A)}function b(w,A,T){if(; + `,A);continue}d=u===0?I:`${d}; + `,A);continue}let O=w.charCodeAt(A);if(gO(w,A,O)){let M=w.charCodeAt(A+5)===ns?A+6:A+5,I=w.slice(M,T);if(u===0&&w.charCodeAt(T+1)===yO){t({id:l,event:m,data:I}),l=void 0,d=\"\",m=void 0,A=T+2,T=w.indexO; + `,A);for(;T!==-1;){if(A===T){u>0&&t({id:l,event:m,data:d}),l=void 0,d=\"\",u=0,m=void 0,A=T+1,T=w.indexOf(`; + `,A)}return w.slice(A)}for(;A<w.length;){let T=w.indexOf(\"\\r\",A),O=w.indexOf(`; + `:\"\")+t.body}function RI(e,t){if(e.kind===\"browser\"){if(e.web&&zt(e.source)&&t===void 0)return e;if(e.document&&t!==void 0&&Number.isInteger(t)&&/^ui:\\/\\/[\\w.]+\\/pages$/.test(e.source))return e.docume; + var X_=Object.create;var Sg=Object.defineProperty;var Z_=Object.getOwnPropertyDescriptor;var J_=Object.getOwnPropertyNames;var ej=Object.getPrototypeOf,tj=Object.prototype.hasOwnProperty;var C=(e,t)=>; + your choice.`,lock:t?\"Protect this PC\":\"Protect this device\",\"agent-access\":\"Agent access\",done:\"You\\u2019re ready.\"},subtitles:{welcome:t?\"Welcome to Awai OS Meiji for PC.\":\"Welcome to Awai OS Meiji.",
+      "assets/assets.list: + age-classes.json",
+      "assets/build-identity.json: - {\"package\": \"network.awai.home\", \"schema\": \"awai.android.build-identity.v1\", \"sourceCommit\": \"0be0ab5d2d870eb20f6328facddf312a1143157d\", \"sourceTreeClean\": true, \"versionCode\": 26}; + {\"package\": \"network.awai.home\", \"schema\": \"awai.android.build-identity.v1\", \"sourceCommit\": \"aab3c4b19bcb4625da2a97a0a62f45385344994b\", \"sourceTreeClean\": true, \"versionCode\": 51}",
+      "assets/client.js: -   if (!window.ItonamiOnlinePins) return null;; - const localApps = new Set(['network.itonami.ki', 'network.itonami.hakkou', 'network.itonami.koke', 'network.itonami.openossekai', 'network.itonami.otakiage', 'network.itonami.seibutsu', 'network.itona; - function autoUpdateCard(p){if(!host||!host.autoUpdateState)return;const t=copy();let st={};try{st=JSON.parse(host.autoUpdateState());}catch{st={};}const c=el('section','card');c.append(el('h2','',t.au; - function failureText(prefix,error){const t=copy();return error&&error.message==='client operation was not approved'?prefix+t.notApprovedSuffix:prefix+(error?.message||'');}; - import {createOnline,authenticateCatalog} from './online.js';; +     const notice=el('p','muted',explainDownload('invalid',null,lang).message);notice.setAttribute('role','status');p.append(notice);; +   if (isOffline(window.ItonamiOnlinePins) || onlineState() === 'invalid') return null;; +   } else if(onlineState()==='invalid') {; + // AWAI-181: an app that needs an age group leads a person without an account to the account step of the setup.; + // What the host decided about its download pins at start: ready, offline, invalid, or null (no host, or an older one).; + const localApps = new Set(['network.itonami.ki', 'network.itonami.hakkou', 'network.itonami.koke', 'network.itonami.openossekai', 'network.itonami.otakiage', 'network.itonami.seibutsu', 'network.itona; + function autoUpdateCard(p){if(!host||!host.autoUpdateState)return;const t=copy();let st={};try{st=JSON.parse(host.autoUpdateState());}catch{st={};}if(st.supported===false)return;const c=el('section','; + function failureText(prefix,failure){const t=copy();const error=failure&&failure.message!=='client operation was not approved'?explainDownload(onlineState(),failure,uiLocale()):failure;return error&&e; + function onlineState() { return host?.onlineState ? host.onlineState() : null; }; + import {createOnline,authenticateCatalog,explainDownload,isOffline} from './online.js';; + window.awaiLinkAccount=()=>{if(mode!=='home'||!setup.canLinkAccount())return false;setup.openAccountLink();return true;};",
+      "assets/identity.js: - `}return _.substring(0,_.length-1)},p.renderTo2dContext=function(g,E){E=E||2;let u=p.getModuleCount();for(let y=0;y<u;y++)for(let x=0;x<u;x++)g.fillStyle=p.isDark(y,x)?\"black\":\"white\",g.fillRect(x*E,y; + `}return _.substring(0,_.length-1)},p.renderTo2dContext=function(g,E){E=E||2;let u=p.getModuleCount();for(let y=0;y<u;y++)for(let x=0;x<u;x++)g.fillStyle=p.isDark(y,x)?\"black\":\"white\",g.fillRect(x*E,y",
+      "assets/keys.sig: only in one",
+      "assets/keys.txt: only in one",
+      "assets/licenses/webkit/LICENSE: only in one",
+      "assets/licenses/webkit/NOTICE: only in one",
+      "assets/online-data.js: - window.ItonamiOnlinePins=null;; + window.ItonamiOnlinePins={\"state\":\"offline\"};",
+      "assets/online-pins.json: - null; + {\"state\":\"offline\"}",
+      "assets/online.js: -   for(const id of ids)validPin(pins.apks[id],pins.revision,64*1024*1024);; -   if(!envelope||typeof envelope.raw!=='string'||envelope.raw.length>131072||typeof envelope.signature!=='string'||envelope.signature.length>8192)throw Error('カタログの形式を確認できません。');; -   validPin(pins.catalog,pins.revision,131072);; - // Shared upper bounds with OnlinePins.MAX_APPS / OnlinePins.MAX_BYTES / LatestPointer.MAX_APPS / HostActivity.MAX_ONLINE_PIN_APPS (AWAI-3729).; +   'network':{ja:'配信元につながりませんでした。通信の状態を確かめて、もう一度試してください。',en:'The download source could not be reached. Check the connection and try again.'},; +   'offline-build':{ja:'このストアは端末内のアプリだけを扱います。外からは取得しません。',en:'This Store only handles apps already on the device. It does not download.'},; +   'pins-invalid':{ja:'このストアに入っている配信先の情報を確認できないため、取得を止めています。',en:'Downloads are stopped because the download details in this Store could not be verified.'},; +   'refused':{ja:'取得を取りやめました。',en:'The download was cancelled.'},; +   const code=downloadReason(hostState,error);; +   const explained=Error(DOWNLOAD_REASON[code][resolveLocale(locale)]);explained.code=code;return explained;; +   for(const id of ids)validPin(pins.apks[id],pins.revision,MAX_APK_BYTES);; +   if(!envelope||typeof envelope.raw!=='string'||envelope.raw.length>MAX_CATALOG_BYTES||typeof envelope.signature!=='string'||envelope.signature.length>MAX_CATALOG_SIGNATURE_CHARS)throw Error('カタログの形式を; +   if(code==='content')return error;; +   if(error instanceof TypeError&&/fetch|network|load failed/i.test(error.message))return 'network';; +   if(error?.name==='AbortError')return 'refused';; +   if(hostState==='invalid')return 'pins-invalid';; +   if(hostState==='offline')return 'offline-build';; +   return 'content'; // signature, size, digest, expiry: the error already says which; +   validPin(pins.catalog,pins.revision,MAX_CATALOG_BYTES);; + // \"Failed to fetch\", so the reason is decided from what the host knows, not from that text.; + // The values of android/store-limits.json; android/tests/store-limits.test.mts fails when they differ (AWAI-4156).; + // Why a download did not happen. The WebView reports a refused request and a dead network with the same; + const DOWNLOAD_REASON=Object.freeze({; + export const MAX_APK_BYTES = 67108864;; + export const MAX_CATALOG_BYTES = 131072;; + export const MAX_CATALOG_SIGNATURE_CHARS = 8192;; + export const isOffline = pins => pins==null || (typeof pins==='object' && !Array.isArray(pins) && Object.keys(pins).length===1 && pins.state==='offline');; + export function downloadReason(hostState,error){; + export function explainDownload(hostState,error,locale='ja'){; + }; + }; + });",
+      "assets/store-root.der: only in one",
+      "assets/store-ux.js: +   'network.itonami.publicfunds',",
+      "assets/torihiki.js: -   'foreign-info-url': 'https://www.cloudflare.com/', 'special-care': false, frequency: 'one-time',; -   note: 'Devnet only: no real assets. A signed transaction is public to the node once sent.' };; - // Cloudflare Workers; per the owner decision (2026-11-23) it is declared; - // apps/murakumo/client/download-contract.js, AWAI-3842). The node runs on; - // as the US infrastructure recipient rather than as a domestic service.; - const NODE_DISCLOSURE = { recipient: 'Cloudflare, Inc.', country: 'US', 'country-name': 'United States',; +   'special-care': false, frequency: 'one-time',; +   confirmCondition: 'the foreign-information page for the operator is published (Legal)',; +   note: 'Registered in the United States (Delaware); its foreign-information page is in preparation. Devnet only: no real assets. A signed transaction is public to the node once sent.' };; + // (network-awai/app-itonami-torihiki) and Cloudflare is its processor.; + // The operator is a Delaware LLC, so no country code is written until its; + // apps/murakumo/client/download-contract.js, AWAI-3842). The recipient is the; + // foreign-information page exists (AWAI-3886).; + // operator that decides what the data is used for, not the host that carries; + // the request (AGENTS.md, AWAI-3883): the node is Awai's own Worker; + const NODE_DISCLOSURE = { recipient: 'Awai Network LLC (devnet node)', country: null, countryStatus: 'pending',",
+      "classes.dex: binary, 588124 and 798716 bytes",
+      "resources.arsc: binary, 16828 and 19328 bytes"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardBurauza/AwaiStandardBurauza.apk",
+   "kind": "content",
+   "sha256": [
+    "b48451c2ed8a645007763a8a273bd7fab209ff45d2aeddd7cd975f46ae584a5f",
+    "2cc876e91553e9c156d8e6ee1bce35a04ce9f684810c66ebb5b9baeb1d09a11e"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 7984 and 7984 bytes",
+      "META-INF/services/gm: only in one",
+      "META-INF/services/im: only in one",
+      "META-INF/services/mt: only in one",
+      "META-INF/services/ot: only in one",
+      "META-INF/services/ru: only in one",
+      "META-INF/services/tu: only in one",
+      "assets/dexopt/baseline.prof: binary, 1544 and 1351 bytes",
+      "assets/dexopt/baseline.profm: binary, 246 and 245 bytes",
+      "assets/tauri.conf.json: - {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Burauza\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.burauza\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html\",\"dragDro; + {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Burauza\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.burauza\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html\",\"dragDro",
+      "classes.dex: binary, 1513584 and 1517124 bytes",
+      "lib/arm64-v8a/libburauza_lib.so: .gnu.version: 6 of 32 values; .dynstr: 71 of 288 values; .rela.dyn: 445752 and 446616 bytes; .rela.plt: 1 of 309 values; .gcc_except_table: 462024 and 468284 bytes; .rodata: 68013 characters; .eh_frame: 10242 and 10327; .text: 1010716 and 1035955 instructions; .data.rel.ro: 392760 and 392632 bytes; .dynamic: 2 of 56 values; .got: 1568 and 1576 bytes; .data: 5512 and 5520 bytes; .comment: 430 and 247 bytes",
+      "lib/x86_64/libburauza_lib.so: sections: .comment,.data,.data.rel.ro,.dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gcc_except_table,.gnu.version,.got,.got.plt,.plt,.rela.dyn,.rela.plt,.rodata,.text"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardDougaka/AwaiStandardDougaka.apk",
+   "kind": "content",
+   "sha256": [
+    "aaaec712f8aa9636e49274e7aa3b29198ed50e2997ecdf8be7a35d5ecd975dff",
+    "255a60d0d51b0bfb4e15f68031493fdfce40cbeae80eb4b80c718a36db721d44"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 6312 and 6416 bytes",
+      "META-INF/services/ft: only in one",
+      "META-INF/services/kt: only in one",
+      "META-INF/services/mu: only in one",
+      "META-INF/services/qu: only in one",
+      "META-INF/services/vl: only in one",
+      "META-INF/services/zl: only in one",
+      "assets/dexopt/baseline.prof: binary, 1554 and 1344 bytes",
+      "assets/dexopt/baseline.profm: binary, 247 and 239 bytes",
+      "assets/tauri.conf.json: - {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"dougaka Studio — Itonami メディア制作\",\"version\":\"0.1.0\",\"identifier\":\"network.itonami.dougaka\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,; + {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Dougaka Studio\",\"version\":\"0.1.1\",\"identifier\":\"network.itonami.dougaka\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html",
+      "classes.dex: binary, 1473912 and 1476912 bytes",
+      "lib/arm64-v8a/libdougaka_app_lib.so: only in one",
+      "lib/x86_64/libdougaka_app_lib.so: sections: .comment,.data,.data.rel.ro,.dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gcc_except_table,.gnu.version,.got,.got.plt,.plt,.rela.dyn,.rela.plt,.rodata,.strtab,.symtab,.text",
+      "res/-1.xml: binary, 744 and 744 bytes",
+      "res/0K.xml: only in one",
+      "res/0M.xml: binary, 1064 and 1064 bytes",
+      "res/0w.xml: only in one",
+      "res/21.xml: binary, 592 and 592 bytes",
+      "res/2F.xml: binary, 724 and 724 bytes",
+      "res/2j.xml: binary, 2072 and 2072 bytes",
+      "res/2w.xml: binary, 1136 and 1136 bytes",
+      "res/3h.xml: binary, 816 and 816 bytes",
+      "res/4H.xml: binary, 592 and 592 bytes",
+      "res/4u.xml: binary, 756 and 756 bytes",
+      "res/6Q.xml: binary, 688 and 688 bytes",
+      "res/7H.xml: binary, 464 and 464 bytes",
+      "res/7R.xml: binary, 280 and 280 bytes",
+      "res/7s.xml: binary, 724 and 724 bytes",
+      "res/8c.png: only in one",
+      "res/9w.png: PNG picture data",
+      "res/A4.xml: binary, 680 and 680 bytes",
+      "res/B6.xml: binary, 592 and 592 bytes",
+      "res/BT.xml: binary, 592 and 592 bytes",
+      "res/BW.xml: only in one",
+      "res/By.xml: binary, 524 and 524 bytes",
+      "res/Cg.xml: binary, 424 and 424 bytes",
+      "res/DG.xml: binary, 784 and 784 bytes",
+      "res/FS.png: PNG picture data",
+      "res/GK.xml: binary, 1172 and 1172 bytes",
+      "res/Gc.png: only in one",
+      "res/Gt.xml: binary, 1012 and 1012 bytes",
+      "res/Ha.xml: binary, 592 and 592 bytes",
+      "res/I3.xml: binary, 524 and 524 bytes",
+      "res/Id.xml: binary, 524 and 524 bytes",
+      "res/In.xml: binary, 468 and 468 bytes",
+      "res/JQ.xml: binary, 904 and 904 bytes",
+      "res/Jl.xml: binary, 464 and 464 bytes",
+      "res/KT.xml: binary, 592 and 592 bytes",
+      "res/L_.xml: binary, 1064 and 1064 bytes",
+      "res/M2.xml: binary, 612 and 612 bytes",
+      "res/MO.xml: binary, 424 and 424 bytes",
+      "res/PQ.xml: binary, 592 and 592 bytes",
+      "res/QD.xml: only in one",
+      "res/QH.xml: binary, 548 and 548 bytes",
+      "res/QN.xml: binary, 588 and 588 bytes",
+      "res/QN1.xml: binary, 724 and 724 bytes",
+      "res/QZ.xml: binary, 744 and 744 bytes",
+      "res/Qp.xml: binary, 592 and 592 bytes",
+      "res/Qr.xml: only in one",
+      "res/RJ.png: PNG picture data",
+      "res/RM.xml: binary, 744 and 744 bytes",
+      "res/V3.xml: binary, 784 and 784 bytes",
+      "res/Vy.xml: only in one",
+      "res/YN.xml: binary, 592 and 592 bytes",
+      "res/ZC.xml: binary, 592 and 592 bytes",
+      "res/bL.xml: binary, 1408 and 1408 bytes",
+      "res/cc.xml: binary, 744 and 744 bytes",
+      "res/color-v31/m3_ref_palette_dynamic_neutral_variant87.xml: only in one",
+      "res/color-v31/m3_ref_palette_dynamic_neutral_variant92.xml: only in one",
+      "res/color-v31/m3_ref_palette_dynamic_neutral_variant94.xml: only in one",
+      "res/color-v31/m3_ref_palette_dynamic_neutral_variant96.xml: only in one",
+      "res/color-v31/m3_ref_palette_dynamic_neutral_variant98.xml: only in one",
+      "res/color/abc_background_cache_hint_selector_material_light.xml: only in one",
+      "res/color/abc_primary_text_disable_only_material_light.xml: only in one",
+      "res/dC.xml: binary, 592 and 592 bytes",
+      "res/e0.xml: binary, 636 and 636 bytes",
+      "res/eA.xml: binary, 1868 and 1868 bytes",
+      "res/eK.xml: binary, 592 and 592 bytes",
+      "res/ej.xml: binary, 524 and 524 bytes",
+      "res/fO.png: only in one",
+      "res/fg.xml: binary, 816 and 816 bytes",
+      "res/gG.xml: binary, 1176 and 1176 bytes",
+      "res/j3.xml: binary, 1100 and 1100 bytes",
+      "res/k9.xml: binary, 724 and 724 bytes",
+      "res/kn.xml: binary, 816 and 816 bytes",
+      "res/nT.xml: binary, 1160 and 1160 bytes",
+      "res/o-.png: PNG picture data",
+      "res/oP.xml: binary, 816 and 816 bytes",
+      "res/oa.xml: binary, 744 and 744 bytes",
+      "res/pw.xml: binary, 1136 and 1136 bytes",
+      "res/rW.xml: binary, 688 and 688 bytes",
+      "res/rd.xml: binary, 660 and 660 bytes",
+      "res/rx.xml: binary, 680 and 680 bytes",
+      "res/sA.xml: binary, 464 and 464 bytes",
+      "res/sX.xml: binary, 724 and 724 bytes",
+      "res/t8.xml: binary, 1012 and 1012 bytes",
+      "res/tI.xml: binary, 524 and 524 bytes",
+      "res/tS.xml: binary, 660 and 660 bytes",
+      "res/tp.xml: binary, 524 and 524 bytes",
+      "res/vf.xml: binary, 548 and 548 bytes",
+      "res/wb.png: only in one",
+      "res/xa.xml: binary, 1176 and 1176 bytes",
+      "res/xj.xml: binary, 588 and 588 bytes",
+      "res/yT.xml: binary, 724 and 724 bytes",
+      "res/yn.png: PNG picture data",
+      "res/zG.xml: binary, 540 and 540 bytes",
+      "res/zR.png: only in one",
+      "resources.arsc: binary, 541592 and 523256 bytes"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardDrive/AwaiStandardDrive.apk",
+   "kind": "content",
+   "sha256": [
+    "714fb49e93b1d23b1ffcc86587a853526b734b75086dcff4c88d0b2d0fad8774",
+    "8696f0accbbec4eb29bc6b4284a106e999aa8999dad8273613b290e9674c5e5e"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 7108 and 11316 bytes",
+      "META-INF/services/cm: only in one",
+      "META-INF/services/dt: only in one",
+      "META-INF/services/ku: only in one",
+      "META-INF/services/nt: only in one",
+      "META-INF/services/su: only in one",
+      "META-INF/services/tl: only in one",
+      "assets/dexopt/baseline.prof: binary, 1559 and 1563 bytes",
+      "assets/dexopt/baseline.profm: binary, 237 and 237 bytes",
+      "assets/tauri.conf.json: - {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Awai Drive\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.drive\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html\",\"dragDr; + {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Awai Drive\",\"version\":\"0.2.1\",\"identifier\":\"network.awai.hozon\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"drive.html\",\"dragDr",
+      "classes.dex: binary, 1490796 and 1541960 bytes",
+      "lib/arm64-v8a/libawai_drive_lib.so: only in one",
+      "lib/x86_64/libawai_drive_lib.so: sections: .comment,.data,.data.rel.ro,.dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gcc_except_table,.gnu.hash,.gnu.version,.gnu.version_r,.got,.got.plt,.plt,.rela.dyn,.rela.plt,.rodata,.text",
+      "res/-1.xml: binary, 744 and 744 bytes",
+      "res/0M.xml: binary, 1064 and 1064 bytes",
+      "res/21.xml: binary, 592 and 592 bytes",
+      "res/2F.xml: binary, 724 and 724 bytes",
+      "res/2f.xml: binary, 1916 and 1916 bytes",
+      "res/2i.xml: binary, 400 and 400 bytes",
+      "res/2j.xml: binary, 2072 and 2072 bytes",
+      "res/2w.xml: binary, 1136 and 1136 bytes",
+      "res/3h.xml: binary, 816 and 816 bytes",
+      "res/46.xml: binary, 780 and 780 bytes",
+      "res/4H.xml: binary, 592 and 592 bytes",
+      "res/4S.xml: binary, 1116 and 1116 bytes",
+      "res/4_.xml: binary, 692 and 692 bytes",
+      "res/4o.xml: binary, 868 and 868 bytes",
+      "res/4u.xml: binary, 756 and 756 bytes",
+      "res/4x.xml: binary, 1180 and 1180 bytes",
+      "res/51.xml: binary, 812 and 812 bytes",
+      "res/59.xml: binary, 592 and 592 bytes",
+      "res/5T.xml: binary, 852 and 852 bytes",
+      "res/68.xml: binary, 592 and 592 bytes",
+      "res/6Q.xml: binary, 688 and 688 bytes",
+      "res/7G.xml: binary, 1116 and 1116 bytes",
+      "res/7H.xml: binary, 464 and 464 bytes",
+      "res/7R.xml: binary, 280 and 280 bytes",
+      "res/7s.xml: binary, 724 and 724 bytes",
+      "res/7s1.xml: binary, 556 and 556 bytes",
+      "res/8K.xml: binary, 400 and 544 bytes",
+      "res/9T.xml: binary, 932 and 932 bytes",
+      "res/9T1.xml: binary, 1656 and 1656 bytes",
+      "res/9T2.xml: binary, 1028 and 1028 bytes",
+      "res/9V.xml: binary, 1560 and 1560 bytes",
+      "res/9p.xml: binary, 508 and 508 bytes",
+      "res/9z.xml: binary, 388 and 388 bytes",
+      "res/A1.xml: binary, 872 and 872 bytes",
+      "res/A4.xml: binary, 680 and 680 bytes",
+      "res/A5.xml: binary, 2724 and 2724 bytes",
+      "res/Aa.xml: binary, 796 and 796 bytes",
+      "res/B6.xml: binary, 592 and 592 bytes",
+      "res/BJ.xml: binary, 640 and 640 bytes",
+      "res/BT.xml: binary, 592 and 592 bytes",
+      "res/BW.xml: binary, 448 and 448 bytes",
+      "res/Be.xml: binary, 2648 and 2648 bytes",
+      "res/By.xml: binary, 524 and 524 bytes",
+      "res/Cg.xml: binary, 424 and 424 bytes",
+      "res/D5.xml: binary, 812 and 812 bytes",
+      "res/D6.xml: binary, 592 and 592 bytes",
+      "res/DG.xml: binary, 784 and 784 bytes",
+      "res/Eg.xml: binary, 1716 and 1716 bytes",
+      "res/F8.xml: binary, 796 and 796 bytes",
+      "res/FS.xml: binary, 660 and 660 bytes",
+      "res/Fu.xml: binary, 1352 and 1352 bytes",
+      "res/G2.xml: binary, 1572 and 1572 bytes",
+      "res/GC.xml: binary, 828 and 828 bytes",
+      "res/GK.xml: binary, 1172 and 1172 bytes",
+      "res/GR.xml: binary, 1208 and 1208 bytes",
+      "res/Gt.xml: binary, 1012 and 1012 bytes",
+      "res/HC.xml: binary, 592 and 592 bytes",
+      "res/Ha.xml: binary, 592 and 592 bytes",
+      "res/Hd.xml: binary, 464 and 464 bytes",
+      "res/I3.xml: binary, 524 and 524 bytes",
+      "res/Id.xml: binary, 524 and 524 bytes",
+      "res/In.xml: binary, 468 and 468 bytes",
+      "res/Ix.xml: binary, 656 and 656 bytes",
+      "res/JD.xml: binary, 1584 and 1584 bytes",
+      "res/JD1.xml: binary, 716 and 716 bytes",
+      "res/JF.xml: binary, 304 and 304 bytes",
+      "res/JQ.xml: binary, 904 and 904 bytes",
+      "res/JT.xml: binary, 592 and 592 bytes",
+      "res/JT1.xml: binary, 1072 and 1072 bytes",
+      "res/Jl.xml: binary, 464 and 464 bytes",
+      "res/Jw.xml: binary, 2476 and 2476 bytes",
+      "res/K5.xml: binary, 1676 and 1676 bytes",
+      "res/K51.xml: binary, 1656 and 1656 bytes",
+      "res/KT.xml: binary, 592 and 592 bytes",
+      "res/Ke.xml: binary, 2360 and 2360 bytes",
+      "res/LT.xml: binary, 592 and 592 bytes",
+      "res/L_.xml: binary, 1064 and 1064 bytes",
+      "res/Lf.xml: binary, 1656 and 1656 bytes",
+      "res/Lt.xml: binary, 592 and 592 bytes",
+      "res/M2.xml: binary, 612 and 612 bytes",
+      "res/M7.xml: binary, 1196 and 1196 bytes",
+      "res/MO.xml: binary, 424 and 424 bytes",
+      "res/MZ.xml: binary, 592 and 592 bytes",
+      "res/Mp.xml: binary, 792 and 792 bytes",
+      "res/N0.xml: binary, 612 and 612 bytes",
+      "res/NM.xml: binary, 484 and 484 bytes",
+      "res/NN.xml: binary, 956 and 956 bytes",
+      "res/NN1.xml: binary, 400 and 400 bytes",
+      "res/Ny.xml: binary, 556 and 556 bytes",
+      "res/OH.xml: binary, 400 and 400 bytes",
+      "res/OX.xml: binary, 592 and 592 bytes",
+      "res/Ox.xml: binary, 628 and 628 bytes",
+      "res/PQ.xml: binary, 592 and 592 bytes",
+      "res/QD.xml: binary, 740 and 740 bytes",
+      "res/QH.xml: binary, 548 and 548 bytes",
+      "res/QN.xml: binary, 588 and 588 bytes",
+      "res/QN1.xml: binary, 724 and 724 bytes",
+      "res/QZ.xml: binary, 744 and 744 bytes",
+      "res/Qp.xml: binary, 592 and 592 bytes",
+      "res/Qu.xml: binary, 940 and 940 bytes",
+      "res/R2.xml: binary, 596 and 596 bytes",
+      "res/RH.xml: binary, 832 and 832 bytes",
+      "res/RM.xml: binary, 744 and 744 bytes",
+      "res/Ro.xml: binary, 1796 and 1796 bytes",
+      "res/S6.xml: binary, 592 and 592 bytes",
+      "res/Sr.xml: binary, 1228 and 1228 bytes",
+      "res/Tf.xml: binary, 660 and 660 bytes",
+      "res/Tm.xml: binary, 1216 and 1216 bytes",
+      "res/Tn.xml: binary, 768 and 768 bytes",
+      "res/UE.xml: binary, 796 and 796 bytes",
+      "res/UP.xml: binary, 956 and 956 bytes",
+      "res/UX.xml: binary, 508 and 508 bytes",
+      "res/Uf.xml: binary, 2664 and 2664 bytes",
+      "res/V1.xml: binary, 864 and 864 bytes",
+      "res/V3.xml: binary, 784 and 784 bytes",
+      "res/V7.xml: binary, 304 and 304 bytes",
+      "res/VN.xml: binary, 684 and 684 bytes"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardItonamiStore/AwaiStandardItonamiStore.apk",
+   "kind": "content",
+   "sha256": [
+    "dc587534b92a3a04cb8c6c5fe83b9b4c39e953b9e9b8dbe91f76513f1cdcbfe9",
+    "2e6facbdd4673dfabb050a04f15e874c7c0518877823f8421166b812ba2b5eee"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 19660 and 19660 bytes",
+      "assets/licenses/webkit/LICENSE: only in one",
+      "assets/licenses/webkit/NOTICE: only in one",
+      "classes.dex: binary, 504612 and 661412 bytes"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardKagitaba/AwaiStandardKagitaba.apk",
+   "kind": "content",
+   "sha256": [
+    "1a3d64919d7883ddcb38ef20343cbad09d9e91edb50dcd6e9a927041307f085b",
+    "3774dc452a94bd22253e9df199a25da6519c522f61a4d2e2bd5945ebe13d181e"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 7876 and 7876 bytes",
+      "assets/dexopt/baseline.prof: binary, 1610 and 1642 bytes",
+      "assets/dexopt/baseline.profm: binary, 251 and 249 bytes",
+      "assets/tauri.conf.json: - {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Kagitaba\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.kagitaba\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html\",\"dragD; + {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Kagitaba\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.kagitaba\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html\",\"dragD",
+      "classes.dex: binary, 1472288 and 1473240 bytes",
+      "lib/arm64-v8a/libkagitaba_app_lib.so: symbols: b'$d', b'$x', b'1m2n0lr445wr950n6n5ey22aa', b'7uq1dce2vq72bl5xv8icx24zl', b'GCC_except_table0', b'GCC_except_table1'",
+      "lib/x86_64/libkagitaba_app_lib.so: sections: .comment,.data,.data.rel.ro,.dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gcc_except_table,.gnu.version,.got,.got.plt,.plt,.rela.dyn,.rela.plt,.rodata,.strtab,.symtab,.text"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardMurakumo/AwaiStandardMurakumo.apk",
+   "kind": "content",
+   "sha256": [
+    "69cde32b417f2867387094dd8c7392f92519b12754de493e1236a724c31018b5",
+    "a8e055be9e79d3f5422c3b64a0da11a90b32a6546a633c7a4ff1d5d4a13fcaed"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 8104 and 8104 bytes",
+      "assets/tauri.conf.json: - {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Murakumo\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.murakumo\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html\",\"dragD; + {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Murakumo\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.murakumo\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html\",\"dragD",
+      "lib/arm64-v8a/libawai_llama.so: symbols: b'Java_network_awai_murakumo_Engine_load', b'Java_network_awai_murakumo_Engine_loadWithGpuLayers'",
+      "lib/arm64-v8a/libmurakumo_app_lib.so: .gnu.version: 5 of 32 values; .dynstr: 70 of 291 values; .rela.dyn: 446592 and 447744 bytes; .rela.plt: 1 of 309 values; .gcc_except_table: 460620 and 465568 bytes; .rodata: 20816 characters; .eh_frame: 10220 and 10269; .text: 1026108 and 1015048 instructions; .data.rel.ro: 393432 and 393648 bytes; .dynamic: 2 of 56 values; .got: 1568 and 1576 bytes; .data: 5512 and 5520 bytes; .comment: 430 and 247 bytes",
+      "lib/x86_64/libawai_llama.so: sections: .dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gcc_except_table,.gnu.hash,.gnu.version,.gnu.version_r,.got.plt,.note.gnu.build-id,.rela.dyn,.rela.plt,.rodata,.text",
+      "lib/x86_64/libmurakumo_app_lib.so: sections: .comment,.data,.data.rel.ro,.dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gcc_except_table,.gnu.version,.got,.got.plt,.plt,.rela.dyn,.rela.plt,.rodata,.text"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardMurakumoNet/AwaiStandardMurakumoNet.apk",
+   "kind": "content",
+   "sha256": [
+    "720728f84b9132173f81bcaa5c4a03bb6c3fcacf4faf219c58debd106c8da640",
+    "3142d8d2b4d5d11dd7a94446a9039791a54e2cf69d469ba9e06044b32b1c5ad9"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "AndroidManifest.xml: binary, 6764 and 6764 bytes",
+      "assets/dexopt/baseline.prof: binary, 1393 and 1209 bytes",
+      "assets/dexopt/baseline.profm: binary, 230 and 238 bytes",
+      "assets/tauri.conf.json: - {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Murakumo Net\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.murakumo.net\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html; + {\"$schema\":\"https://schema.tauri.app/config/3\",\"productName\":\"Murakumo Net\",\"version\":\"0.1.0\",\"identifier\":\"network.awai.murakumo.net\",\"app\":{\"windows\":[{\"label\":\"main\",\"create\":true,\"url\":\"index.html",
+      "classes.dex: binary, 1387864 and 1388900 bytes",
+      "lib/arm64-v8a/libmurakumo_net_app_lib.so: symbols: b'$d', b'$x', b'1qsqs83ueg7qj0gjbhdoa76t6', b'56r4oex8moznqnv2eok60py2z', b'GCC_except_table0', b'GCC_except_table1'",
+      "lib/x86_64/libmurakumo_net_app_lib.so: sections: .comment,.data,.data.rel.ro,.dynamic,.dynstr,.dynsym,.eh_frame,.eh_frame_hdr,.gcc_except_table,.gnu.version,.got,.got.plt,.plt,.rela.dyn,.rela.plt,.rodata,.strtab,.symtab,.text"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/etc/build.prop",
+   "kind": "content",
+   "sha256": [
+    "c28a37f75f070e0cd3aad6b92a73c9a41f9412d51108ae76406ceb3ab0b18b68",
+    "570f45f3ace7307f1fb52c6fee9c3e35f30a5eb7279c76e54bab8d9c6ee8d840"
+   ],
+   "cause": "source difference",
+   "causes": [
+    {
+     "cause": "source difference",
+     "shown": [
+      "- ro.build.host=gad",
+      "- ro.build.user=gad",
+      "+ ro.build.host=build",
+      "+ ro.build.user=awai"
+     ]
+    },
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.build.date",
+      "ro.build.date.utc",
+      "ro.build.description",
+      "ro.build.fingerprint",
+      "ro.build.uuid",
+      "ro.build.version.incremental",
+      "ro.product.build.date",
+      "ro.product.build.date.utc",
+      "ro.product.build.fingerprint",
+      "ro.product.build.uuid",
+      "ro.product.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/system_ext/etc/build.prop",
+   "kind": "content",
+   "sha256": [
+    "5254c5f472f18cc7f70a80f32bc17461abbd8ae1034e891eb71b61f820db0665",
+    "15f1298ce8d3c16f35be3b621ec1007797aaad8ff18587768ac3f64f7ec0d874"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.system_ext.build.date",
+      "ro.system_ext.build.date.utc",
+      "ro.system_ext.build.fingerprint",
+      "ro.system_ext.build.uuid",
+      "ro.system_ext.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM_DLKM/etc/build.prop",
+   "kind": "content",
+   "sha256": [
+    "8a97fafc97c0211e6af61e71fe2e88d59a83c65d50f57fc7b832bf18e9e4df77",
+    "e7918a289261a57957fc26500506bab02f7523158fed2f58faaba7e61953af8e"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.system_dlkm.build.date",
+      "ro.system_dlkm.build.date.utc",
+      "ro.system_dlkm.build.fingerprint",
+      "ro.system_dlkm.build.uuid",
+      "ro.system_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR/odm/etc/build.prop",
+   "kind": "content",
+   "sha256": [
+    "d038c8709417f256a7b172e24f1e5106163ce143608ce9a4dd9204535e5cee28",
+    "a2ee504cdda8b01c1b98c7e0f43073d123dcb5cdb53bb9b19e98ad5da87149d4"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.odm.build.date",
+      "ro.odm.build.date.utc",
+      "ro.odm.build.fingerprint",
+      "ro.odm.build.uuid",
+      "ro.odm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR/odm_dlkm/etc/build.prop",
+   "kind": "content",
+   "sha256": [
+    "26d0c3445380a05f007f9a0b0d3275c08c973b15484135f762bde3066b0bea68",
+    "eb2be2770e1dbf6c8fb9d1a29589a57054af2f7b2172edde1f97818490fd3938"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.odm_dlkm.build.date",
+      "ro.odm_dlkm.build.date.utc",
+      "ro.odm_dlkm.build.fingerprint",
+      "ro.odm_dlkm.build.uuid",
+      "ro.odm_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR_DLKM/etc/build.prop",
+   "kind": "content",
+   "sha256": [
+    "e2726fadf38afffd773f2e562e5e01788fed36c00fda0479c0f4d5a77c1e6344",
+    "a6b667c3ac91a48763a27ead7b4a75457ec35936fbfd318e8bd582f3aa30bc36"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.vendor_dlkm.build.date",
+      "ro.vendor_dlkm.build.date.utc",
+      "ro.vendor_dlkm.build.fingerprint",
+      "ro.vendor_dlkm.build.uuid",
+      "ro.vendor_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/system.img",
+   "kind": "image",
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/system_dlkm.img",
+   "kind": "image",
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vbmeta.img",
+   "kind": "image",
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor.img",
+   "kind": "image",
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor_boot.img",
+   "kind": "image",
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor_dlkm.img",
+   "kind": "image",
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  }
+ ]
+}

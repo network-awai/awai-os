@@ -11,6 +11,8 @@
 //   node sign-publish.mts validate --action script --spec ID [--stdout FILE] [--env NAME=VALUE ...] -- ARGS...
 //   node sign-publish.mts execute --run RUN_ID --receipt DIGEST [--approval REF]
 //   node sign-publish.mts function script --spec ID [--stdout FILE] -- ARGS...
+import { pilot143 } from "../../../agent-home/design/session-versions.mts";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /** A reference to one argument: `--flag` (its value), `#N` (the N-th positional) or `env:NAME`. */
@@ -46,6 +48,9 @@ export type ScriptSpec = {
 
 /** The pilot feed URL template the Updater is built with (deploy/ota-feed). Customer feeds are refused. */
 export const PILOT_FEED_TEMPLATE = /^https:\/\/ota\.awai\.network\/v1\/pc\/pilot\/\{device\}\/\{incr\}\/builds\.json$/;
+const FDROID_REPO_URL = /^https:\/\/ota\.awai\.network\/v1\/pc\/standard-apps\/fdroid\/repo\/?$/;
+const HEX256 = /^[0-9a-f]{64}$/;
+const RELEASE_TAG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const PILOT_DEVICE = /^Generic_x86_64$/;
 const VM_CATALOG = /^https:\/\/ota\.awai\.network\/v1\/vm\/arm64\/builds\.json$/;
 const UF = "android/desktop/pc-ab-device/updater-feed.py";
@@ -78,10 +83,11 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
   { id: "product-signing.create-target-keys", script: `${PS}/create_target_keys.py`, run: "python3", effect: "action", requiresOwner: true, flags: "help", forbid: ["--rehearsal", "--roles"], require: ["--target", "--out"], positional: [0, 0], values: { "--target": /^vm-arm64$/, "--version": /^v[1-9]\d?$/, "--only": /^(ota|avb|uefi)(,(ota|avb|uefi))*$/ }, runs: PS_RUNS, note: "Create the OTA, AVB, PK, KEK and db keys of a product in 1Password (owner approves); writes only public files" },
   { id: "product-signing.create-publisher-keys", script: `${PS}/create_publisher_keys.py`, run: "python3", effect: "action", requiresOwner: true, flags: "help", forbid: ["--rehearsal", "--roles"], require: ["--apps", "--out"], positional: [0, 0], values: { "--apps": /^(nyuryoku|yomiage|talkback)(,(nyuryoku|yomiage|talkback)){0,2}$/ }, runs: [...PS_RUNS, `${PS}/create_target_keys.py`], note: "Create the publisher keys of apps that have none in 1Password (owner decides and approves); writes only certificates" },
   { id: "product-signing.titles", script: `${PS}/signing_agent.py`, run: "python3", sub: ["titles"], effect: "function", requiresOwner: true, flags: ["--target="], require: ["--target"], positional: [0, 0], values: { "--target": /^(7735hs|vm-arm64)$/ }, runs: PS_RUNS, note: "Match the signing roles with 1Password titles (owner approves); reads no key" },
-  { id: "product-signing.serve", script: `${PS}/signing_agent.py`, run: "python3", sub: ["serve"], effect: "action", requiresOwner: true, flags: ["--target=", "--scopes=", "--session=", "--log=", "--minutes=", "--limit="], require: ["--target", "--scopes", "--session", "--log"], positional: [0, 0], outputs: ["--log"], values: { "--target": /^(7735hs|vm-arm64)$/, "--scopes": /^(os|ota|avb|db|apps)(,(os|ota|avb|db|apps))*$/, "--minutes": /^([1-9]\d?|[12]\d\d|3[0-5]\d|360)$/, "--limit": /^[1-9]\d{0,4}$/ }, runs: PS_RUNS, note: "Open a signing session: read the keys once (owner approves) and keep them until stop or the time limit; the build host is connected by product-signing.open" },
+  { id: "product-signing.serve", script: `${PS}/signing_agent.py`, run: "python3", sub: ["serve"], effect: "action", requiresOwner: true, flags: ["--target=", "--scopes=", "--session=", "--log=", "--minutes=", "--limit=", "--attachment="], require: ["--target", "--scopes", "--session", "--log"], positional: [0, 0], outputs: ["--log"], values: { "--target": /^(7735hs|vm-arm64)$/, "--scopes": /^((os|ota|avb|db|apps)(,(os|ota|avb|db|apps))*|index)$/, "--minutes": /^([1-9]\d?|[12]\d\d|3[0-5]\d|360)$/, "--limit": /^[1-9]\d{0,4}$/, "--attachment": /^[\w.-]{1,80}$/ }, runs: PS_RUNS, note: "Open a signing session: read the keys once (owner approves) and keep them until stop or the time limit; the build host is connected by product-signing.open" },
   { id: "product-signing.open", script: `${PS}/signing_agent.py`, run: "python3", sub: ["open"], effect: "action", flags: ["--session="], require: ["--session"], positional: [0, 0], runs: PS_RUNS, note: "Connect the build host to the open session: it can ask for os, ota and avb signatures from now on" },
   { id: "product-signing.efi", script: `${PS}/signing_agent.py`, run: "python3", sub: ["efi"], effect: "action", flags: ["--session="], require: ["--session"], positional: [4, 4], inputs: ["#0", "#1"], hashes: [["#1", "#2"]], outputs: ["#3"], runs: PS_RUNS, note: "Sign a loader with the db key of the open session: OSSLSIGNCODE IN SHA256 OUT" },
   { id: "product-signing.apk", script: `${PS}/signing_agent.py`, run: "python3", sub: ["apk"], effect: "action", flags: ["--session="], require: ["--session"], positional: [4, 4], inputs: ["#0", "#1"], hashes: [["#1", "#2"]], outputs: ["#3"], runs: PS_RUNS, note: "Sign an app with its publisher's key of the open session (scope apps), before the build: APKSIGNER IN SHA256 OUT" },
+  { id: "product-signing.index", script: `${PS}/signing_agent.py`, run: "python3", sub: ["index"], effect: "action", flags: ["--session="], require: ["--session"], positional: [4, 4], inputs: ["#0", "#1"], hashes: [["#1", "#2"]], outputs: ["#3"], runs: PS_RUNS, note: "Sign the entry of the F-Droid repository with the key of the open session (scope index, alone in its session): APKSIGNER INDEX-V2.JSON SHA256 ENTRY.JAR" },
   { id: "product-signing.stop", script: `${PS}/signing_agent.py`, run: "python3", sub: ["stop"], effect: "action", flags: ["--session="], require: ["--session"], positional: [0, 0], runs: PS_RUNS, note: "Close a signing session; its keys are gone" },
   { id: "product-signing.check", script: `${PS}/signer_check.py`, run: "python3", sub: ["check"], effect: "function", flags: [], positional: [3, 3], inputs: ["#0", "#1"], values: { "#2": /^(7735hs|vm-arm64)$/ }, note: "Check a signer reading (read-image-signers) against the role table" },
   { id: "product-signing.public", script: `${PS}/signer_check.py`, run: "python3", sub: ["public"], effect: "function", flags: [], positional: [2, 2], inputs: ["#0"], values: { "#1": /^[0-9a-f]{64}$/ }, note: "Which APKs and APEXes of a reading have a public AOSP certificate (ship criterion user-release-keys)" },
@@ -143,6 +149,27 @@ export const SCRIPT_SPECS: ScriptSpec[] = [
   { id: "store.next-pins", script: "android/next-catalog.mts", run: "node", sub: ["pins"], effect: "action", flags: ["--dir=", "--commit="], require: ["--dir", "--commit"], positional: [0, 0], inputs: ["--dir"], values: { "--commit": /^[0-9a-f]{40}$/ }, note: "Point android/online-pins.dev.json at the merged commit of a Store catalog" },
   { id: "store.isco-source-add", script: "android/isco-source-add.py", run: "python3", effect: "action", flags: "help", positional: [1, 1], inputs: ["#0"], note: "Add a batch of series source marks" },
   { id: "store.latest-pointer", script: "android/publish-latest-pointer.py", run: "python3", effect: "action", flags: "help", require: ["--sequence"], note: "Sign the Store latest-catalog pointer with the Keychain pointer key" },
+
+  // ---- F-Droid standard-app repository (AWAI-4261). Explicit flag lists avoid importing fdroidserver during validate.
+  { id: "fdroid.stage", script: "deploy/fdroid/stage-standard-apps.py", run: "python3", effect: "action",
+    flags: ["--lock=", "--build-tools=", "--repo=", "--metadata-dir="], require: ["--lock", "--build-tools", "--repo"],
+    positional: [0, 0], inputs: ["--lock", "--build-tools", "--repo", "--metadata-dir"],
+    note: "Stage verified standard-app APKs and AllowedAPKSigningKeys pins into an F-Droid workspace (AWAI-4261)" },
+  { id: "fdroid.verify", script: "deploy/fdroid/verify-standard-apps.py", run: "python3", effect: "function",
+    flags: ["--repo=", "--repo-url=", "--lock=", "--build-tools=", "--fingerprint=", "--allow-subset",
+      "--target-files=", "--target-files-sha256=", "--installer-signer-sha256=", "--verify-store-catalog"],
+    require: ["--lock", "--build-tools", "--fingerprint"], positional: [0, 0],
+    inputs: ["--repo", "--lock", "--build-tools", "--target-files"],
+    values: { "--repo-url": FDROID_REPO_URL, "--fingerprint": HEX256, "--target-files-sha256": HEX256, "--installer-signer-sha256": HEX256 },
+    stdout: true, note: "Verify a staged or published F-Droid v2 repository, catalog-envelope and target-files against the lock (AWAI-4261)" },
+  { id: "fdroid.prepare-release", script: "deploy/fdroid/prepare-release-assets.py", run: "python3", effect: "action",
+    flags: ["--repo=", "--lock=", "--build-tools=", "--target-files=", "--output=", "--fingerprint=",
+      "--target-files-sha256=", "--installer-signer-sha256=", "--release-tag="],
+    require: ["--repo", "--lock", "--build-tools", "--target-files", "--output", "--fingerprint",
+      "--target-files-sha256", "--installer-signer-sha256", "--release-tag"],
+    positional: [0, 0], inputs: ["--repo", "--lock", "--build-tools", "--target-files"], outputs: ["--output"],
+    values: { "--fingerprint": HEX256, "--target-files-sha256": HEX256, "--installer-signer-sha256": HEX256, "--release-tag": RELEASE_TAG },
+    note: "Verify and prepare content-addressed F-Droid release assets and fdroid-release.js module (AWAI-4261)" },
 
   // ---- Awai VM (ARM64) catalog
   { id: "avd.export-orca-catalog", script: "android/avd/export-orca-catalog.py", run: "python3", effect: "function", flags: "help", stdout: true, note: "Export the identity projection of local Orca bots" },
@@ -211,3 +238,9 @@ export function refValue(ref: Ref, p: ParsedArgs, env: Record<string, string>): 
 
 /** Key material or a vault reference in an argument is refused (keys stay in Keychain / 1Password). */
 export const SECRET_MARKERS = [/op:\/\//i, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
+
+/** The last Store with its publisher's signature. A trial names a test-signed Store in the locks, and an update is never built from that one. */
+const lastSignedStore = { sha256: "dc587534b92a3a04cb8c6c5fe83b9b4c39e953b9e9b8dbe91f76513f1cdcbfe9", versionCode: 20 };
+/** The signed Stores that an update may start from: the pilot's, the last signed one, and the one each product image ships. */
+export const storeBases = (repo: string): { sha256: string; versionCode: number }[] => [pilot143.packages.store, lastSignedStore, ...["7735hs", "vm-arm64"].flatMap((n) =>
+  JSON.parse(readFileSync(join(repo, `android/desktop/mainline-standard-apps/lock-${n}.json`), "utf8")).apps.filter((a: { package: string }) => a.package === "network.awai.store"))];

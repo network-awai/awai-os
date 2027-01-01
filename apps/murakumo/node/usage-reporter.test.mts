@@ -199,7 +199,7 @@ test('signed 7735hs-awai-os report verifies against client/usage-report.js and d
     const device = {
       id: '7735hs-mq',
       kind: '7735hs-awai-os',
-      origin: 'https://7735hs-mq.tail110d8b.ts.net:8443',
+      origin: 'https://node-1.example.ts.net:8443',
       key: pubKey,
     };
     assert.deepEqual(devicesProblems([device]), []);
@@ -414,7 +414,7 @@ test('CLI selftest runs for mac fixtures and measureUsage supports mac config', 
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'murakumo-mac-'));
   try {
-    initReporter(root, 'benjamin', { kind: 'mac' });
+    initReporter(root, 'mac-1', { kind: 'mac' });
     const cfg = loadConfig(root);
     const key = loadPrivateKey(root);
     assert.ok(key);

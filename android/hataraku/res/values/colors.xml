@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The android/* and status/* colours of docs/design/awai-design-system.md, light. -->
+<resources>
+    <color name="background">#ffffff</color>
+    <color name="surface">#f5f6f8</color>
+    <color name="text">#182332</color>
+    <color name="muted">#485c74</color>
+    <color name="primary">#1e50a2</color>
+    <color name="on_primary">#ffffff</color>
+    <color name="container">#e1eaff</color>
+    <color name="border">#d9dee7</color>
+    <color name="error">#bc002d</color>
+    <color name="error_container">#ffe3e1</color>
+    <color name="good">#0f7a55</color>
+    <color name="warning">#7a4f00</color>
+    <color name="warning_container">#fff1d6</color>
+</resources>

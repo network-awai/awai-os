@@ -9,11 +9,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 import time
 import unittest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import create_publisher_keys  # noqa: E402
 import signer_check  # noqa: E402
 
 OS_ROLES = "platform,agent-access,com.android.adbd.payload"
@@ -22,6 +24,14 @@ SECRET = re.compile(rb"PRIVATE KEY|MII[A-Za-z0-9+/]{60}")
 
 def tool(name, *args, env=None):
     return subprocess.run([sys.executable, HERE / name, *map(str, args)], capture_output=True, env={**os.environ, **(env or {})}, timeout=120)
+
+
+def before_the_publisher_keys(table):
+    for app, (_, name) in create_publisher_keys.APPS.items():
+        table["publishers"].pop(f"publisher-{app}", None)
+        for target in table["targets"].values():
+            target["presigned"].pop(f"AwaiStandard{name}.apk", None)
+    return table
 
 
 @unittest.skipUnless(shutil.which("openssl"), "openssl is required")
@@ -33,6 +43,9 @@ class Rehearsal(unittest.TestCase):
         cls.base = Path(base.name)
         made = tool("rehearsal.py", cls.base / "fresh", "--os-roles", OS_ROLES)
         assert made.returncode == 0, made.stderr
+        # The tests start before the keys of these apps exist, also when roles.json has them.
+        roles = cls.base / "fresh/roles.json"
+        roles.write_text(json.dumps(before_the_publisher_keys(json.loads(roles.read_text()))))
         shutil.copytree(cls.base / "fresh", cls.base / "full")
         (cls.base / "full/public").mkdir()
         made = tool("create_target_keys.py", "--target", "vm-arm64", "--out", cls.base / "full/public", "--rehearsal", cls.base / "full", "--delegated-copy")
@@ -195,10 +208,8 @@ class Session(Rehearsal):
         self.assertNotRegex(log.encode(), SECRET)
         self.assertFalse(self.socket.exists())
 
-    def test_an_app_gets_the_signature_of_its_publisher_on_this_mac_only(self):
-        tools, apk = self.base / "sdk", self.base / "app.apk"
+    def apksigner(self, tools):
         tools.mkdir()
-        badging = "package: name='{}' versionCode='1000' versionName='1'\n{}"
         # Stand-ins: apksigner copies the APK and names the certificate, if the key on the pipe belongs to it.
         (tools / "apksigner").write_text("""#!/usr/bin/env python3
 import hashlib, pathlib, subprocess, sys
@@ -212,9 +223,14 @@ else:
     data = open(a[-1], "rb").read()
     print("Signer #1 certificate SHA-256 digest:", data[-64:].decode()) if b"SIGNED" in data else sys.exit(1)
 """)
+        (tools / "apksigner").chmod(0o700)
+
+    def test_an_app_gets_the_signature_of_its_publisher_on_this_mac_only(self):
+        tools, apk = self.base / "sdk", self.base / "app.apk"
+        self.apksigner(tools)
+        badging = "package: name='{}' versionCode='1000' versionName='1'\n{}"
         (tools / "aapt2").write_text(f"#!{sys.executable}\nprint(open({str(self.base / 'badging')!r}).read())\n")
-        for name in ("apksigner", "aapt2"):
-            (tools / name).chmod(0o700)
+        (tools / "aapt2").chmod(0o700)
         apk.write_bytes(b"an unsigned app")
         self.serve(self.base / "full", "--scopes", "ota,apps")
         self.connect()
@@ -228,12 +244,14 @@ else:
             self.assertIn(message, refused.stderr)
         self.assertFalse((self.base / "x.apk").exists())
         table = json.loads((self.dir / "roles.json").read_text())["publishers"]
-        for package, role in (("network.awai.drive", "publisher-drive"), ("network.itonami.dougaka", "publisher-murakumo-ipc")):
+        ipc = ["network.awai.murakumo", "network.awai.murakumo.net", "network.itonami.app", "network.itonami.dougaka"]
+        self.assertEqual(json.loads((Path(__file__).parent / "roles.json").read_text())["publishers"]["publisher-murakumo-ipc"]["packages"], ipc)
+        for package, role in (("network.awai.drive", "publisher-drive"), *((p, "publisher-murakumo-ipc") for p in ipc)):
             (self.base / "badging").write_text(badging.format(package, ""))
-            done = sign(f"{role}.apk")
+            done = sign(f"{package}.apk")
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(json.loads(done.stdout)["signerSha256"], table[role]["sha256"])
-        signed = self.base / "publisher-drive.apk"
+        signed = self.base / "network.awai.drive.apk"
         self.assertIn(b"already carries a signature", sign("y.apk", hashlib.sha256(signed.read_bytes()).hexdigest(), signed).stderr)
         # A test build carries the public AOSP test key: its signature is replaced.
         signed.write_bytes(b"a test build" + b"SIGNED" + signer_check.AOSP_TEST_KEY.encode())
@@ -242,6 +260,57 @@ else:
         self.end()
         self.assertNotRegex(self.log.read_bytes(), SECRET)
         self.quiet(done)
+
+    def test_a_repository_gets_an_entry_jar_for_its_one_index_and_nothing_else(self):
+        tools, repo = self.base / "sdk-index", self.base / "repo"
+        self.apksigner(tools)
+        repo.mkdir()
+        role = json.loads((self.base / "full/roles.json").read_text())["index"]["fdroid-repository"]
+        def write(address=role["repository"], **changes):
+            data = json.dumps({"repo": {"address": address, "timestamp": 5}, "packages": {}}).encode()
+            (repo / "index-v2.json").write_bytes(data)
+            index = {"name": "/index-v2.json", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+            (repo / "entry.json").write_text(json.dumps({"timestamp": 5, "version": 30000, "index": {**index, **changes.pop("index", {})}, "diffs": {}, **changes}))
+        self.serve(self.base / "full", "--target", "7735hs", "--scopes", "index")
+        self.connect()
+        # `fdroid update --nosign` needs the certificate, which is public.
+        certificate = bytes.fromhex(json.loads(self.log.read_text().splitlines()[0])["certificates"]["fdroid-repository"])
+        self.assertEqual(hashlib.sha256(certificate).hexdigest(), role["sha256"])
+        (repo / "hash").write_bytes(b"x" * 32)
+        self.assertIn(b"unknown role", self.ask("payload", "fdroid-repository", "-in", repo / "hash", "-out", repo / "none").stderr)
+        def sign(out="entry.jar", digest=None, source="index-v2.json"):
+            return tool("signing_agent.py", "index", "--session", self.session, tools / "apksigner", repo / source, digest or hashlib.sha256((repo / source).read_bytes()).hexdigest(), repo / out)
+        write()
+        self.assertIn(b"stated SHA-256", sign(digest="0" * 64).stderr)
+        self.assertIn(b"not index-v2.json", sign(source="entry.json").stderr)
+        self.assertIn(b"not a new entry.jar", sign("app.apk").stderr)
+        for wrong in ({"index": {"name": "/other.json"}}, {"index": {"sha256": "0" * 64}}, {"index": {"size": 1}}, {"diffs": {"4": {}}}):
+            write(**wrong)
+            self.assertIn(b"points to another index", sign().stderr)
+        for wrong in ({"address": "https://example.org/repo"}, {"timestamp": 6}):
+            write(**wrong)
+            self.assertIn(b"another repository or of another time", sign().stderr)
+        self.assertFalse((repo / "entry.jar").exists())
+        write()
+        done = sign()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout)["signerSha256"], role["sha256"])
+        with zipfile.ZipFile(repo / "entry.jar") as jar:
+            self.assertEqual({n: jar.read(n) for n in jar.namelist()}, {"entry.json": (repo / "entry.json").read_bytes()})
+        self.assertIn(b"not a new entry.jar", sign().stderr)
+        self.end()
+        self.assertNotRegex(self.log.read_bytes(), SECRET)
+
+    def test_a_repository_key_with_another_certificate_is_refused(self):
+        directory = self.base / "other-index"
+        shutil.copytree(self.base / "full", directory)
+        table = json.loads((directory / "roles.json").read_text())
+        table["index"]["fdroid-repository"]["sha256"] = "0" * 64
+        (directory / "roles.json").write_text(json.dumps(table))
+        self.serve(directory, "--target", "7735hs", "--scopes", "index")
+        out, error = self.agent.communicate(timeout=60)
+        self.assertIn(b"fdroid-repository: the certificate in 1Password is not the pinned one", error)
+        self.assertNotRegex(out + error, SECRET)
 
     def test_the_build_host_is_connected_only_on_request(self):
         self.serve(self.base / "full")
@@ -277,7 +346,7 @@ else:
             index = self.index(directory)
             ids = {i["title"]: i["id"] for i in index["items"] if i["vault"] == "Private"}
             shutil.copy(directory / "vault" / ids["Awai OS VM arm64 OTA v1 REHEARSAL"], directory / "vault" / ids["Awai OS VM arm64 Production AVB v1 REHEARSAL"])
-        self.assertIn("'avb' does not match its pinned public key", self.refused(swap))
+        self.assertIn("avb: the key in 1Password does not match its pinned public key", self.refused(swap))
 
     def test_a_missing_item_stops_before_a_key_is_read(self):
         def drop(directory):
@@ -299,24 +368,81 @@ else:
         done = tool("signing_agent.py", "titles", "--target", "vm-arm64", "--rehearsal", self.base / "full")
         self.assertEqual(json.loads(done.stdout)["missing"], [])
 
-    def test_a_role_without_a_recorded_title_is_found_by_the_pattern_of_the_pc_items(self):
+    def match(self, roles, titles):
         import signing_agent
-        item = lambda kind, name: f"Awai OS Production Signing {kind} — {name} (2026-11-28)"
-        titles = [item(k, n) for n in ("com.android.adbd", "com.android.adbd payload", "media") for k in ("Keystore", "Password")] + [item("Keystore", "nfc")]
-        vault = type("V", (), {"titles": lambda self, where: {t: ("item", "vault") for t in titles}})()
-        os_role = {"scope": "os", "title": None, "passwordTitle": None}
-        items, missing, _ = signing_agent.match_titles({n: os_role for n in ("com.android.adbd", "com.android.adbd.payload", "nfc", "shared")} | {"ota": {"scope": "ota", "title": None}}, vault)
-        self.assertEqual({n: i[0] for n, i in items.items()}, {"com.android.adbd": titles[0], "com.android.adbd.payload": titles[2]})
-        self.assertEqual(missing, ["nfc", "ota", "shared"])  # no password, never by pattern, no item
+        return signing_agent.match_titles(roles, type("V", (), {"titles": lambda self, where: {t: (t, where) for t in titles}})())
 
-    def test_the_items_of_a_publisher_are_found_by_its_name(self):
+    def os_role(self, name, kind="certificate"):
+        import base64
+        role = json.loads((HERE / "roles.json").read_text())["os"][name]
+        return {**role, "public": base64.b64decode(role["public"])}
+
+    def test_an_os_role_is_found_by_the_name_in_its_pinned_certificate(self):
+        item = lambda kind, name: f"Awai OS Production Signing {kind} — {name} (2020-01-01)"
+        both = lambda name: [item(k, name) for k in ("Keystore", "Password")]
+        long = "com-android-hardware-biometrics-fingerprint-virtual"
+        names = {"com.android.adbd": "apex-container-com-android-adbd", "com.android.adbd.payload": "apex-payload-com-android-adbd",
+                 "com.android.wifi.resources": "apk-servicewifiresources", "testkey-apex": "apex-container-com-android-ondevicepersonalization",
+                 "com.android.hardware": f"apex-container-{long}", "com.android.hardware.payload": f"apex-payload-{long}"}
+        titles = [t for n in names.values() for t in both(n)] + [item("Keystore", "nfc")]
+        roles = {n: self.os_role(n) for n in (*names, "nfc", "shared")} | {"ota": {"scope": "ota", "kind": "certificate", "title": None}}
+        roles["nfc"]["title"] = None
+        items, missing, _ = self.match(roles, titles)
+        self.assertEqual({n: i[0] for n, i in items.items()}, {n: item("Keystore", v) for n, v in names.items()})
+        self.assertEqual(missing, ["nfc", "ota", "shared"])  # no password, never by name, no item
+
+    def test_the_item_of_a_publisher_is_found_by_its_name(self):
+        role = lambda name: {"scope": "apps", "kind": "certificate", "title": None, "passwordTitle": None, "publisher": name}
+        note = "Awai Android Publisher — Murakumo IPC"
+        store = [f"Awai OS Production Signing {k} — Store APK Release (2020-01-01)" for k in ("Keystore", "Password")]
+        other = ["Awai OS Production Signing Keystore — Store Catalog (2020-01-01)", "Awai Android Publisher — network.awai.drive.old"]
+        items, missing, _ = self.match({"ipc": role("Murakumo IPC"), "store": role("Store"), "drive": role("network.awai.drive")}, [note, *store, *other])
+        self.assertEqual(items, {"ipc": (note, (note, "Private"), "android-publisher.p12"), "store": (store[0], (store[1], "Private"), None)})
+        self.assertEqual(missing, ["drive"])
+
+    def test_two_items_that_could_be_meant_are_no_item(self):
+        titles = [f"Awai OS Production Signing {k} — apex-container-com-android-adbd (2020-01-{d})" for k in ("Keystore", "Password") for d in (27, 28)]
+        self.assertEqual(self.match({"com.android.adbd": self.os_role("com.android.adbd")}, titles)[1], ["com.android.adbd"])
+
+    def test_the_forms_and_names_of_the_real_items(self):
+        """A vault in which the items have the names of a real run: every role finds its item, and every key opens and is the pinned one."""
+        base = self.base / "names"
+        base.mkdir()
+        table, titles = json.loads((HERE / "roles.json").read_text()), []
+        for name in ("apex-container-com-android-adbd", "apex-payload-com-android-adbd", "Store APK Release", "Store Catalog"):
+            titles += [f"Awai OS Production Signing {k} — {name} (2020-01-01)" for k in ("Keystore", "Password")]
+        titles += [f"Awai Android Publisher — {r['publisher']}" for r in table["publishers"].values() if r["publisher"] != "Store"]
+        (base / "titles.json").write_text(json.dumps({"matched": {}, "missing": [], "otherSigningTitles": titles}))
+        made = tool("rehearsal.py", base / "vault", "--os-roles", "com.android.adbd,com.android.adbd.payload,platform", "--names", base / "titles.json")
+        self.assertEqual(made.returncode, 0, made.stderr)
+        done = tool("signing_agent.py", "titles", "--target", "7735hs", "--rehearsal", base / "vault")
+        self.assertEqual(json.loads(done.stdout)["missing"], [])
         import signing_agent
-        titles = [f"Awai Android Publisher — {n}" for n in ("Murakumo IPC", "Murakumo IPC password", "network.awai.drive")]
-        vault = type("V", (), {"titles": lambda self, where: {t: ("item", "vault") for t in titles}})()
-        role = lambda name: {"scope": "apps", "title": None, "passwordTitle": None, "publisher": name}
-        items, missing, _ = signing_agent.match_titles({"ipc": role("Murakumo IPC"), "drive": role("network.awai.drive")}, vault)
-        self.assertEqual({n: i[0] for n, i in items.items()}, {"ipc": titles[0]})
-        self.assertEqual(missing, ["drive"])  # one item only: the title goes into roles.json by hand
+        import vault
+        _, roles = signing_agent.load_roles("7735hs", base / "vault")
+        box = vault.Vault(base / "vault")
+        for name, item in signing_agent.match_titles(roles, box)[0].items():
+            role = roles[name]
+            if role["kind"] == "keystore":
+                key, certificate = box.keystore(*item[1:])
+                self.assertEqual((vault.sha(certificate), vault.public_of(key, name)), (role["sha256"], vault.public_of_certificate(certificate)))
+                continue
+            pinned = role["public"] if role["kind"] == "public-key" else vault.public_of_certificate(role["public"])
+            self.assertEqual(vault.public_of(box.key("Private", *item), name), pinned, name)
+
+    def test_a_missing_attachment_names_the_role_and_what_the_item_has_but_no_value(self):
+        import signing_agent
+        import vault
+        item = ("0123456789abcdef", "Private")
+        box = self.base / "attachment/vault"
+        box.mkdir(parents=True)
+        shutil.copy(self.base / "fresh/op", box.parent / "op")
+        (box / "index.json").write_text(json.dumps({"calls": {}, "items": []}))
+        (box / item[0]).write_bytes(b"the-password")
+        (box / f"{item[0]}.other.p12").write_bytes(b"the-keystore")
+        with self.assertRaises(vault.Refused) as refused:
+            vault.Vault(box.parent).key("Private", "note", item, signing_agent.PUBLISHER_FILE)
+        self.assertEqual(str(refused.exception), "its item has no 'android-publisher.p12'. It has the attachments ['other.p12'] and the fields ['password'].")
 
 
 class SignArchive(unittest.TestCase):
@@ -337,6 +463,7 @@ class SignArchive(unittest.TestCase):
         from unittest import mock
         import read_signers
         signing = self.signing()
+        signing.roles.target["presigned"].pop("AwaiStandardYomiage.apk", None)
         signers = {"AwaiStandardDrive.apk": signing.roles.target["presigned"]["AwaiStandardDrive.apk"], "AwaiStandardYomiage.apk": signer_check.AOSP_TEST_KEY, "Other.apk": signer_check.AOSP_TEST_KEY}
         def archive(names):
             made = io.BytesIO()
@@ -347,6 +474,11 @@ class SignArchive(unittest.TestCase):
             return zipfile.ZipFile(made)
         with mock.patch.object(read_signers.Reader, "package", lambda self, data: {"cert": data.decode()}):
             signing.publishers(archive(["AwaiStandardDrive.apk", "Other.apk"]))
+            with mock.patch.object(signer_check, "is_placeholder", lambda data: True):
+                with self.assertRaisesRegex(SystemExit, "AwaiStandardDrive.apk is a placeholder"):
+                    signing.publishers(archive(["AwaiStandardDrive.apk"]))
+                signing.table = {**signing.table, "source": "REHEARSAL: throw-away keys"}
+                signing.publishers(archive(["AwaiStandardDrive.apk"]))
             with self.assertRaisesRegex(SystemExit, "Nothing was signed. AwaiStandardYomiage.apk has AOSP test key, the table names no signer.$"):
                 signing.publishers(archive(signers))
 
@@ -422,6 +554,37 @@ class SignerCheck(unittest.TestCase):
         with self.assertRaises(SystemExit):
             signer_check.public({**self.reading(), "apex": {}}, public, archive)
 
+    def test_the_keys_of_two_products_never_meet(self):
+        """AWAI-4953: both products are signed in one sitting, so an arm64 key in a PC image, and the reverse, has to be found by its own name."""
+        import copy
+        table = copy.deepcopy(self.table)
+        pc, vm = table["targets"]["7735hs"]["roles"], table["targets"]["vm-arm64"]["roles"]
+        stand_in = {"ota": table["os"]["shared"], "avb": table["os"]["com.android.wifi.payload"], "uefi-db": table["os"]["com.android.wifi"]}
+        for name, role in vm.items():
+            role.update({k: stand_in[name][k] for k in ("sha256", "public")})
+        avb = signer_check.sha(signer_check.avb_public_key(base64.b64decode(vm["avb"]["public"])))
+        for change, text in ((lambda r: r["otacerts"].update({"VENDOR/otacerts.zip": [vm["ota"]["sha256"]]}), "The image holds the ota key of vm-arm64"),
+                             (lambda r: r["avb"]["vbmeta"].update(key=avb), "The image holds the avb key of vm-arm64")):
+            reading = self.reading()
+            self.assertEqual(signer_check.check(reading, table, "7735hs")["problems"], [])
+            change(reading)
+            self.assertIn(text, signer_check.check(reading, table, "7735hs")["problems"])
+            self.assertFalse(signer_check.check(reading, table, "7735hs")["ok"])
+        self.assertEqual(signer_check.of_other_products(table, "vm-arm64", [pc["avb"]["sha256"], vm["avb"]["sha256"], table["os"]["platform"]["sha256"]]), ["the avb key of 7735hs"])
+        vm["ota"].update({k: pc["ota"][k] for k in ("sha256", "public")})
+        with self.assertRaisesRegex(SystemExit, "the same key"):
+            signer_check.Roles(table, "vm-arm64")
+
+    def test_every_publisher_and_both_images_name_the_same_signer(self):
+        products = json.loads((HERE.parents[1] / "desktop/products.json").read_text())
+        module = {a["package"]: a["module"] + ".apk" for a in products["apps"]}
+        table = json.loads((HERE / "roles.json").read_text())
+        rows = [(p, r["sha256"]) for r in table["publishers"].values() for p in r["packages"]]
+        self.assertEqual(len(rows), len({p for p, _ in rows}), "a package with two publishers")
+        for package, signer in rows:
+            for name, target in table["targets"].items():
+                self.assertEqual(target["presigned"].get(module[package]), signer, f"{package} in {name}")
+
     def test_two_images(self):
         roles, a, b = signer_check.Roles(self.table, "7735hs"), self.reading(), self.reading()
         b["apk"]["SYSTEM/app/New/New.apk"] = b["apk"]["SYSTEM/app/X/X.apk"]
@@ -429,6 +592,17 @@ class SignerCheck(unittest.TestCase):
         self.assertEqual((result["ok"], result["common"], result["onlyB"]), (True, 5, {"SYSTEM/app/New/New.apk": "releasekey"}))
         b["apk"]["SYSTEM/app/X/X.apk"] = b["apk"]["SYSTEM/framework/framework-res.apk"]
         self.assertEqual(signer_check.compare(a, roles, b, roles, False)["different"], {"SYSTEM/app/X/X.apk": ["releasekey 614bd915", "platform f4387023"]})
+
+    def test_relay_command_uses_non_root_gad_without_runuser(self):
+        import signing_agent
+        self.assertEqual(signing_agent.HOST, "gad@gad")
+        agent = object.__new__(signing_agent.Agent)
+        agent.args = type("Args", (), {"local_relay": None, "session": "sess-1"})()
+        cmd = agent.relay_command()
+        self.assertIn("gad@gad", cmd)
+        self.assertNotIn("root@", " ".join(cmd))
+        self.assertNotIn("runuser", " ".join(cmd))
+        self.assertIn("~/.awai-signing/sess-1.sock", cmd[-1])
 
 
 if __name__ == "__main__":

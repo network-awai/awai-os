@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { MAX_STARTS, firstOf, leftAlone, locked, pass, queueOf, resultOf, type Pull, type World } from "./awai-pr-check-agent.mts";
-import { MARKER, changedLines, comment, harmless, isVerdict, mask, question, readAnswer, readableDiff } from "./awai-pr-check-text.mts";
+import { MARKER, changedLines, comment, harmless, likelyLine, isVerdict, mask, question, readAnswer, readableDiff } from "./awai-pr-check-text.mts";
 
 const REPO = "cloud-itonami/itonami", SHA = "a".repeat(39) + "1", NEW = "b".repeat(39) + "2";
 const DIFF = `diff --git a/src/sum.ts b/src/sum.ts
@@ -84,6 +84,37 @@ test("one check after the other, and none before those of others that wait", asy
   assert.equal(log.started.length, 1, "no answer of the check machine: nothing is started");
   await pass({ ...w, queue: () => ({ tickets: [{ repo: REPO, runId: `rci-${SHA.slice(0, 12)}-web-1`, state: "running", alive: true }], freeGiB: 40 }) }, [REPO], true);
   assert.equal(log.started[1]![2], `${REPO}#8`, "a commit whose check somebody else runs is passed over");
+});
+
+test("when others always wait, the next one queues behind them after 30 minutes without a turn", async (t) => {
+  const two = [pull(), pull({ number: 8, head: { sha: NEW, repo: { full_name: REPO } } })];
+  const { w, log, ends } = world(t, { pulls: two });
+  const busy: World = { ...w, queue: () => ({ tickets: [{ repo: "a/b", runId: "rci-x", state: "waiting", alive: true }], freeGiB: 40 }) };
+  const after = async (minutes: number, by = busy) => { log.clock += minutes * 60_000; return pass(by, [REPO], true); };
+  await after(0);
+  await after(20);
+  await after(9, { ...w, queue: () => null }); // no answer is not "nobody waits"
+  assert.equal(log.started.length, 0);
+  // Less than 35 GiB, or an Android build that goes first, still holds it back.
+  await after(1, { ...w, queue: () => ({ tickets: busy.queue()!.tickets, freeGiB: 34 }) });
+  await after(0, { ...w, queue: () => ({ ...busy.queue()!, first: "AWAI-4951" }) });
+  assert.equal(log.started.length, 0);
+  assert.match((await after(0)).notes[0]!, /started nothing for 30 minutes/);
+  assert.equal(log.started.length, 1);
+  // The next one has its own 30 minutes, and waits for the end of this one.
+  await after(5);
+  ends(JSON.stringify({ sha: SHA, results: [{ job: "web", state: "success" }] }));
+  await after(25);
+  assert.equal(log.started.length, 1);
+  await after(5);
+  assert.equal(log.started.length, 2);
+  // Nobody waits in between: the time begins again.
+  ends(JSON.stringify({ sha: NEW, results: [{ job: "web", state: "success" }] }));
+  await after(5);
+  await after(5, w);
+  assert.equal(existsSync(join(w.dir, "turn.json")), false);
+  writeFileSync(join(w.dir, "turn.json"), JSON.stringify({ since: "2099-01-01T00:00:00Z" }));
+  assert.match((await after(0)).notes[0]!, /nothing is started before them/, "a time that cannot be does not count");
 });
 
 test("nothing new under 35 GiB of free disk, or when the free disk is not known", async (t) => {
@@ -315,4 +346,58 @@ test("generated files do not take the room of the hand-written ones", () => {
   const r = readableDiff(changedLines(big));
   assert.equal(r.left, 1);
   assert.doesNotMatch(r.text, /pnpm-lock/);
+});
+
+test("a line that only counts tests is not named as the failing line", () => {
+  const tail = [" FAIL  src/test/a.test.ts > binds every dot", "Error: Command failed: node scripts/validate.mts --check", '  "ok": false,', "      Tests  3 failed | 1863 passed (1866)", "   Duration  104.85s"].join("\n");
+  assert.equal(likelyLine(tail), "Error: Command failed: node scripts/validate.mts --check");
+  const files = changedLines(DIFF), red = [{ job: "web", step: "test", tail }];
+  const said = (line: string) => readAnswer(JSON.stringify({ checks: [{ name: "web", line, reason: "A family has no dots." }], places: [] }), red, files)!.checks[0]!.line;
+  assert.equal(said("Tests  3 failed | 1863 passed (1866)"), "Error: Command failed: node scripts/validate.mts --check");
+  assert.equal(said('"ok": false,'), '"ok": false,');
+  assert.equal(likelyLine("# tests 4\n# fail 1\nnot ok 2 - adds"), "not ok 2 - adds");
+  assert.equal(likelyLine("src/a.ts(4,1): error TS2339: no kind\n ELIFECYCLE  Command failed with exit code 2."), "src/a.ts(4,1): error TS2339: no kind");
+  const panic = "thread 'answer_cli_limits_tests::x' (71) panicked at src/answer_cli_limits_tests.rs:68:5:";
+  assert.equal(likelyLine([panic, "assertion `left == right` failed", "test result: FAILED. 900 passed; 1 failed; 0 ignored", "error: test failed, to rerun pass `--lib`"].join("\n")), panic);
+  for (const end of ["error: could not compile `x` (lib) due to 1 previous error", "error: aborting due to 2 previous errors", "Error: Command failed with exit code 1"]) {
+    assert.equal(likelyLine(`TypeError: x is not a function\n    at a.mts:1:1\n${end}`), "TypeError: x is not a function");
+    assert.equal(likelyLine(`error[E0063]: missing field\n${end}`), "error[E0063]: missing field");
+  }
+  assert.equal(likelyLine("not ok 3 - x\nAssertionError [ERR_ASSERTION]: a != b\n# fail 1"), "AssertionError [ERR_ASSERTION]: a != b");
+  assert.equal(likelyLine("Error: 404 Not Found\n# fail 1"), "Error: 404 Not Found");
+  assert.equal(likelyLine("test result: FAILED. 1 passed; 1 failed;"), "test result: FAILED. 1 passed; 1 failed;");
+});
+
+test("the generated ontology does not go to the model", () => {
+  const r = readableDiff(changedLines(DIFF.replaceAll("src/sum.ts", "ontology/ontology.json") + DIFF));
+  assert.equal(r.left, 1);
+  assert.doesNotMatch(r.text, /ontology\.json/);
+});
+
+test("seven red checks are all read, and their logs share the room", () => {
+  const red = Array.from({ length: 7 }, (_, i) => ({ job: `job-${i}`, step: "test", tail: `${"word ".repeat(2_000)}\nError: cause ${i}` })), files = changedLines(DIFF);
+  const asked = question("t", red, files)[1]!.content;
+  for (const [i] of red.entries()) assert.match(asked, new RegExp(`Error: cause ${i}`));
+  assert.ok(asked.length < 45_000, String(asked.length));
+  const answer = JSON.stringify({ checks: red.map((c) => ({ name: c.job, line: "x", reason: `It is ${c.job}.` })), places: [] });
+  assert.equal(readAnswer(answer, red, files)!.checks.length, 7);
+});
+
+test("a value whose name was cut off does not reach the model", () => {
+  const files = changedLines(DIFF), value = "plum-river-seven", line = `${["to", "ken"].join("")}=${value}`, end = "Error: the cause";
+  const sent = (tail: string, checks: number) => question("t", Array.from({ length: checks }, (_, i) => ({ job: `job-${i}`, step: null, tail })), files)[1]!.content;
+  // cut here: 7 checks have 5,714 characters each, and the cut falls behind the name
+  const room = Math.floor(40_000 / 7);
+  for (let into = 1; into <= line.length; into++) {
+    const rest = "a\n".repeat(room).slice(0, room - (line.length - into) - 1 - end.length - 1);
+    const asked = sent(`start\n${line}\n${rest}\n${end}`, 7);
+    assert.match(asked, /Error: the cause/);
+    assert.doesNotMatch(asked, /plum|river|seven/, `cut at ${into}`);
+  }
+  // cut on gad: the text begins in the middle of the value
+  const asked = sent(`river-seven\n${"a\n".repeat(3_990)}${end}`, 1);
+  assert.match(asked, /Error: the cause/);
+  assert.doesNotMatch(asked, /river|seven/);
+  const half = `river-seven Error: x\n${"a\n".repeat(3_990)}`;
+  assert.doesNotMatch(readAnswer(JSON.stringify({ checks: [{ name: "job", line: "river-seven Error: x", reason: "It is x." }], places: [] }), [{ job: "job", step: null, tail: half }], files)!.checks[0]!.line ?? "", /river|seven/);
 });

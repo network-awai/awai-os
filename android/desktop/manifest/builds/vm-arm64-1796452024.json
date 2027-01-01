@@ -1,0 +1,430 @@
+{
+  "schema": "awai.build-source.v1",
+  "target": "vm-arm64",
+  "build": "1796452024",
+  "awaiOs": "6264a2568f1f45b9b0df37337549094304bd4bfd",
+  "targetFilesSha256": "1d3284ec908f14fdb96da48b4b7450a1c0030fd1945d6cf173005c374c03de84",
+  "inputsSha256": "82a253f749aa48ace4f6763fbe1388bb70d02995c4b91ca884ee473dea80f7a6",
+  "evidence": "docs/evidence/awai-4953-one-sitting-20261231",
+  "derived": {
+    "from": "1796452014",
+    "referenceSha256": "12a89737e531904ba3751464e2691b119b959a5c818d7ea78179f81433774c70",
+    "equal": 13503,
+    "inputs": [
+      {
+        "input": "android/desktop/mainline-generic/ab/board-inputs.mk",
+        "was": "aa27627ccfde5f71f2917269bc744e879f1f799c",
+        "is": "adfa24eee71e025c93f91075dfec2757ede9bc3c",
+        "image": null,
+        "why": "The added kernel flags are for a build in /srv/awai only. This one was made at another path, so its kernel is that of the full build, and the comparison finds it equal."
+      },
+      {
+        "input": "android/desktop/mainline-generic/ab/sepolicy/service_contexts",
+        "was": "ec6c114cad0028777e2598b1ef5e8d1f762c5504",
+        "is": "9af953332d78a2aa96ff4530b5b49f8e9de7550c",
+        "image": "VENDOR/etc/selinux/vendor_service_contexts",
+        "why": "A second line for mapper/fb is gone. The label comes from device/mainline/common, as before, so the entries of the image are the same."
+      },
+      {
+        "input": "android/desktop/pc-ab-device/osdk/vm-arm64-actions.mts#APP_LAYER_BODY",
+        "was": "none",
+        "is": "d7504a311e49f75bbebbc895d8186642c1749d4d1f040d48bb603d061fcea507",
+        "image": "META/apkcerts.txt",
+        "why": "It adds the apps that the full build does not have yet. Its entry for an app is the text that stage-standard-apps.py writes, so a full build of this commit installs them the same way."
+      }
+    ],
+    "differences": [
+      {
+        "path": "SYSTEM/product/app/AwaiStandardNyuryoku/AwaiStandardNyuryoku.apk",
+        "causes": [
+          {
+            "cause": "only in this image",
+            "shown": []
+          }
+        ],
+        "sha256": "d6ab0e664e42d4cd9ddac74b169c2af340832e0ea180c4068c510893ec8c2bac"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardTalkback/AwaiStandardTalkback.apk",
+        "causes": [
+          {
+            "cause": "only in this image",
+            "shown": []
+          }
+        ],
+        "sha256": "e0c629613dc2048c5ec4191d2067b3fc3ed6b252a96678234d832b9613977561"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardYomiage/AwaiStandardYomiage.apk",
+        "causes": [
+          {
+            "cause": "only in this image",
+            "shown": []
+          }
+        ],
+        "sha256": "4f0c92f537d80cdcd4f0be555ffdae27919256e7bb29285deefc5ed511c9bbb3"
+      },
+      {
+        "path": "META/apkcerts.txt",
+        "causes": [
+          {
+            "cause": "list of files or projects",
+            "shown": [
+              "3 apps in one list only"
+            ]
+          }
+        ],
+        "lines": [
+          "+ name=\"AwaiStandardNyuryoku.apk\" certificate=\"PRESIGNED\" private_key=\"\" partition=\"system\"",
+          "+ name=\"AwaiStandardTalkback.apk\" certificate=\"PRESIGNED\" private_key=\"\" partition=\"system\"",
+          "+ name=\"AwaiStandardYomiage.apk\" certificate=\"PRESIGNED\" private_key=\"\" partition=\"system\""
+        ]
+      },
+      {
+        "path": "META/care_map.pb",
+        "causes": [
+          {
+            "cause": "made from other files compared here",
+            "shown": [
+              "block ranges of the partition images, fingerprints"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "META/filesystem_config.txt",
+        "causes": [
+          {
+            "cause": "list of files or projects",
+            "shown": [
+              "0 paths gone, 6 new, none with another owner or mode"
+            ]
+          }
+        ],
+        "lines": [
+          "+ system/product/app/AwaiStandardNyuryoku 0 0 755 capabilities=0x0",
+          "+ system/product/app/AwaiStandardNyuryoku/AwaiStandardNyuryoku.apk 0 0 644 capabilities=0x0",
+          "+ system/product/app/AwaiStandardTalkback 0 0 755 capabilities=0x0",
+          "+ system/product/app/AwaiStandardTalkback/AwaiStandardTalkback.apk 0 0 644 capabilities=0x0",
+          "+ system/product/app/AwaiStandardYomiage 0 0 755 capabilities=0x0",
+          "+ system/product/app/AwaiStandardYomiage/AwaiStandardYomiage.apk 0 0 644 capabilities=0x0"
+        ]
+      },
+      {
+        "path": "META/vbmeta_digest.txt",
+        "causes": [
+          {
+            "cause": "made from other files compared here",
+            "shown": [
+              "a digest"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "SYSTEM/build.prop",
+        "causes": [
+          {
+            "cause": "source difference",
+            "shown": [
+              "- ro.build.host=gad",
+              "- ro.build.user=gad",
+              "+ ro.build.host=build",
+              "+ ro.build.user=awai"
+            ]
+          },
+          {
+            "cause": "build number or date",
+            "shown": [
+              "ro.build.date",
+              "ro.build.date.utc",
+              "ro.build.description",
+              "ro.build.fingerprint",
+              "ro.build.uuid",
+              "ro.build.version.incremental",
+              "ro.system.build.date",
+              "ro.system.build.date.utc",
+              "ro.system.build.fingerprint",
+              "ro.system.build.uuid",
+              "ro.system.build.version.incremental"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiHome/AwaiHome.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "c908f8065755ab3eecb5d751b7320289e0b2fd06271e10d740f139f4ca686fd7"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardBurauza/AwaiStandardBurauza.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "2cc876e91553e9c156d8e6ee1bce35a04ce9f684810c66ebb5b9baeb1d09a11e"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardDougaka/AwaiStandardDougaka.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "255a60d0d51b0bfb4e15f68031493fdfce40cbeae80eb4b80c718a36db721d44"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardDrive/AwaiStandardDrive.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "8696f0accbbec4eb29bc6b4284a106e999aa8999dad8273613b290e9674c5e5e"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardItonami/AwaiStandardItonami.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "4b2e506d5ab1af37c8f311d4119de229f3a5187e7d7aa5f231844f1ee530094b"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardItonamiStore/AwaiStandardItonamiStore.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "2e6facbdd4673dfabb050a04f15e874c7c0518877823f8421166b812ba2b5eee"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardKagitaba/AwaiStandardKagitaba.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "3774dc452a94bd22253e9df199a25da6519c522f61a4d2e2bd5945ebe13d181e"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardMurakumo/AwaiStandardMurakumo.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "a8e055be9e79d3f5422c3b64a0da11a90b32a6546a633c7a4ff1d5d4a13fcaed"
+      },
+      {
+        "path": "SYSTEM/product/app/AwaiStandardMurakumoNet/AwaiStandardMurakumoNet.apk",
+        "causes": [
+          {
+            "cause": "another app",
+            "shown": []
+          }
+        ],
+        "sha256": "3142d8d2b4d5d11dd7a94446a9039791a54e2cf69d469ba9e06044b32b1c5ad9"
+      },
+      {
+        "path": "SYSTEM/product/etc/build.prop",
+        "causes": [
+          {
+            "cause": "source difference",
+            "shown": [
+              "- ro.build.host=gad",
+              "- ro.build.user=gad",
+              "+ ro.build.host=build",
+              "+ ro.build.user=awai"
+            ]
+          },
+          {
+            "cause": "build number or date",
+            "shown": [
+              "ro.build.date",
+              "ro.build.date.utc",
+              "ro.build.description",
+              "ro.build.fingerprint",
+              "ro.build.uuid",
+              "ro.build.version.incremental",
+              "ro.lineage.display.version",
+              "ro.lineage.version",
+              "ro.product.build.date",
+              "ro.product.build.date.utc",
+              "ro.product.build.fingerprint",
+              "ro.product.build.uuid",
+              "ro.product.build.version.incremental"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "SYSTEM/system_ext/etc/build.prop",
+        "causes": [
+          {
+            "cause": "build number or date",
+            "shown": [
+              "ro.system_ext.build.date",
+              "ro.system_ext.build.date.utc",
+              "ro.system_ext.build.fingerprint",
+              "ro.system_ext.build.uuid",
+              "ro.system_ext.build.version.incremental"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "SYSTEM_DLKM/etc/build.prop",
+        "causes": [
+          {
+            "cause": "build number or date",
+            "shown": [
+              "ro.system_dlkm.build.date",
+              "ro.system_dlkm.build.date.utc",
+              "ro.system_dlkm.build.fingerprint",
+              "ro.system_dlkm.build.uuid",
+              "ro.system_dlkm.build.version.incremental"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "VENDOR/etc/selinux/vendor_service_contexts",
+        "causes": [
+          {
+            "cause": "order or comments only",
+            "shown": [
+              "the entries are equal"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "VENDOR/odm/etc/build.prop",
+        "causes": [
+          {
+            "cause": "build number or date",
+            "shown": [
+              "ro.odm.build.date",
+              "ro.odm.build.date.utc",
+              "ro.odm.build.fingerprint",
+              "ro.odm.build.uuid",
+              "ro.odm.build.version.incremental"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "VENDOR/odm_dlkm/etc/build.prop",
+        "causes": [
+          {
+            "cause": "build number or date",
+            "shown": [
+              "ro.odm_dlkm.build.date",
+              "ro.odm_dlkm.build.date.utc",
+              "ro.odm_dlkm.build.fingerprint",
+              "ro.odm_dlkm.build.uuid",
+              "ro.odm_dlkm.build.version.incremental"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "VENDOR_DLKM/etc/build.prop",
+        "causes": [
+          {
+            "cause": "build number or date",
+            "shown": [
+              "ro.vendor_dlkm.build.date",
+              "ro.vendor_dlkm.build.date.utc",
+              "ro.vendor_dlkm.build.fingerprint",
+              "ro.vendor_dlkm.build.uuid",
+              "ro.vendor_dlkm.build.version.incremental"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "IMAGES/system.img",
+        "causes": [
+          {
+            "cause": "made from other files compared here",
+            "shown": [
+              "partition image"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "IMAGES/system_dlkm.img",
+        "causes": [
+          {
+            "cause": "made from other files compared here",
+            "shown": [
+              "partition image"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "IMAGES/vbmeta.img",
+        "causes": [
+          {
+            "cause": "made from other files compared here",
+            "shown": [
+              "partition image"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "IMAGES/vendor.img",
+        "causes": [
+          {
+            "cause": "made from other files compared here",
+            "shown": [
+              "partition image"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "IMAGES/vendor_boot.img",
+        "causes": [
+          {
+            "cause": "made from other files compared here",
+            "shown": [
+              "only the AVB footer"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "IMAGES/vendor_dlkm.img",
+        "causes": [
+          {
+            "cause": "made from other files compared here",
+            "shown": [
+              "partition image"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

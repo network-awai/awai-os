@@ -12,6 +12,11 @@ Secure Boot is on: the firmware is a Secure Boot build of AAVMF, and its variabl
                      ["text", "abc"] ["serial", regex, s] (wait for a new line of the serial log) ["forward", host, guest]
                      ["pair", pairing port, connect port, "code"] as shown on this VM's Agent access screen, then
                      ["adb", "shell", "getprop"] on this VM only (output in DIR/adb.log)
+                     ["picture", "/sdcard/Pictures/awai-colours.png"] puts a picture with red, green and blue areas there
+                     ["colours", name] compares this VM's screen, read from outside, with a picture taken inside; the command
+                     fails when red and blue are swapped (AWAI-4861). ["colours", name, "moving"] for a video
+                     ["esc"] fails when the keyboard table of this VM does not make ESCAPE of the Esc key (AWAI-5170).
+                     ["esc", "twice"] also presses it twice on the Agent access screen and fails when adb still answers
   status DIR         process, CPU time and resident memory
   stop DIR           ACPI power button, then waits; refuses to kill a VM that does not stop
   cut DIR            ends QEMU at once, as a power cut (the interrupted-update test)
@@ -24,9 +29,11 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import time
+import zlib
 
 WIDTH, HEIGHT = 1920, 1080
 KEYS = {" ": "spc", "\n": "ret", "-": "minus", ".": "dot", "/": "slash", ",": "comma", "=": "equal", ";": "semicolon"}
@@ -182,6 +189,100 @@ def pair(directory, qmp, pairing, connect, code):
     raise RuntimeError(f"adb did not connect: {answers}")
 
 
+def colour_picture(width=1920, height=1080):
+    """A PNG of eight upright bars: red, green, blue, yellow, cyan, magenta, white, grey."""
+    bars = [(224, 32, 32), (32, 192, 32), (32, 32, 224), (224, 208, 32), (32, 208, 208), (208, 32, 208), (240, 240, 240), (128, 128, 128)]
+    row = b"\0" + b"".join(bytes(bars[x * len(bars) // width]) for x in range(width))
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b""))
+
+
+def read_ppm(data):
+    found = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
+    if not found:
+        raise RuntimeError("QEMU gave no picture")
+    return int(found[1]), int(found[2]), data[found.end():], 3
+
+
+def read_screencap(data):
+    """`screencap` without -p: width, height, format 1 (RGBA_8888), colour space, then the pixels."""
+    width, height, kind = struct.unpack_from("<III", data)
+    if kind != 1 or len(data) != 16 + width * height * 4:
+        raise RuntimeError("unexpected picture from inside the VM")
+    return width, height, data[16:], 4
+
+
+def compare_colours(outside, inside, moving=False, near=4):
+    """Counts the pixels whose red and blue differ clearly: `same` within NEAR on every channel, `swapped` closer to the other order."""
+    (width, height, a, step_a), (width_b, height_b, b, step_b) = outside, inside
+    if (width, height) != (width_b, height_b):
+        raise RuntimeError("the two pictures have different sizes")
+    coloured = same = swapped = looked = 0
+    for y in range(0, height, 3):
+        for x in range(0, width, 3):
+            i, j = (y * width + x) * step_a, (y * width + x) * step_b
+            (r, g, u), (p, q, v) = a[i:i + 3], b[j:j + 3]
+            looked += 1
+            if abs(p - v) < 24:
+                continue
+            coloured += 1
+            same += abs(r - p) <= near and abs(g - q) <= near and abs(u - v) <= near
+            swapped += abs(r - v) + abs(u - p) < abs(r - p) + abs(u - v)
+    result = {"looked": looked, "coloured": coloured, "same": same, "swapped": swapped}
+    # One pixel in a thousand is enough colour to judge. A clock or a cursor may change between the two pictures, a video changes everywhere.
+    result["ok"] = coloured * 1000 >= looked and swapped * 200 <= coloured * (20 if moving else 1) and (moving or same * 100 >= coloured * 99)
+    return result
+
+
+def colours(directory, qmp, name, moving=False):
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,60}", name):
+        raise ValueError("invalid shot name")
+    (directory / "shots").mkdir(exist_ok=True)
+    target = directory / "shots" / f"{name}.ppm"
+    qmp("screendump", filename=str(target))
+    inside = subprocess.run(["adb", "-s", serial_of(directory), "exec-out", "screencap"], capture_output=True, timeout=60, check=True).stdout
+    result = compare_colours(read_ppm(target.read_bytes()), read_screencap(inside), moving)
+    target.unlink()
+    with (directory / "colours.jsonl").open("a") as log:
+        log.write(json.dumps({"name": name, **({"moving": True} if moving else {}), **result}) + "\n")
+    if not result["ok"]:
+        raise RuntimeError(f"colours {name}: {json.dumps(result)}")
+    return f"colours {name}: {json.dumps(result)}"
+
+
+def esc_key(table):
+    """What a keyboard table makes of the Esc key (scan code 1)."""
+    found = re.findall(r"(?m)^key\s+1\s+(\S+)", table)
+    return found[0] if len(found) == 1 else None
+
+
+def esc(directory, qmp, twice=False):
+    device = ["adb", "-s", serial_of(directory), "shell"]
+    shell = lambda command: subprocess.run([*device, command], capture_output=True, text=True, timeout=20)
+    # The first of these files is the one Android takes.
+    table = shell("for d in odm vendor system; do f=/$d/usr/keylayout/Generic.kl; [ -e $f ] && cat $f && break; done").stdout
+    if esc_key(table) != "ESCAPE":
+        raise RuntimeError(f"the Esc key is {esc_key(table)}, not ESCAPE")
+    if not twice:
+        return "esc: ESCAPE"
+    shell("am start -W -n network.awai.agentaccess/.AgentAccessActivity")
+    time.sleep(2)
+    if shell("echo here").stdout.strip() != "here":
+        raise RuntimeError("esc twice: adb did not answer before the key")
+    qmp.key("esc")
+    time.sleep(0.15)
+    qmp.key("esc")
+    time.sleep(4)
+    try:
+        answered = shell("echo here").stdout.strip() == "here"
+    except subprocess.TimeoutExpired:
+        answered = False
+    if answered:
+        raise RuntimeError("esc twice: adb still answers, the access did not end")
+    return "esc: ESCAPE, and twice ends the access"
+
+
 def do(directory, steps):
     qmp, done = Qmp(directory), []
     offset = (directory / "serial.log").stat().st_size
@@ -215,6 +316,14 @@ def do(directory, steps):
             forward(qmp, *args)
         elif name == "pair":
             done.append(pair(directory, qmp, *args))
+        elif name == "picture":
+            source = directory / "colours.png"
+            source.write_bytes(colour_picture())
+            done.append(adb("-s", serial_of(directory), "push", str(source), args[0])[-200:])
+        elif name == "colours":
+            done.append(colours(directory, qmp, args[0], args[1:] == ["moving"]))
+        elif name == "esc":
+            done.append(esc(directory, qmp, args == ["twice"]))
         elif name == "adb":
             output = adb("-s", serial_of(directory), *args)
             with (directory / "adb.log").open("a") as log:

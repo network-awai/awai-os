@@ -13,8 +13,7 @@
 //
 //   node awai-repo-ci.mts plan --pr <org/repo#N> | --repo <org/repo> --sha <sha>
 //   node awai-repo-ci.mts run  --pr <org/repo#N> | --repo <org/repo> --sha <sha> [--execute] [--publish] [--job <id>]
-//     Staging the tarball on gad may take as long as its size needs at 256 KiB/s (at least 300 s);
-//     AWAI_REPO_CI_STAGE_TIMEOUT_SEC=<60..14400> sets it instead.
+//     The commit is brought to gad first; only then does the run ask for a slot, and its place counts from when it was asked for.
 //     Before admission a sweep on gad removes the folders of runs that died (awai-repo-ci-gad.mts).
 //     The run then waits for its turn (--wait-min 0..600, default 120): the shortest job goes first, and whoever waited 25 minutes before that. While it waits it
 //     says on stderr which gate it waits for. The jobs of a repository run side by side, each with a ticket of its own.
@@ -26,7 +25,7 @@
 //     head that has no settled `awai-vm/<job>` status yet is run and published (pending first).
 //     `success` settles; `error`/`failure` are retried under REPO_CI_RETRY_POLICY (bounded, backoff).
 
-import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -55,7 +54,7 @@ import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } f
 import { ALLOWED_IMAGE_RE, DEBUG_KEYSTORE, IMAGE_BUILD_CONTEXTS, debugKeyCommand, isAndroidImage, jobImage, runImages } from "./awai-repo-ci-images.mts";
 import { egressArgs, egressCommand, netDir, withRegistries, type PhaseNetwork } from "./awai-repo-ci-egress.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
-import { fetchOnGad, gadSource, placesOf, sendCommit, unpackCommand } from "./awai-repo-ci-source.mts";
+import { fetchOnGad, GAD_SOURCES, gadSource, placesOf, sendCommit, sourceThenSlot, unpackCommand, type Transfer } from "./awai-repo-ci-source.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
@@ -172,24 +171,6 @@ export function validateRepoCiSpec(raw: unknown): { ok: true; spec: RepoCiSpec }
   return errors.length ? { ok: false, errors } : { ok: true, spec: s as RepoCiSpec };
 }
 
-/** The slowest 21mbp -> gad upload rate a stage is sized for (the 249 MB awai-os tarball ran at ~0.5 MB/s over Tailscale). */
-export const STAGE_MIN_BYTES_PER_SEC = 256 * 1024;
-const STAGE_FLOOR_SEC = 300, STAGE_MARGIN_SEC = 120, STAGE_CAP_SEC = 4 * 3600;
-
-/**
- * How long staging a tarball on gad may take: AWAI_REPO_CI_STAGE_TIMEOUT_SEC when set (60..14400), else sized from the
- * payload at STAGE_MIN_BYTES_PER_SEC plus a margin, never below the earlier fixed 300 s and never above 4 h.
- */
-export function stageTimeoutMs(bytes: number, env: Record<string, string | undefined> = process.env): number {
-  const set = env.AWAI_REPO_CI_STAGE_TIMEOUT_SEC;
-  if (set !== undefined && set !== "") {
-    if (!/^\d+$/.test(set) || Number(set) < 60 || Number(set) > STAGE_CAP_SEC) throw new Error(`AWAI_REPO_CI_STAGE_TIMEOUT_SEC must be 60..${STAGE_CAP_SEC} seconds, not ${set}`);
-    return Number(set) * 1000;
-  }
-  if (!Number.isFinite(bytes) || bytes < 0) throw new Error(`stage payload size ${bytes}`);
-  return Math.min(STAGE_CAP_SEC, Math.max(STAGE_FLOOR_SEC, Math.ceil(bytes / STAGE_MIN_BYTES_PER_SEC) + STAGE_MARGIN_SEC)) * 1000;
-}
-
 export function joinWorkdir(jobDir: string | undefined, stepDir: string | undefined): string {
   const parts = [jobDir, stepDir].filter((p): p is string => Boolean(p) && p !== ".");
   return parts.length ? `/w/${parts.join("/")}` : "/w";
@@ -203,21 +184,16 @@ export function publicTarballUrl(slug: string, sha: string): string {
 }
 
 /**
- * The gad-side fetch of a public repository's tarball: download over HTTPS into the job's store directory, require
- * the commit id recorded in the archive (`git get-tar-commit-id`) to be the target SHA, extract it into workDir and
- * delete the download. 21mbp streams nothing, so a large repository (amu's tarball is ~0.9 GB) is not bounded by the
- * 21mbp -> gad upload rate (~0.35 MB/s over Tailscale) or by an in-memory buffer.
+ * The gad-side fetch of a public repository's tarball, the second way when git cannot: download over HTTPS into `file` and
+ * require the commit id recorded in the archive (`git get-tar-commit-id`) to be the target SHA. It runs before the run has a
+ * slot, so the file is on disk and not in the shared memory that the gates count; the slot only unpacks it. Files of runs
+ * that never removed theirs go after a day.
  */
-export function publicStageFetch(slug: string, sha: string, workDir: string, timeoutSec: number): string {
+export function publicArchiveFetch(slug: string, sha: string, file: string, timeoutSec: number): string {
   const url = publicTarballUrl(slug, sha);
-  const tgz = `${repoCiStoreDir(workDir)}/.src.tgz`;
-  return [
-    `mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))}`,
-    `curl -fsSL --proto =https --max-time ${Math.max(60, Math.floor(timeoutSec))} -o ${q(tgz)} ${q(url)}`,
-    `test "$(gzip -dc ${q(tgz)} | git get-tar-commit-id)" = ${q(sha)}`,
-    `tar -xz -C ${q(workDir)} --strip-components=1 -f ${q(tgz)}`,
-    `rm -f ${q(tgz)}`,
-  ].join(" && ");
+  const dir = file.slice(0, file.lastIndexOf("/"));
+  return `mkdir -p ${q(dir)} && { find ${q(dir)} -name '*.tgz' -mtime +0 -delete; `
+    + `curl -fsSL --proto =https --max-time ${Math.max(60, Math.floor(timeoutSec))} -o ${q(file)} ${q(url)} && test "$(gzip -dc ${q(file)} | git get-tar-commit-id)" = ${q(sha)} || { rm -f ${q(file)}; false; }; }`;
 }
 
 export function repoCiStoreDir(workDir: string): string {
@@ -281,7 +257,7 @@ export function buildRepoCiDockerArgs(input: {
 
 /** The end of a step's log. Lines are cut first: one long line, such as Tauri's environment dump, would hide the error. */
 export function logTailCommand(file: string): string {
-  return `cut -c1-300 ${q(file)} | tail -c 3000`;
+  return `cut -c1-300 ${q(file)} | tail -c 8000`;
 }
 
 export interface RepoCiStepResult {
@@ -515,9 +491,10 @@ export function lastLine(text: string, key: string): Record<string, any> | null 
  * Takes a ticket on gad and waits for the slot. The holder on gad lives as long as this process keeps the ssh session, so
  * when this client is killed, gad ends its containers and frees the slot. A lost connection asks again and keeps its place.
  */
-async function takeLease(request: CiRequest, waitMs: number, outdatedBy: () => string | null): Promise<{ lease: Lease } | { outdated: string } | { refused: QueueGate[]; error?: string }> {
+async function takeLease(request: CiRequest, askedAt: number, waitMs: number, outdatedBy: () => string | null): Promise<{ lease: Lease } | { outdated: string } | { refused: QueueGate[]; error?: string }> {
   const dir = mkdtempSync(join(tmpdir(), "awai-repo-ci-lease-"));
-  const end = Date.now() + waitMs;
+  // a commit that took longer than the wait still gets one look for a free slot
+  const end = Math.max(askedAt + waitMs, Date.now());
   const source = readFileSync(new URL("./awai-repo-ci-gad.mts", import.meta.url), "utf8");
   let refused: QueueGate[] = [], said = "", saidAt = 0, error = "", asked = "";
   try {
@@ -525,7 +502,7 @@ async function takeLease(request: CiRequest, waitMs: number, outdatedBy: () => s
       if (attempt) await sleep(10_000);
       const out = join(dir, `out-${attempt}`), err = join(dir, `err-${attempt}`);
       const fds = [openSync(out, "w"), openSync(err, "w")];
-      const child: ChildProcess = spawn("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8", GAD_HOST.ssh, gadHelperCommand(source, ["hold", JSON.stringify(request)])], { stdio: ["pipe", fds[0]!, fds[1]!] });
+      const child: ChildProcess = spawn("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8", GAD_HOST.ssh, gadHelperCommand(source, ["hold", JSON.stringify({ ...request, waitedMs: Date.now() - askedAt })])], { stdio: ["pipe", fds[0]!, fds[1]!] });
       fds.forEach(closeSync);
       let ended: string | null = null;
       child.once("error", (e) => (ended = e.message));
@@ -755,34 +732,77 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
     const image = jobImage(spec, job);
     // room for the longest name of a phase, so a container's name always starts with its run's
     const runId = `rci-${target.sha.slice(0, 12)}-${job.id.slice(0, 24)}-${Date.now().toString(36)}`;
-    // The commit is brought to gad while the run waits, so its slot is not spent on that.
-    const sending = (isPublic ? fetchOnGad : sendCommit)(target.sha, placesOf(target.ref.slug)).catch((e: Error) => e);
-    const got = await takeLease({ runId, repo: target.ref.slug, sha: target.sha, job: job.id, memoryMiB: job.memoryMiB ?? JOB_MEMORY_MIB, ...(target.prNumber === null ? {} : { pr: target.prNumber }) }, opts.waitMs ?? DEFAULT_WAIT_MS, () => newerHeadOf(target));
+    const askedAt = Date.now();
+    const totalSteps = (job.install?.length ?? 0) + job.steps.length;
+    const record = (receipt: RepoCiReceipt, failedTail: string | null, error: string | undefined) => {
+      const append = gad(`mkdir -p "$(dirname ${q(REPO_CI_LEDGER)})" && cat >> ${q(REPO_CI_LEDGER)} && grep -c ${q(receipt.receiptDigest)} ${q(REPO_CI_LEDGER)}`, Buffer.from(`${JSON.stringify(receipt)}\n`), 30_000);
+      const readbackVerified = append.status === 0 && Number(append.stdout.toString("utf8").trim()) >= 1;
+      const published = opts.publish && readbackVerified ? publishStatus(target, receipt) : false;
+      results.push({ job: job.id, state: receipt.state, steps: `${receipt.stepsPassed}/${receipt.stepsTotal}`, failedStep: receipt.steps.find((s) => !s.passed)?.id ?? null, failedTail, error: error ?? null, receiptDigest: receipt.receiptDigest, ...(receipt.artifacts ? { artifacts: receipt.artifacts } : {}), readbackVerified, published });
+    };
+    const needless = (settled: NonNullable<ReturnType<typeof whyNeedless>>) => void results.push({ job: job.id, ...settled.result, published: opts.publish && settled.receipt ? publishStatus(target, settled.receipt) : false });
+    // a public repository only: the archive gad downloaded because git could not bring the commit
+    const archive = `${GAD_SOURCES}/.archives/${runId}.tgz`;
+    let fromArchive = false;
+    const dropArchive = () => void (fromArchive && gad(`rm -f ${q(archive)}`, undefined, 30_000));
+    const bring = async (t: Transfer) => {
+      const places = placesOf(target.ref.slug);
+      if (!isPublic) return void (await sendCommit(target.sha, places, t));
+      try {
+        await fetchOnGad(target.sha, places, t);
+      } catch (e) {
+        if (t.signal?.aborted) throw e;
+        console.error(`the commit was not fetched by git (${(e as Error).message}); its archive is fetched instead`);
+        fromArchive = true;
+        await places.there(publicArchiveFetch(target.ref.slug, target.sha, archive, 900), { signal: t.signal }, 960_000);
+      }
+    };
+    const ready = await sourceThenSlot(
+      bring,
+      () => takeLease({ runId, repo: target.ref.slug, sha: target.sha, job: job.id, memoryMiB: job.memoryMiB ?? JOB_MEMORY_MIB, ...(target.prNumber === null ? {} : { pr: target.prNumber }) }, askedAt, opts.waitMs ?? DEFAULT_WAIT_MS, () => newerHeadOf(target)),
+      {
+        outdatedBy: () => newerHeadOf(target),
+        say: (minutes, mib) => console.error(`${target.ref.slug} ${job.id}: the commit is on its way to gad for ${minutes} min${mib === null ? "" : `, ${mib.toFixed(0)} MiB so far`}; no slot is taken yet`),
+      },
+    );
+    if ("outdated" in ready) {
+      results.push({ job: job.id, ...outdatedResult(ready.outdated), published: false });
+      continue;
+    }
+    if ("failed" in ready) {
+      const error = `the commit could not be brought to gad: ${ready.failed}`;
+      if (!readQueue()) return refusal([], { ok: false, code: "QUEUE_UNREACHABLE", error });
+      const settled = whyNeedless(target, job, askedAt);
+      if (settled) needless(settled);
+      else record(buildRepoCiReceipt({ repo: target.ref.slug, sha: target.sha, jobId: job.id, prNumber: target.prNumber, admissionDigest: repoCiAdmission(target.ref, base, []).digest, steps: [], totalSteps, durationMs: Date.now() - askedAt, recordedAt: new Date().toISOString(), error }), null, error);
+      continue;
+    }
+    const { got } = ready;
     if ("outdated" in got) {
-      void sending;
+      dropArchive();
       results.push({ job: job.id, ...outdatedResult(got.outdated), published: false });
       continue;
     }
-    if (!("lease" in got)) return refusal(got.refused, { ok: false, code: got.error ? "QUEUE_UNREACHABLE" : "WAIT_TIMEOUT", ...(got.error ? { error: got.error } : {}) });
+    if (!("lease" in got)) {
+      dropArchive();
+      return refusal(got.refused, { ok: false, code: got.error ? "QUEUE_UNREACHABLE" : "WAIT_TIMEOUT", ...(got.error ? { error: got.error } : {}) });
+    }
     const { lease } = got;
     const settled = whyNeedless(target, job, lease.requestedAtMs);
     if (settled) {
       lease.release();
-      void sending; // may still be on its way; its commit is of use to the next run
-      results.push({ job: job.id, ...settled.result, published: opts.publish && settled.receipt ? publishStatus(target, settled.receipt) : false });
+      dropArchive();
+      needless(settled);
       continue;
     }
     const admission = repoCiAdmission(target.ref, base, lease.gates);
     const started = Date.now();
     const workDir = `${GAD_HOST.ciRoot}/${runId}`;
     const steps: RepoCiStepResult[] = [];
-    const totalSteps = (job.install?.length ?? 0) + job.steps.length;
     const artifacts: RepoCiArtifact[] = [];
     let error: string | undefined;
     let failedTail: string | null = null;
     let peak: Reserve | undefined;
-    let tmp: string | null = null;
-    let sent: string | Error | null = null;
     try {
       // Stage as a local git repository (single snapshot commit of the evaluated tree) so steps that
       // inspect git metadata work; runner scratch (.awai-ci/) is excluded from the work tree status.
@@ -790,40 +810,9 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
         `cd ${q(workDir)} && git init -q && mkdir -p .awai-ci && echo .awai-ci/ >> .git/info/exclude`,
         `git add -A && git -c user.name=awai-repo-ci -c user.email=awai-repo-ci@awai.invalid -c commit.gpgsign=false commit -q -m ${q(`awai-repo-ci snapshot ${target.sha}`)}`,
       ].join(" && ");
-      if (!((sent = await sending) instanceof Error)) {
-        const up = gad(`mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && ${unpackCommand(gadSource(target.ref.slug), target.sha, workDir)} && ${snapshot}`, undefined, 300_000);
-        if (up.status !== 0) throw new Error(`unpacking on gad failed: ${up.stderr.trim().slice(-400)}`);
-      } else if (isPublic) {
-        // gad fetches the tarball itself and checks its commit id
-        console.error(`the commit was not fetched by git (${sent.message}); its archive is fetched instead`);
-        const t = 900_000;
-        const up = gad(`${publicStageFetch(target.ref.slug, target.sha, workDir, t / 1000)} && ${snapshot}`, undefined, t + 60_000);
-        if (up.status !== 0) throw new Error(`stage on gad failed: ${up.stderr.trim().slice(-400)}`);
-      } else {
-        console.error(`the commit was not sent by git (${sent.message}); its archive is sent instead`);
-        // a private one: streamed from 21mbp through a temporary file (no in-memory bound on its size)
-        tmp = mkdtempSync(join(tmpdir(), "awai-repo-ci-"));
-        const file = join(tmp, "src.tgz");
-        const out = openSync(file, "w");
-        let got: ReturnType<typeof spawnSync>;
-        try {
-          got = spawnSync("gh", ["api", `repos/${target.ref.slug}/tarball/${target.sha}`], { stdio: ["ignore", out, "pipe"], timeout: 1_800_000 });
-        } finally {
-          closeSync(out);
-        }
-        const bytes = statSync(file).size;
-        if (got.status !== 0 || bytes < 100) throw new Error(`tarball fetch failed: ${String(got.stderr ?? "").trim()}`);
-        const input = openSync(file, "r");
-        let up: ReturnType<typeof spawnSync>;
-        try {
-          up = spawnSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", GAD_HOST.ssh,
-            `mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && tar -xz -C ${q(workDir)} --strip-components=1 && ${snapshot}`],
-            { stdio: [input, "pipe", "pipe"], timeout: stageTimeoutMs(bytes), maxBuffer: 16 * 1024 * 1024 });
-        } finally {
-          closeSync(input);
-        }
-        if (up.status !== 0) throw new Error(`stage to gad failed: ${String(up.stderr ?? "").trim().slice(-400)}`);
-      }
+      const unpack = fromArchive ? `tar -xz -C ${q(workDir)} --strip-components=1 -f ${q(archive)}` : unpackCommand(gadSource(target.ref.slug), target.sha, workDir);
+      const up = gad(`mkdir -p ${q(workDir)} ${q(repoCiStoreDir(workDir))} && ${unpack} && ${snapshot}`, undefined, 300_000);
+      if (up.status !== 0) throw new Error(`unpacking on gad failed: ${up.stderr.trim().slice(-400)}`);
       if (isAndroidImage(image)) {
         const key = gad(debugKeyCommand(image), undefined, 120_000);
         if (key.status !== 0) throw new Error(`no debug key on gad: ${key.stderr.trim().slice(-200)}`);
@@ -881,7 +870,7 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
-      if (tmp) rmSync(tmp, { recursive: true, force: true });
+      dropArchive();
       gad(`docker ps -aq --filter name=${q(runId)} | xargs -r docker rm -f >/dev/null 2>&1; rm -rf ${q(workDir)} ${q(repoCiStoreDir(workDir))} 2>/dev/null; true`, undefined, 120_000);
       lease.release();
     }
@@ -890,10 +879,7 @@ async function runNeededJobs(target: Target, spec: RepoCiSpec, jobs: RepoCiJob[]
       steps, totalSteps, durationMs: Date.now() - started, recordedAt: new Date().toISOString(), error, artifacts, peak,
       queue: { requestedAt: new Date(lease.requestedAtMs).toISOString(), startedAt: new Date(lease.startedAtMs).toISOString(), waitMs: lease.startedAtMs - lease.requestedAtMs, slot: lease.slot },
     });
-    const append = gad(`mkdir -p "$(dirname ${q(REPO_CI_LEDGER)})" && cat >> ${q(REPO_CI_LEDGER)} && grep -c ${q(receipt.receiptDigest)} ${q(REPO_CI_LEDGER)}`, Buffer.from(`${JSON.stringify(receipt)}\n`), 30_000);
-    const readbackVerified = append.status === 0 && Number(append.stdout.toString("utf8").trim()) >= 1;
-    const published = opts.publish && readbackVerified ? publishStatus(target, receipt) : false;
-    results.push({ job: job.id, state: receipt.state, steps: `${receipt.stepsPassed}/${receipt.stepsTotal}`, failedStep: steps.find((s) => !s.passed)?.id ?? null, failedTail, error: error ?? null, receiptDigest: receipt.receiptDigest, ...(artifacts.length ? { artifacts } : {}), readbackVerified, published });
+    record(receipt, failedTail, error);
   }
   return {
     ok: results.every((r) => r.state === "success" && r.readbackVerified && (!opts.publish || r.published)),

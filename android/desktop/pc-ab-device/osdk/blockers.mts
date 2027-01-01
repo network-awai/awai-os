@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
+import { resolveGadSshTarget } from "./zero-root-host-ops.mts";
 
 export type Comparator = ">=" | "<=" | "==";
 export type Step = "exploit" | "subordinate" | "redefine" | "elevate" | "wait";
@@ -95,7 +96,7 @@ export function redefine(b: Blocker, actionId: string, at: string): Blocker {
 export function measure(p: Probe): { value: number; source: string } | undefined {
   const sh = (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", timeout: 60_000 }).trim();
   try {
-    if (p.kind === "ssh-df-avail-gib") return { value: +(Number(sh("ssh", [p.host!, `df -B1 --output=avail ${p.path} | tail -1`])) / 2 ** 30).toFixed(1), source: `ssh ${p.host} df ${p.path}` };
+    if (p.kind === "ssh-df-avail-gib") { const target = resolveGadSshTarget(p.host!); return { value: +(Number(sh("ssh", [target, `df -B1 --output=avail ${p.path} | tail -1`])) / 2 ** 30).toFixed(1), source: `ssh ${target} df ${p.path}` }; }
     if (p.kind === "tcp-open") { const ports = p.portTo ? `${p.port}-${p.portTo}` : String(p.port); const src = `nc -z ${p.host} ${ports}`;
       try { sh("nc", ["-z", "-G", "2", "-w", "1", p.host!, ports]); return { value: 1, source: src }; } catch { return { value: 0, source: src }; } }
     if (p.kind === "http-probes") {

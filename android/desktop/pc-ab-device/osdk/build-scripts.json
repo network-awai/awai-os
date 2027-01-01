@@ -548,6 +548,18 @@
       "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
     },
     {
+      "path": "android/desktop/pc-ab-device/test_launcher_bar.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/test_pc_vm_net.py",
+      "disposition": "test",
+      "before": "not-an-operation",
+      "reason": "unit / VM test code; runs under pnpm, Bazel or the installer-vm-check Action, not as an operation"
+    },
+    {
       "path": "android/desktop/pc-ab-device/test_relocate_userdata.py",
       "disposition": "test",
       "before": "not-an-operation",
@@ -645,6 +657,27 @@
       "before": "direct",
       "reason": "reads a unit's efivarfs for the enrolled Secure Boot pins",
       "ownerScope": "device-ops worker (codex:device-ops-ontology)"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/pc_vm.py",
+      "disposition": "action",
+      "before": "not-an-operation",
+      "reason": "runs a PC image in a virtual PC on gad for trials (AWAI-4953)",
+      "reachedBy": "action:pc-vm-run"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/pc_vm_net.py",
+      "disposition": "shipped-helper",
+      "before": "not-an-operation",
+      "reason": "the false internet of the virtual PC; pc_vm.py starts it",
+      "reachedBy": "action:pc-vm-run"
+    },
+    {
+      "path": "android/desktop/pc-ab-device/vm_network_sink.py",
+      "disposition": "shipped-helper",
+      "before": "not-an-operation",
+      "reason": "the false internet of an app check with a network; vm-network-step.mts runs it",
+      "reachedBy": "action:pc-vm-run"
     }
   ]
 }

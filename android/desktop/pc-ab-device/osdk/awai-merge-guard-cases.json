@@ -1,0 +1,526 @@
+{
+ "about": "Made-up answers of GitHub for AWAI-5054. No real commit, no real person.",
+ "ci": {
+  "jobs": [
+   {
+    "id": "web"
+   },
+   {
+    "id": "web-tests"
+   },
+   {
+    "id": "oac-drift",
+    "tier": "pr"
+   },
+   {
+    "id": "core-rust",
+    "paths": [
+     "crates/"
+    ]
+   },
+   {
+    "id": "nightly",
+    "tier": "main"
+   }
+  ]
+ },
+ "required": [
+  "awai-vm/web",
+  "awai-vm/web-tests",
+  "awai-vm/oac-drift",
+  "awai-vm/core-rust"
+ ],
+ "cases": [
+  {
+   "name": "all green",
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": true
+  },
+  {
+   "name": "not needed counts as green, it is a result with success",
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success",
+      "not needed: no changed file under crates/"
+     ]
+    ]
+   ],
+   "merge": true
+  },
+  {
+   "name": "empty list",
+   "pages": [
+    []
+   ],
+   "merge": false,
+   "names": [
+    "web",
+    "web-tests",
+    "oac-drift",
+    "core-rust"
+   ]
+  },
+  {
+   "name": "one missing",
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "core-rust"
+   ]
+  },
+  {
+   "name": "one runs",
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "pending"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "web-tests"
+   ]
+  },
+  {
+   "name": "one failed",
+   "pages": [
+    [
+     [
+      "web",
+      "failure"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "web"
+   ]
+  },
+  {
+   "name": "one with error",
+   "pages": [
+    [
+     [
+      "web",
+      "error"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "web"
+   ]
+  },
+  {
+   "name": "a state nobody knows",
+   "pages": [
+    [
+     [
+      "web",
+      "skipped"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "web"
+   ]
+  },
+  {
+   "name": "failed first, green after a second run: the newest counts",
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web",
+      "failure"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": true
+  },
+  {
+   "name": "green first, then failed: the newest counts",
+   "pages": [
+    [
+     [
+      "web",
+      "failure"
+     ],
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "web"
+   ]
+  },
+  {
+   "name": "a result on the second page",
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ]
+    ],
+    [
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": true
+  },
+  {
+   "name": "green, but on an older commit",
+   "statusesOf": "older",
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "web",
+    "web-tests",
+    "oac-drift",
+    "core-rust"
+   ]
+  },
+  {
+   "name": "the pull request takes a job out of ci.json: the list of main counts",
+   "ciOfHead": {
+    "jobs": [
+     {
+      "id": "web"
+     }
+    ]
+   },
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "web-tests",
+    "oac-drift",
+    "core-rust"
+   ]
+  },
+  {
+   "name": "the pull request adds a job: it counts too",
+   "ciOfHead": {
+    "jobs": [
+     {
+      "id": "web"
+     },
+     {
+      "id": "web-tests"
+     },
+     {
+      "id": "oac-drift"
+     },
+     {
+      "id": "core-rust"
+     },
+     {
+      "id": "new"
+     }
+    ]
+   },
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "new"
+   ]
+  },
+  {
+   "name": "a green result with a similar name of somebody else",
+   "pages": [
+    [
+     [
+      "web",
+      "success"
+     ],
+     [
+      "web-tests",
+      "success"
+     ],
+     [
+      "oac-drift",
+      "success"
+     ],
+     [
+      "core-rust-old",
+      "success"
+     ]
+    ]
+   ],
+   "merge": false,
+   "names": [
+    "core-rust"
+   ]
+  },
+  {
+   "name": "GitHub does not answer",
+   "fails": "timeout",
+   "merge": false,
+   "says": "GitHub did not answer"
+  },
+  {
+   "name": "GitHub refuses for a while",
+   "fails": "403 rate limit",
+   "merge": false,
+   "says": "GitHub did not answer"
+  },
+  {
+   "name": "an answer that is no JSON",
+   "fails": "not-json",
+   "merge": false,
+   "says": "GitHub did not answer"
+  },
+  {
+   "name": "ci.json of main cannot be read",
+   "ci": null,
+   "merge": false,
+   "says": "list of checks"
+  },
+  {
+   "name": "ci.json without jobs",
+   "ci": {
+    "jobs": []
+   },
+   "merge": false,
+   "says": "list of checks"
+  }
+ ],
+ "commands": {
+  "looked at": [
+   "gh pr merge 7 -R cloud-itonami/itonami --squash",
+   "gh pr merge -s https://github.com/cloud-itonami/itonami/pull/7",
+   "cd /x && gh pr merge 7 --repo=cloud-itonami/itonami --auto",
+   "GH_REPO=cloud-itonami/itonami gh pr merge 7 --admin",
+   "for n in 7 8; do gh pr merge $n -R cloud-itonami/itonami -s; done",
+   "gh api -X PUT repos/cloud-itonami/itonami/pulls/7/merge",
+   "gh api --method=PUT /repos/cloud-itonami/itonami/pulls/7/merge -f merge_method=squash",
+   "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+   "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+   "/opt/homebrew/bin/gh pr merge 7 -R Cloud-Itonami/Itonami",
+   "gh pr merge 7",
+   "bash -lc \"gh pr merge 7 -R cloud-itonami/itonami\"",
+   "R=cloud-itonami/itonami; N=7\ngh pr merge $N -R \"$R\" --squash",
+   "out=$(gh pr merge 7 -R cloud-itonami/itonami 2>&1); echo $out",
+   "timeout 60 gh pr merge 7 -Rcloud-itonami/itonami -b \"text; gh pr merge 9\"",
+   "gh pr checks 7 && gh pr merge 7 -s || true",
+   "gh -R cloud-itonami/itonami pr merge 7",
+   "{ gh pr merge 7; }",
+   "if ! gh pr merge 7; then echo no; fi",
+   "gh api repos/{owner}/{repo}/pulls/7/merge -X PUT",
+   "eval \"gh pr merge 7\"",
+   "gh pr merge feat/x -R cloud-itonami/itonami",
+   "(cd /x && gh pr merge 2>&1 > log)",
+   "bash <<EOF\ngh pr merge 7\nEOF",
+   "caffeinate gh pr merge 7",
+   "nice -n 10 gh pr merge 7",
+   "timeout -k 5 60 gh pr merge 7",
+   "sudo -u x gh pr merge 7 -R cloud-itonami/itonami",
+   "repeat 2 gh pr merge 7",
+   "arch -arm64 /opt/homebrew/bin/gh pr merge 7"
+  ],
+  "left alone, without a call of GitHub": [
+   "ls",
+   "git merge origin/main",
+   "gh pr view 7 -R cloud-itonami/itonami",
+   "gh pr merge 7 -R network-awai/awai-os --squash",
+   "gh pr merge 7 -R cloud-itonami/itonami --disable-auto",
+   "gh api repos/cloud-itonami/itonami/pulls/7/merge",
+   "gh api -X POST repos/cloud-itonami/itonami/issues/7/comments -f body='please run gh pr merge'",
+   "git commit -m 'how gh pr merge works'",
+   "rg 'gh pr merge' docs",
+   "echo \"gh pr merge 7\"",
+   "cat > note.md <<EOF\ngh pr merge 7\nEOF",
+   "# gh pr merge 7",
+   "gh pr create --title \"x\" --body \"then gh pr merge\"",
+   "gh pr merge --help",
+   "printf '%s ' gh pr merge 7",
+   "caffeinate gh pr merge 7 -R network-awai/awai-os",
+   "git push && gh pr merge 7 -R network-awai/awai-os"
+  ]
+ }
+}

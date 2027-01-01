@@ -2,13 +2,15 @@
 //
 // android/desktop/manifest/builds/<target>-<build>.json says it for one build. `awaiOs` is the commit only when the build started
 // from an empty output directory and its whole source was staged from that commit and compared with the target's source
-// record; otherwise it is null and `why` says what is missing. A release may then use the commit (release-record.mts).
+// record; otherwise it is null and `why` says what is missing. The one other way is `derived` (derived-source.mts): every difference to
+// such a build is explained by code. A release may then use the commit (release-record.mts).
 //
 //   node build-source.mts inputs --target 7735hs --commit COMMIT     the digest of all source this target is built from
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { derivedReasons, type Derived } from "./derived-source.mts";
 
 export type BuildSource = {
   schema: "awai.build-source.v1"; target: string; build: string;
@@ -20,6 +22,10 @@ export type BuildSource = {
   inputsSha256?: string;
   /** Where the build's own result and the comparison before it are recorded. */
   evidence?: string;
+  /** From the archive above to the update packages, read from the files at the sitting. Without it nothing of this build is published. */
+  signing?: { signedTargetFilesSha256: string; otaFullSha256: string; otaIncrementalSha256?: string };
+  /** Not from an empty output directory: the full build it goes back to, and every difference to it. */
+  derived?: Derived;
 };
 /** What a check needs of Git: text and blob names at a commit, and the order of two commits. */
 export type SourceHistory = {
@@ -68,7 +74,9 @@ export function sourceReasons(targets: { id: string; build: string; awaiOs?: str
     if (!s || commit === null) { out.push(`${t.id}: the awai-os commit of build ${t.build} is not shown${s?.why ? `: ${s.why}` : ""}`); continue; }
     if (s.target !== t.id || s.build !== t.build || !COMMIT.test(commit)) { out.push(`${t.id}: ${buildSourcePath(t.id, t.build)} is for ${s.target} ${s.build}`); continue; }
     try {
+      let reasons: string[];
       if (sourceInputs(t.id, commit, git) !== s.inputsSha256) out.push(`${t.id}: ${commit.slice(0, 8)} does not hold the source that build ${t.build} was made from`);
+      else if (s.derived && (reasons = derivedReasons(s, source, git)).length) out.push(...reasons);
       else shown.push({ id: t.id, commit, inputs: s.inputsSha256 });
     } catch (error) { out.push(`${t.id}: ${(error as Error).message}`); }
   }
@@ -79,6 +87,19 @@ export function sourceReasons(targets: { id: string; build: string; awaiOs?: str
     if (x.commit === newest!.commit) continue;
     try { if (sourceInputs(x.id, newest!.commit, git) !== x.inputs) out.push(`${x.id}: its source changed between ${x.commit.slice(0, 8)} and ${newest!.commit.slice(0, 8)}, which ${newest!.id} is built from`); }
     catch (error) { out.push(`${x.id}: ${(error as Error).message}`); }
+  }
+  return out;
+}
+
+const SHA256 = /^[0-9a-f]{64}$/;
+/** Why the update packages of a target are not shown to come from the archive in its build record: the image could be another one with the same number. */
+export function signingReasons(t: { id: string; build: string; artifacts?: { role: string; sha256: string }[] }, s: BuildSource | undefined): string[] {
+  const c = s?.signing, of = (role: string) => (t.artifacts ?? []).filter((a) => a.role === role).map((a) => a.sha256);
+  if (!c || !SHA256.test(s.targetFilesSha256 ?? "")) return [`${t.id}: nothing shows that the update packages of build ${t.build} were made from the archive in its build record`];
+  const out: string[] = [];
+  if (!SHA256.test(c.signedTargetFilesSha256) || c.signedTargetFilesSha256 === s.targetFilesSha256) out.push(`${t.id}: the build record names no signed archive of its own`);
+  for (const [role, sha256] of [["ota-full", c.otaFullSha256], ["ota-incremental", c.otaIncrementalSha256]] as const) {
+    if (of(role).some((x) => x !== sha256)) out.push(`${t.id}: the ${role} was not made from the signed archive of build ${t.build}`);
   }
   return out;
 }

@@ -247,7 +247,7 @@ test("store.build checks the guarded pilot update without a help probe or a sign
     "--store-base-sha256", pilot143.packages.store.sha256, "--store-base-signer-sha256", publishers.store[2]];
   // This fixture is deliberately not the signed APK. Its hash must be the
   // only failure, including when the base pin uses the inline flag form.
-  for (const flags of [args, [...args.slice(0, 6), args[6]+"="+args[7], ...args.slice(8), "--skip-cljs", "--refresh-catalog-keychain"]]) {
+  for (const flags of [args, [...args.slice(0, 6), args[6]+"="+args[7], ...args.slice(8), "--skip-cljs", "--refresh-catalog-keychain"], [...args, "--refresh-catalog-keychain", "--catalog-expires-at", "1812990060"]]) {
     const result = await check(flags);
     assert.equal(result.decision, "fail-closed-block");
     assert.deepEqual(result.reasons, ["sha256-mismatch:--unsigned-store-update"]);
@@ -258,7 +258,7 @@ test("store.build checks the guarded pilot update without a help probe or a sign
     [[...args.slice(0,-1), publishers.home[2]], "value-not-allowed:--store-base-signer-sha256"],
     [[...args, "--unsigned-store-update", file], "duplicate-flag:--unsigned-store-update"],
     [[...args, "--out", join(dir,"other")], "duplicate-flag:--out"],
-    [[...args, "--refresh-catalog-keychain=yes"], "unexpected-value:--refresh-catalog-keychain"],
+    [[...args, "--refresh-catalog-keychain=yes"], "unexpected-value:--refresh-catalog-keychain"], [[...args, "--refresh-catalog-keychain", "--catalog-expires-at", "never"], "value-not-allowed:--catalog-expires-at"],
     [[...args, "--release"], "flag-not-declared:--release"],
     [[...args, "--java", dir], "flag-not-declared:--java"],
     [args.map(a => a === "19" ? "18" : a), "store-version-not-newer"],
@@ -510,12 +510,12 @@ test("boot gate: an OTA offer needs a VM boot of its target-files that reached b
   assert.ok(!withdraw.reasons.some((r) => r.includes("boot")), withdraw.reasons.join());
 });
 
-test("unshippable builds: 1796450140-1796450142 and 1796450144 get no manifest, asset or offer (AWAI-4332)", () => {
-  for (const b of ["1796450140", "1796450141", "1796450142", "1796450144"]) assert.deepEqual(unshippableReasons(b), [`build-unshippable:${b}`]);
-  assert.deepEqual(unshippableReasons("1796450138"), []);
-  assert.deepEqual(unshippableReasons("1796450143"), []);
-  assert.deepEqual(unshippableReasons("1796450145"), []);
-  assert.deepEqual(unshippableReasons(undefined), []);
+test("unshippable builds get no manifest, asset or offer, and can still be withdrawn (AWAI-4332, AWAI-4683)", async () => {
+  const ctx = { sys: fakeSys(), audit: new Audit(tmp()), repo: REPO_ROOT }, index = { device: "Generic_x86_64", incr: "1796450147" };
+  for (const b of ["1796450140", "1796450141", "1796450142", "1796450144", "1796450148", "1796450149"]) assert.deepEqual(unshippableReasons(b), [`build-unshippable:${b}`]);
+  for (const b of ["1796450138", "1796450143", "1796450145", "1796450147", undefined]) assert.deepEqual(unshippableReasons(b), []);
+  assert.ok((await validate(ctx, "publish-index", { ...index, build: "1796450149" })).reasons.includes("build-unshippable:1796450149"));
+  assert.ok(!(await validate(ctx, "publish-index", { ...index, build: "1796450149", withdraw: "true" })).reasons.some((r) => r.startsWith("build-")));
 });
 
 test("deploy-feed-worker: a Worker code change ships only with workerChange=true, the full suite and route probes (AWAI-4332)", async () => {

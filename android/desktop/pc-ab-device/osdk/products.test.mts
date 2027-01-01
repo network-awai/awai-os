@@ -59,5 +59,7 @@ test("a target without PC hardware has a patch profile of its own, and the arm64
   for (const target of loadProducts().targets.filter((t) => !t.pcHardware)) {
     assert.equal(SOURCE_PATCH_PROFILES[`pc-ab-device-${target.id}`].target, target.id);
   }
-  assert.deepEqual(SOURCE_PATCH_PROFILES["vm-arm64"].files, [SOURCE_PATCH_PROFILES["vm-arm64"].script]);
+  // The stager and the two patches for a screen without 3D (AWAI-4861).
+  const arm64 = "android/desktop/vm-arm64/";
+  assert.deepEqual(SOURCE_PATCH_PROFILES["vm-arm64"].files, [SOURCE_PATCH_PROFILES["vm-arm64"].script, `${arm64}patches/minigbm-upstream-2d-real-format.patch`, `${arm64}patches/drm-hwcomposer-upstream-2d-send-frames.patch`]);
 });

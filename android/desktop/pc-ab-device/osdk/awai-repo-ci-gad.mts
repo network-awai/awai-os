@@ -16,7 +16,7 @@
 // and no run was admitted any more.
 
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, closeSync, fstatSync, lstatSync, mkdirSync, opendirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, fstatSync, lstatSync, mkdirSync, opendirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 // Types only: this file goes to gad alone.
@@ -492,15 +492,15 @@ export function cleanRun(d: QueueDeps, runId: string, why: string): void {
 
 /** Puts a request in the queue. The same job of the same commit keeps the place of a client that went away. */
 export function takeTicket(d: QueueDeps, r: CiRequest): Ticket {
-  const now = d.now();
-  let requestedAtMs = now;
+  const now = d.now(), { waitedMs = 0, ...job } = r;
+  let requestedAtMs = now - waitedMs;
   for (const t of readTickets(d)) {
     const gone = t.state === "left" || (t.state === "waiting" && !d.alive(t.holder));
     if (!gone || t.repo !== r.repo || t.sha !== r.sha || t.job !== r.job) continue;
     if (deadTicket(t, false, now) === "keep") requestedAtMs = Math.min(requestedAtMs, t.requestedAtMs);
     dropTicket(d, t.runId);
   }
-  const ticket: Ticket = { schema: TICKET_SCHEMA, ...r, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job), apkLimit: true, mayPass: true };
+  const ticket: Ticket = { schema: TICKET_SCHEMA, ...job, requestedAtMs, state: "waiting", holder: d.self, beatAtMs: now, slot: null, startedAtMs: null, folderMiB: 0, expectedMs: d.expectedMs(r.repo, r.job), apkLimit: true, mayPass: true };
   writeTicket(d, ticket);
   return ticket;
 }
@@ -538,7 +538,8 @@ export function parseRequest(raw: string): CiRequest {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r.repo) || !/^[0-9a-f]{40}$/.test(r.sha) || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(r.job)) throw new Error("request");
   if (!Number.isInteger(r.memoryMiB) || r.memoryMiB < MIN_JOB_MEMORY_MIB || r.memoryMiB > JOB_MEMORY_MIB) throw new Error("memoryMiB");
   if (r.pr !== undefined && (!Number.isInteger(r.pr) || r.pr < 1)) throw new Error("pr");
-  return { runId: r.runId, repo: r.repo, sha: r.sha, job: r.job, memoryMiB: r.memoryMiB, ...(r.pr === undefined ? {} : { pr: r.pr }) };
+  if (r.waitedMs !== undefined && (!Number.isInteger(r.waitedMs) || r.waitedMs < 0 || r.waitedMs > 48 * 3600_000)) throw new Error("waitedMs");
+  return { runId: r.runId, repo: r.repo, sha: r.sha, job: r.job, memoryMiB: r.memoryMiB, ...(r.pr === undefined ? {} : { pr: r.pr }), ...(r.waitedMs === undefined ? {} : { waitedMs: r.waitedMs }) };
 }
 
 /**
@@ -625,12 +626,19 @@ function hostContainers(): CiContainer[] {
   });
 }
 
-/** Read as root: a process of another user could otherwise hide a file it has open. */
+/** Read /proc/<pid>/cwd and /proc/<pid>/fd/* directly as non-root uid=1000 (ignores exited/unreadable processes). */
 function hostProcessPaths(): string[] {
-  // a process that ends while it is listed makes ls exit with 1 or 2; no output at all means that sudo refused
-  const text = run("sudo", ["-n", "bash", "-c", "ls -l /proc/[0-9]*/cwd /proc/[0-9]*/fd 2>/dev/null; true"]);
-  if (!text.includes(" -> ")) throw new Error("the processes of the host cannot be read");
-  return text.split("\n").map((l) => l.split(" -> ")[1] ?? "").filter((p) => p.startsWith("/"));
+  const out: string[] = [];
+  for (const pid of readdirSync("/proc")) {
+    if (!/^\d+$/.test(pid)) continue;
+    try { const cwd = readlinkSync(`/proc/${pid}/cwd`); if (cwd.startsWith("/")) out.push(cwd); } catch { /* exited */ }
+    try {
+      for (const fd of readdirSync(`/proc/${pid}/fd`))
+        try { const t = readlinkSync(`/proc/${pid}/fd/${fd}`); if (t.startsWith("/")) out.push(t); } catch { /* closed */ }
+    } catch { /* exited or unreadable */ }
+  }
+  if (out.length === 0) throw new Error("the processes of the host cannot be read");
+  return out;
 }
 
 export function hostDeps(): SweepDeps {
@@ -692,24 +700,40 @@ export function perProcess(text: string, unit: number): Array<{ mib: number; pid
   });
 }
 
-const asRoot = (script: string, ...args: string[]) => run("sudo", ["-n", "bash", "-c", `${script}; true`, "-", ...args]);
-
+/** Bounded non-root recursive size for a top-level /dev/shm entry (zero sudo, zero du). */
+function boundedEntryMiB(rootPath: string, maxEntries = 50_000): number {
+  let bytes = 0, seen = 0; const stack = [rootPath];
+  while (stack.length > 0 && seen < maxEntries) {
+    const cur = stack.pop()!; seen++;
+    try {
+      const st = lstatSync(cur); if (st.isSymbolicLink()) continue;
+      bytes += st.blocks ? st.blocks * 512 : st.size;
+      if (st.isDirectory()) for (const name of readdirSync(cur)) if (seen < maxEntries) stack.push(join(cur, name));
+    } catch { /* gone or unreadable */ }
+  }
+  return bytes / 1048576;
+}
 function hostLargest(short: "memory" | "shm" | "root"): string {
   const processes = (rows: Array<{ mib: number; pid: number }>) => topOf(rows.sort((a, b) => b.mib - a.mib).slice(0, 3).map((r) => {
-    const [name, cwd] = asRoot(`cat /proc/$1/comm; readlink /proc/$1/cwd`, String(r.pid)).split("\n");
-    return { mib: r.mib, name: `${name || "ended"} (pid ${r.pid} in ${cwd || "?"})` };
+    let name = "ended", cwd = "?";
+    try { name = readFileSync(`/proc/${r.pid}/comm`, "utf8").trim() || "ended"; } catch { /* gone */ }
+    try { cwd = readlinkSync(`/proc/${r.pid}/cwd`) || "?"; } catch { /* unreadable */ }
+    return { mib: r.mib, name: `${name} (pid ${r.pid} in ${cwd})` };
   }));
   try {
-    if (short === "memory") return processes(perProcess(asRoot("grep -H ^VmRSS /proc/[0-9]*/status 2>/dev/null"), 1024));
-    if (short === "shm") {
-      return topOf(asRoot("du -sk /dev/shm/* 2>/dev/null").split("\n").filter(Boolean).map((l) => ({ mib: Number(l.split("\t")[0]) / 1024, name: l.split("\t")[1]! })));
+    if (short === "shm") return topOf(readdirSync("/dev/shm").map((n) => join("/dev/shm", n)).map((p) => ({ mib: boundedEntryMiB(p), name: p })));
+    const cutoff = Date.now() - 86_400_000, rows: Array<{ mib: number; pid: number }> = [];
+    for (const pid of readdirSync("/proc")) {
+      if (!/^\d+$/.test(pid)) continue;
+      try {
+        const re = short === "memory" ? /^VmRSS:\s+(\d+)/m : /^write_bytes:\s+(\d+)/m;
+        if (short === "root" && lstatSync(`/proc/${pid}`).mtimeMs <= cutoff) continue;
+        const m = re.exec(readFileSync(`/proc/${pid}/${short === "memory" ? "status" : "io"}`, "utf8"));
+        if (m) rows.push({ pid: Number(pid), mib: Number(m[1]) / (short === "memory" ? 1024 : 1048576) });
+      } catch { /* gone or unreadable */ }
     }
-    // A full disk cannot be measured in seconds. What the processes of the last day wrote, their ended children included, can.
-    const wrote = processes(perProcess(asRoot("for p in /proc/[0-9]*; do [ $(($(date +%s) - $(stat -c %Y $p))) -lt 86400 ] && echo $p/io; done 2>/dev/null | xargs grep -H ^write_bytes 2>/dev/null"), 1));
-    return wrote && `written by processes of the last 24 h: ${wrote}`;
-  } catch {
-    return "";
-  }
+    return short === "memory" ? processes(rows) : ((w) => w && `written by processes of the last 24 h: ${w}`)(processes(rows));
+  } catch { return ""; }
 }
 
 /** Asks again only after five minutes: the answer costs a second or two. */

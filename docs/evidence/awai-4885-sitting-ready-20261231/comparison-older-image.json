@@ -1,0 +1,450 @@
+{
+ "schema": "awai.target-files-comparison.v1",
+ "reference": {
+  "file": "/home/gad/github/workspaces/claude/awai-4885-sitting/disk/base/upper/out_awai_release/target/product/Generic_arm64/obj/PACKAGING/target_files_intermediates/lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "eb41bc2b8b8e131fa7a9cbb0adc583d02b7f0cc858f26c90ed0e6a3fb2511540"
+ },
+ "candidate": {
+  "file": "/home/gad/github/workspaces/claude/awai-4885-sitting/disk/rehearsal/older/upper/out_awai_release/target/product/Generic_arm64/obj/PACKAGING/target_files_intermediates/lineage_Generic_arm64_awai_ab-target_files.zip",
+  "sha256": "28c9536baa0f5294ea3aa432967bebd0497cfb08f776090b00d4b3bd34aaa555"
+ },
+ "third": null,
+ "equal": 13513,
+ "onlyInReference": [],
+ "onlyInCandidate": [],
+ "different": [
+  {
+   "path": "META/care_map.pb",
+   "kind": "content",
+   "detail": [
+    "binary, 613 and 613 bytes"
+   ],
+   "sha256": [
+    "2a74fac75a17b4b0b625672f86a4088e9ada66de737edac415297a1749dc03a6",
+    "aa7e5428d897183ada079140d5b5a8d5fc2200a844333b008ac2517b9df8a854"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "block ranges of the partition images, fingerprints"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "META/vbmeta_digest.txt",
+   "kind": "content",
+   "detail": [
+    "- 4850f36b9c9a1c900b312ee7e441b00db796de7552a61ee85192a9c431db816c",
+    "+ c6ba8ffad01906afb0dad75ea4f814b211ae3d6fbe583472fc690ee928ff2e6b"
+   ],
+   "sha256": [
+    "426873aff5b351a7fb4d8471b9695fc12eddef2337abfe73ff71edceb6767703",
+    "4424f7f784204aa645f54a681585444ced59c19d3a26e34be2f04c7e7d962b4c"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "a digest"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "- ro.system.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "+ ro.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w",
+    "+ ro.system.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w"
+   ],
+   "sha256": [
+    "b5286071fcdf0e100cc357efaa0e1495a4cc3ce0f99b918ac9eae7ec84752531",
+    "b4dfd1817e067b15a2ac1a5a49330db4d2d7278ee85fbc7052b4b8441974810f"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.build.date",
+      "ro.build.date.utc",
+      "ro.build.description",
+      "ro.build.fingerprint",
+      "ro.build.uuid",
+      "ro.build.version.incremental",
+      "ro.system.build.date",
+      "ro.system.build.date.utc",
+      "ro.system.build.fingerprint",
+      "ro.system.build.uuid",
+      "ro.system.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardDougaka/AwaiStandardDougaka.apk",
+   "kind": "signature",
+   "detail": [
+    "40da97786a894c54",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "e796a30280a76d87efbd9b782389752451a3eabf59a53894dcf0b965161df67f",
+    "f7a8e3d737001111779483fde4664b2ce8dbca42e31bc565d57a09792bace4e4"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardDrive/AwaiStandardDrive.apk",
+   "kind": "signature",
+   "detail": [
+    "0eab9cd1a2ecbcd9",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "b790fd1ac3d5689310e726588437c6c02837f746ed017e8a767c2a7d1ab4e806",
+    "601d36a13b65a1ac05a94764def02f3cb3c2043afebedaac39d9e0a005acd811"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardNyuryoku/AwaiStandardNyuryoku.apk",
+   "kind": "signature",
+   "detail": [
+    "405fa7d3ec0480fe",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "d6ab0e664e42d4cd9ddac74b169c2af340832e0ea180c4068c510893ec8c2bac",
+    "d609f8ca7f42143133dde4f8b58ce8aece8d54675d1e207cc42a9c9ee5245506"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardTalkback/AwaiStandardTalkback.apk",
+   "kind": "signature",
+   "detail": [
+    "38a13ec96c3fed3b",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "e0c629613dc2048c5ec4191d2067b3fc3ed6b252a96678234d832b9613977561",
+    "74c6bd5f9b28087132b90194eeb7020342653800379c4399443b90019c613de9"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/app/AwaiStandardYomiage/AwaiStandardYomiage.apk",
+   "kind": "signature",
+   "detail": [
+    "7a22aecaadc128bc",
+    "a40da80a59d170ca"
+   ],
+   "sha256": [
+    "4f0c92f537d80cdcd4f0be555ffdae27919256e7bb29285deefc5ed511c9bbb3",
+    "aad1210fd39aad8aa3c228042050f05235c3ef377072b177f5bac591bf5e4184"
+   ],
+   "cause": "signing key",
+   "causes": [
+    {
+     "cause": "signing key",
+     "shown": [
+      "equal without signature"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/product/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "- ro.product.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "+ ro.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w",
+    "+ ro.product.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w"
+   ],
+   "sha256": [
+    "11e2f899ba87d492e28d1493162649c271645b8ffa981ebf5226e4b1bea26e35",
+    "77884e9b5a4eef7cc543accc0a1cb1bd8e16894e8b645ec0e8b0bdeb476da05b"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.build.date",
+      "ro.build.date.utc",
+      "ro.build.description",
+      "ro.build.fingerprint",
+      "ro.build.uuid",
+      "ro.build.version.incremental",
+      "ro.product.build.date",
+      "ro.product.build.date.utc",
+      "ro.product.build.fingerprint",
+      "ro.product.build.uuid",
+      "ro.product.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM/system_ext/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.system_ext.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "+ ro.system_ext.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w"
+   ],
+   "sha256": [
+    "6068e383f2c45aea3911895027e14c5d870fb185e0ad97da2a2c58f88a7da6b5",
+    "c7567d4b527ea18489ac18f6e65ee95f04d6e2e699cc86095d5add4626ee57d9"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.system_ext.build.date",
+      "ro.system_ext.build.date.utc",
+      "ro.system_ext.build.fingerprint",
+      "ro.system_ext.build.uuid",
+      "ro.system_ext.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "SYSTEM_DLKM/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.system_dlkm.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "+ ro.system_dlkm.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w"
+   ],
+   "sha256": [
+    "5b85d550e1c99b5b8c1759008e67a2d3fc1f1950271bf2a359857b0b429741d4",
+    "3057e6e78df43ed6f81a701e0901f93ba211c3060bd875f62679b56eaa1053d0"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.system_dlkm.build.date",
+      "ro.system_dlkm.build.date.utc",
+      "ro.system_dlkm.build.fingerprint",
+      "ro.system_dlkm.build.uuid",
+      "ro.system_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR/odm/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.odm.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "+ ro.odm.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w"
+   ],
+   "sha256": [
+    "0a20b5a8d13aa4521ef101c7a2eab04a3a95fe38920b08b248faf9945e29b740",
+    "8aaa699470f6df8d451d027e038156f1feda60da212968e13659aae7324a2a9e"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.odm.build.date",
+      "ro.odm.build.date.utc",
+      "ro.odm.build.fingerprint",
+      "ro.odm.build.uuid",
+      "ro.odm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR/odm_dlkm/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.odm_dlkm.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "+ ro.odm_dlkm.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w"
+   ],
+   "sha256": [
+    "2c7ced5d9afbddd1f2926ddcd2a398f49f609db50237b423ebf58cae9a52bdff",
+    "69a511dcaf815f0b1bb128a1c56f24c51e73505a7e62f68c819de67f2595e006"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.odm_dlkm.build.date",
+      "ro.odm_dlkm.build.date.utc",
+      "ro.odm_dlkm.build.fingerprint",
+      "ro.odm_dlkm.build.uuid",
+      "ro.odm_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "VENDOR_DLKM/etc/build.prop",
+   "kind": "content",
+   "detail": [
+    "- ro.vendor_dlkm.build.uuid=oPwkKG9bnBmPbBPZHjqWE6lOCM65Zb1iTqXIWHbvKh8",
+    "+ ro.vendor_dlkm.build.uuid=9GbCjPw-i-0su-9OmJ4YnV74PJH-wm_AySCU9JQip8w"
+   ],
+   "sha256": [
+    "495eb42dbbd5e72ae44bc910725591e49ec0b0a63e85b5bdd666cd212a8382d6",
+    "9ce77af837f5636471e47cbc9568a27a003beb145868762512740f8fe4c384b8"
+   ],
+   "cause": "build number or date",
+   "causes": [
+    {
+     "cause": "build number or date",
+     "shown": [
+      "ro.vendor_dlkm.build.date",
+      "ro.vendor_dlkm.build.date.utc",
+      "ro.vendor_dlkm.build.fingerprint",
+      "ro.vendor_dlkm.build.uuid",
+      "ro.vendor_dlkm.build.version.incremental"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/system.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/system_dlkm.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vbmeta.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor_boot.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  },
+  {
+   "path": "IMAGES/vendor_dlkm.img",
+   "kind": "image",
+   "detail": [
+    "built from the files compared here"
+   ],
+   "cause": "made from other files compared here",
+   "causes": [
+    {
+     "cause": "made from other files compared here",
+     "shown": [
+      "partition image"
+     ]
+    }
+   ]
+  }
+ ]
+}

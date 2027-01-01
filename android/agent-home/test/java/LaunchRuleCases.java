@@ -30,6 +30,13 @@ public final class LaunchRuleCases {
         same("18 and over, not declared", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 18, Declared.NONE));
         same("18 and over, unreadable", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 18, Declared.UNREADABLE));
         same("no answer at all", Outcome.DECLARE_AGE, LaunchRule.decide(true, true, 13, null));
+        // The browser button: {the app for links, the browser of the base is there, what opens}.
+        for (Object[] row : new Object[][] {
+                {"network.awai.burauza", true, "org.lineageos.jelly"}, {"network.awai.burauza", false, "network.awai.burauza"},
+                {"org.example.browser", true, "org.example.browser"}, {"org.example.browser", false, "org.example.browser"},
+                {"org.lineageos.jelly", true, "org.lineageos.jelly"},
+                {"android", true, "org.lineageos.jelly"}, {"android", false, "android"}, {null, true, "org.lineageos.jelly"}, {null, false, null}})
+            same("browser button, links with " + row[0] + ", base " + row[1], row[2], LaunchRule.browser((String) row[0], (Boolean) row[1]));
         // Control: the old rule kept an adult out of an app of the system image.
         if (before(true) || LaunchRule.decide(true, true, null, Declared.ADULT) != Outcome.OPEN) {
             failed++; System.out.println("control: the old rule and the new one agree about an adult");

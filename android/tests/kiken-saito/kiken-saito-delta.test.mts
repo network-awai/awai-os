@@ -28,6 +28,7 @@ const DELTA_JAVA_SOURCES = [
   "KikenSaitoDeltaStore.java",
   "KikenSaitoDeltaPuller.java",
   "KikenSaitoRpzPolicy.java",
+  "ExcludedHosts.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
 
 // The single class allowed to open a connection for the pull path (AWAI-4497, kiken-saito-latest/v1).
@@ -40,6 +41,7 @@ const PURE_JAVA_SOURCES = [
   "KikenSaitoKeikokuPage.java",
   "KikenSaitoWebViewGuard.java",
   "SagiBougyoGaibuShokai.java",
+  "PrivateHosts.java",
   "AwaiCallScreeningGuard.java",
   "AwaiSmsGuard.java",
   "AwaiApkGuard.java",
@@ -165,7 +167,7 @@ test("3. Zero-egress static audit on kiken-saito-delta/v1 Java sources", () => {
     for (const { label, regex } of prohibited) {
       assert.ok(!regex.test(code), `Zero-egress violation: '${label}' in ${path.relative(REPO_ROOT, file)}`);
     }
-    assert.ok(!/gftd\.[a-z]/.test(code.replace(/"\.gftd\."|"gftd"|"\.gftd"/g, "")), "no *.gftd.* hosts");
+    assert.ok(!/gftd/i.test(code), "excluded names are kept as hashes only");
     assert.ok(!/\b8788\b/.test(code), "port 8788 must not be referenced");
   }
 });
@@ -364,6 +366,7 @@ test("6. Android API 37 Java 8 compile check with kiken-saito-delta/v1 wired int
       ].map((name) => path.join(PLATFORM_DIR, name)),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBars.java"),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBarAppearance.java"),
+      path.join(REPO_ROOT, "packages/awai-webview-privacy/android/network/awai/webview/FormServiceOff.java"),
       ...(readdirSync(OSDK_DIR, { recursive: true }) as string[])
         .filter((name) => name.endsWith(".java"))
         .sort()
@@ -372,7 +375,7 @@ test("6. Android API 37 Java 8 compile check with kiken-saito-delta/v1 wired int
     execFileSync(
       "javac",
       // what the listed files use is found by itself, so a new class in this package does not break this check
-      ["--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", androidJar, "-sourcepath", path.resolve(PLATFORM_DIR, "../../.."), "-d", outDir, ...sources],
+      ["--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", `${androidJar}${path.delimiter}${path.join(REPO_ROOT, "android/store/http-libs/webkit-1.14.0-classes.jar")}`, "-sourcepath", path.resolve(PLATFORM_DIR, "../../.."), "-d", outDir, ...sources],
       { stdio: "inherit" },
     );
   } finally {

@@ -1,6 +1,6 @@
-// AWAI-3377 on an emulator this run owns: Murakumo's All devices list reads benjamin's signed usage report
+// AWAI-3377 on an emulator this run owns: Murakumo's All devices list reads one node's signed usage report
 // over the tailnet HTTPS route, one canonical consent per read. Taps are real input.
-// usage: node test/live-devices-5.mjs --serial=emulator-NNNN --apk=/abs/app.apk --out=/abs/dir --host=node@benjamin --remote=DIR
+// usage: node test/live-devices-5.mjs --serial=emulator-NNNN --apk=/abs/app.apk --out=/abs/dir --host=USER@HOST --remote=DIR --device=ID --origin=https://NAME.NETWORK.ts.net:8443
 //   DIR on the host holds reporter.pid / reporter.log (see node/README.md). The emulator must resolve MagicDNS
 //   (for example -dns-server 100.100.100.100).
 import {execFileSync} from 'node:child_process';import fs from 'node:fs';import crypto from 'node:crypto';import path from 'node:path';
@@ -8,7 +8,7 @@ const opt=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').sp
 const adbPath=path.join(process.env.HOME,'Library/Android/sdk/platform-tools/adb');
 const adb=(...a)=>execFileSync(adbPath,['-s',opt.serial,...a],{encoding:'utf8',maxBuffer:1<<26});
 const remote=cmd=>execFileSync('ssh',['-o','BatchMode=yes','-o','StrictHostKeyChecking=yes',opt.host,`cd ${opt.remote} && ${cmd}`],{encoding:'utf8'});
-const PKG='network.awai.murakumo',DEVICE='benjamin',ORIGIN='https://benjamin.tail110d8b.ts.net:8443';const results=[];const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const PKG='network.awai.murakumo',DEVICE=opt.device,ORIGIN=opt.origin;const results=[];const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const check=(name,ok,detail)=>{results.push({check:name,passed:!!ok,detail:ok?undefined:detail});console.log(`${ok?'PASS':'FAIL'} ${name}${ok||detail===undefined?'':'  '+JSON.stringify(detail)}`);return ok;};
 fs.mkdirSync(opt.out,{recursive:true});
 const anrWaits=[];
@@ -34,10 +34,10 @@ async function read(c,answer){await c.ev(`document.getElementById('read-reports'
  let c=await cdp();await sleep(2000);
  ev.cspMeta=await c.ev(`document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content??null`);
  ev.ed25519=await c.ev(`crypto.subtle.importKey('raw',new Uint8Array(32),{name:'Ed25519'},false,['verify']).then(()=>'supported',e=>String(e))`);
- let k=await card(c);check('the list shows benjamin with no report read yet',k?.when==='none',k);
+ let k=await card(c);check('the list shows the node with no report read yet',k?.when==='none',k);
  // 1. Deny: no request reaches the reporter.
  let before=requests();let r=await read(c,'Deny');
- check('Read reports opens the canonical consent dialog for benjamin’s usage endpoint',r.tapped&&r.dialog.includes('benjamin.tail110d8b.ts.net:8443')&&r.dialog.includes('/v1/murakumo/usage'),r.dialog?.slice(0,500));
+ check('Read reports opens the canonical consent dialog for the node’s usage endpoint',r.tapped&&r.dialog.includes(new URL(ORIGIN).host)&&r.dialog.includes('/v1/murakumo/usage'),r.dialog?.slice(0,500));
  check('the owner taps Deny',r.answered);await sleep(3000);
  k=await card(c);check('denied: no request reached the reporter and the card says nothing was sent',requests()===before&&/Nothing was sent|何も送っていません/.test(k?.text)&&k?.when==='none',{before,after:requests(),k});
  // 2. Allow: the signed report arrives, verifies against the pinned key and fills the card.
@@ -46,8 +46,8 @@ async function read(c,answer){await c.ev(`document.getElementById('read-reports'
  k=await card(c);ev.allowedCard=k?.text;
  check('allowed: exactly one request reached the reporter',requests()===before+2,{before,after:requests(),note:'one direct curl plus one read'});
  check('the card is fresh, from a report that verified against the pinned key',k?.when==='fresh',k);
- check('it names the model benjamin serves and its state',/Qwen3 · 0\.6B · (idle|generating)/.test(k?.text??''),k?.text);
- check('it shows benjamin’s RAM total, CPU, GPU and disk',/16 GiB/.test(k?.text??'')&&/CPU\n\d+ %/.test(k?.text??'')&&/GPU\n\d+ %/.test(k?.text??'')&&/GiB free of|GiB 空き/.test(k?.text??''),k?.text);
+ check('it names the model the node serves and its state',/Qwen3 · 0\.6B · (idle|generating)/.test(k?.text??''),k?.text);
+ check('it shows the node’s RAM total, CPU, GPU and disk',/16 GiB/.test(k?.text??'')&&/CPU\n\d+ %/.test(k?.text??'')&&/GPU\n\d+ %/.test(k?.text??'')&&/GiB free of|GiB 空き/.test(k?.text??''),k?.text);
  ev.directLoaded=directUsage.loaded?.model;ev.directRamTotal=directUsage.ram.total;
  // 3. The reporter stops: the read fails, the last report stays with its age, then goes stale and shows no values.
  remote('kill $(cat reporter.pid); sleep 1; true');before=requests();

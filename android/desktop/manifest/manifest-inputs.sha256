@@ -57,6 +57,7 @@ eb7b32c4fbb194387d5c1ce36c4d07a71eaf5e637a8ba105de80749d0ce1bf55  android/deskto
 e3e2e8ec56bdc65fee37cd92826dbc7db68dd7f94373e7312c03e6dce1a7100a  android/desktop/mainline-generic/ab/protected-v3/early-graphics-property-contexts.patch
 bd1905508a4e319ba2380e87c696691dd764e4031bc47a27deec8e22b2fde6bd  android/desktop/mainline-generic/ab/protected-v3/generic-init-first-stage.patch
 6dd66abc02cb3bb44cc486592b1d16777d515b7da9c1d9a5f6911cffad9fd757  android/desktop/mainline-generic/ab/protected-v3/handle-display-probe-errors.patch
+6fa91c1cc59a8ec622818e2b756520fdc38249be6136684779cc7fa160b0c7b2  android/desktop/mainline-generic/ab/protected-v3/keyboard-esc.patch
 34d4e1f5621683aff916d59c13eb3662e5915afe7270a5d3e56d16b9772630f6  android/desktop/mainline-generic/ab/protected-v3/mainline-boot-control-kmsg.patch
 065ff6bf114aa9b1f019be1ee4b04c92912b4edb3d697cbeb9b9e22b272709ff  android/desktop/mainline-generic/ab/protected-v3/mainline-grub-boot-state.patch
 adbbcfefbcb9ffaceff025ad18e73fd075ecaddc364319c67ce78b216866ae22  android/desktop/mainline-generic/ab/protected-v3/wait-for-graphics-coldboot.patch
@@ -86,3 +87,5 @@ b26edfc7b65994e1b10b1a1f19a4bfbdec90fd281ebc741f3c5ada2d45c62ccf  android/deskto
 1d675e01694384b11ca8ac0029d454e1f2555cbe3b3fdbcc0364e68df9922890  android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-drm-labels.patch
 ac9ebcd4623482ea15d22cbb973ad2a093ba63b132184ff47dbb4f9ea3fbe549  android/desktop/pc-ab-device/patches/virtio-common-awai-userdata-grow.patch
 393d60bd328948bf356c018d22652cfb14c0c201fd1e8a6f427bf655d08d86df  android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch
+84aa42cc9f21429b5283165208b0e7869a05f8d45ec2f4b50cd9600c82f6008a  android/desktop/vm-arm64/patches/drm-hwcomposer-upstream-2d-send-frames.patch
+99fb34b89e667ca3031c3eb5e709485e5f4eb59df957ab19a08bcf460a4588bf  android/desktop/vm-arm64/patches/minigbm-upstream-2d-real-format.patch

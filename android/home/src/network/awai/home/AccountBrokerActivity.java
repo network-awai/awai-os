@@ -15,6 +15,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
 import network.awai.platform.Strings;
+import network.awai.webview.FormServiceOff;
 import org.json.JSONObject;
 
 /** Broker for the signed account of the current Android user. */
@@ -91,6 +92,7 @@ public final class AccountBrokerActivity extends Activity {
             return;
         }
         approved = true;
+        FormServiceOff.apply();
         web = new WebView(this);
         setContentView(web);
         web.getSettings().setJavaScriptEnabled(true);

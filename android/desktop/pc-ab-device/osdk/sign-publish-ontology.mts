@@ -31,6 +31,7 @@ export const SIGN_PUBLISH_ACTION_NAMES = [
   "upload-release-asset",
   "publish-index",
   "feed-pr",
+  "merge-feed-pr",
   "deploy-feed-worker",
 ];
 /** The read-only Functions. */

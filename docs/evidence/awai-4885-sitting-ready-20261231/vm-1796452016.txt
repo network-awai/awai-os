@@ -1,0 +1,157 @@
+1796452016 in the VM on the Mac, 2026-12-31. Screen times are seconds since the command; the hash is that of the picture.
+
+== first-16
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=24838243)	61%; charging; (no estimate) present: true
+/dev/disk3s5   971350180 918631672  52718508  95% /System/Volumes/Data
+19:01  up 1 day, 20:04, 4 users, load averages: 6.69 9.83 8.07
+
+start 09:01:00Z nId": "vm-arm64-run.20261231090101",
+ "state": "done",
+ "summary": "vm-arm64-run ok",
+ "evidence": {
+  "stdoutSha256": "1f934dbbc8488f2c4ed9d92741e79f2bb24a1757e69ce019f3f9113e221665d4",
+  "stdoutTail": "{\"ok\": true, \"pid\": 63388, \"serialOffset\": 0, \"memoryMiB\": 4096, \"cpus\": 4}\n"
+ }
+}
+ 
+ 
+0 2.9 d6ca2c19 14969
+1 3.9 64eaa3ed 15055
+2 5.1 e43c6c6b 15059
+3 6.1 6c430749 15063
+4 7.1 908eed20 15068
+5 8.1 83ea608e 6519
+6 9.2 43baa8df 82026
+7 10.2 f2b1352f 84740
+8 11.2 f2b1352f 84740
+9 12.2 f2b1352f 84740
+10 13.2 f2b1352f 84740
+11 14.3 f2b1352f 84740
+12 15.3 f2b1352f 84740
+13 16.3 f2b1352f 84740
+14 17.3 f2b1352f 84740
+15 18.3 f2b1352f 84740
+16 19.4 f2b1352f 84740
+17 20.5 f2b1352f 84740
+18 21.5 85e1163c 92644
+19 22.5 11376e46 82616
+20 23.6 3ffead26 75243
+21 25.1 89dd49b8 34392
+22 26.9 478f9389 34398
+23 28.3 3b12aac2 34390
+24 30.0 e471308a 34390
+25 31.4 e46a725d 34394
+26 32.7 72f415bb 34359
+27 34.0 ac1b85bd 34394
+28 35.3 478f9389 34398
+29 36.7 ced4a8bf 34392
+30 38.1 00e30691 34359
+31 39.5 3b12aac2 34390
+32 41.1 3b12aac2 34390
+
+== state-16
+$ shell getprop ro.build.version.incremental; getprop ro.boot.slot_suffix; getprop ro.boot.verifiedbootstate; getprop ro.boot.vbmeta.device_state; getprop ro.crypto.state; getprop persist.sys.locale; settings get secure default_input_method; settings get secure enabled_input_methods; settings get secure tts_default_synth; pm list packages | wc -l; dumpsys audio | grep -E "10119/" | grep "18:10:" | cut -c1-175; dumpsys dropbox | grep -iE "crash|anr|tombstone"; logcat -b crash -d | tail -3; ps -A | grep -ci bluetooth; head -3 /proc/meminfo
+1796452016
+_a
+green
+locked
+encrypted
+ja
+network.awai.nyuryoku/com.kazumaproject.mozc_android.ime.MozcInputMethodService
+com.android.inputmethod.latin/.LatinIME:network.awai.nyuryoku/com.kazumaproject.mozc_android.ime.MozcInputMethodService
+network.awai.yomiage
+208
+0
+MemTotal:        3974568 kB
+MemFree:          282008 kB
+MemAvailable:     671396 kB
+
+
+== apps-16
+$ shell logcat -b crash -c; pm list packages | wc -l; for a in $(cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER | grep / | sort -u); do p=${a%%/*}; echo $p $(am start -W -n $a | grep -E 'Status|TotalTime' | tr '\n' ' '); sleep 1.5; pidof $p >/dev/null || echo NOT RUNNING $p; done; logcat -b crash -d | grep -E 'Process:|Exception' ; echo end
+208
+com.android.calculator2 Status: ok TotalTime: 865
+com.android.deskclock Status: ok TotalTime: 681
+com.android.documentsui Status: ok TotalTime: 1028
+com.android.settings Status: ok TotalTime: 887
+network.awai.burauza Status: ok TotalTime: 312
+network.awai.drive Status: ok TotalTime: 118
+network.awai.gaka Status: ok TotalTime: 201
+network.awai.home Status: ok TotalTime: 62
+network.awai.kagitaba Status: ok TotalTime: 182
+network.awai.murakumo.net Status: ok TotalTime: 254
+network.awai.murakumo Status: ok TotalTime: 237
+network.awai.nyuryoku Status: ok TotalTime: 578
+network.awai.store Status: ok TotalTime: 404
+network.itonami.app Status: ok TotalTime: 191
+network.itonami.dougaka Status: ok TotalTime: 767
+org.lineageos.aperture Status: ok TotalTime: 1083
+org.lineageos.etar Status: ok TotalTime: 731
+org.lineageos.glimpse Status: ok TotalTime: 395
+org.lineageos.jelly Status: ok TotalTime: 547
+org.lineageos.recorder Status: ok TotalTime: 452
+org.lineageos.twelve Status: ok TotalTime: 477
+end
+
+
+== watch-n16
+n16w01 1 671b741ef013 load 6.79 free 53.1 GB battery 48%
+n16w02 31 dddc2cdf2adb load 5.62 free 52.8 GB battery 48%
+n16w03 61 dddc2cdf2adb load 5.45 free 52.8 GB battery 48%
+n16w04 91 7c4bfcb1210a load 4.79 free 52.8 GB battery 47%
+n16w05 121 7c4bfcb1210a load 7.11 free 52.8 GB battery 47%
+n16w06 151 c40999212648 load 5.99 free 52.8 GB battery 47%
+n16w07 181 c40999212648 load 6.85 free 52.8 GB battery 47%
+n16w08 211 1b8f152b3799 load 5.06 free 52.8 GB battery 46%
+n16w09 241 1b8f152b3799 load 4.20 free 52.8 GB battery 46%
+n16w10 271 73708358a27c load 4.27 free 52.8 GB battery 46%
+n16w11 301 73708358a27c load 3.94 free 52.8 GB battery 46%
+n16w12 331 6df287e6871d load 5.51 free 52.8 GB battery 46%
+n16w13 361 6df287e6871d load 5.66 free 52.8 GB battery 46%
+n16w14 391 6eae4f943f7f load 4.41 free 52.8 GB battery 46%
+n16w15 421 6eae4f943f7f load 4.77 free 52.8 GB battery 46%
+n16w16 451 354ee113b9f0 load 4.58 free 52.8 GB battery 46%
+n16w17 481 354ee113b9f0 load 6.09 free 52.8 GB battery 46%
+n16w18 511 030038605dfb load 4.35 free 52.8 GB battery 46%
+n16w19 541 030038605dfb load 6.26 free 52.8 GB battery 46%
+n16w20 571 366766f115f1 load 8.18 free 52.7 GB battery 45%
+n16w21 601 366766f115f1 load 7.06 free 52.7 GB battery 45%
+
+== after-watch-16
+$ shell cat /proc/uptime; dumpsys dropbox | grep -iE "crash|anr|tombstone|watchdog"; logcat -b crash -d | tail -3; dumpsys activity activities | grep topRes | head -1
+1878.98 7029.61
+    topResumedActivity=ActivityRecord{34997320 u0 org.lineageos.twelve/.MainActivity t34}
+
+
+== restart (the first picture of the lock screen is the one at 16 s)
+09:32:32.336278000
+1s b8f1c366 16319
+3s 32b22fba 18232
+5s 2a6066d6 19519
+7s bf2fa541 310742
+9s 8313ec0b 26248
+12s 4a83076d 26182
+14s 46366ff8 26191
+16s e8d79a94 382578
+19s 5a07c13d 370120
+21s 864bb3e5 369723
+23s 864bb3e5 369723
+26s 864bb3e5 369723
+28s 92d8333f 370716
+30s 21fa12d4 22729
+32s aeb9b206 22727
+35s aeb9b206 22727
+37s aeb9b206 22727
+39s aeb9b206 22727
+41s aeb9b206 22727
+44s aeb9b206 22727
+46s aeb9b206 22727
+48s aeb9b206 22727
+
+== audio while TalkBack spoke, dumpsys audio and media.audio_flinger, 18:10:29 to 18:10:37 local
+AudioPlaybackConfiguration piid:167 deviceIds:[2] type:android.media.AudioTrack u/pid:10119/3085 state:started usage=USAGE_ASSISTANCE_ACCESSIBILITY   (uid 10119 is network.awai.yomiage)
+output thread: Standby: no, Total writes: 1839, 1911, 1984, 2055, 2128 at steps of 1.5 s; then Standby: yes, 2138
+
+== new audio tracks of network.awai.yomiage after Home was opened with TalkBack on
+18:20:37.883 18:20:48.422 18:20:59.046   (an earlier run: 18:16:23.161 :33.865 :44.761 :55.403 18:17:06.220)

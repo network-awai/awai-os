@@ -7,7 +7,9 @@ import test from "node:test";
 import { REPO_CI_ARTIFACT_ROOT } from "./awai-repo-ci.mts";
 import { BUILD_ACTIONS } from "./build-ops.mts";
 import { signingFile } from "./product-signing-actions.mts";
-import { AWAI_4885_SIGNING_DECISION } from "./product-signing-decision.mts";
+import { AWAI_5074_CPU_DECISION } from "./engine-cpu-decision.mts";
+import { AWAI_4953_HOME_DECISION } from "./image-home-decision.mts";
+import { AWAI_4885_SIGNING_DECISION, AWAI_4953_SITTING_DECISION } from "./product-signing-decision.mts";
 import { specById } from "./script-actions.mts";
 import { computeInputsDigest, computeTotals } from "./shipping-agent-ops-decisions.mts";
 
@@ -72,8 +74,16 @@ test("everything that can ask 1Password needs the owner, and a rehearsal cannot 
   for (const id of ["titles", "serve"]) assert.ok(![...(specById(`product-signing.${id}`)?.flags ?? [])].join().includes("rehearsal"));
 });
 
-test("the decision where the signing runs recomputes to its recorded totals, digest and single winner", () => {
-  const d = AWAI_4885_SIGNING_DECISION, totals = computeTotals(d.input);
+test("the key of the F-Droid repository is in a session of its own, and its Action names the index with a hash", () => {
+  const scopes = specById("product-signing.serve")?.values?.["--scopes"];
+  assert.ok(scopes?.test("index") && scopes.test("os,ota,avb") && scopes.test("apps"));
+  for (const mixed of ["index,os", "apps,index", "os,ota,avb,index"]) assert.ok(!scopes?.test(mixed), mixed);
+  const index = specById("product-signing.index");
+  assert.deepEqual([index?.effect, index?.require, index?.hashes, index?.outputs], ["action", ["--session"], [["#1", "#2"]], ["#3"]]);
+});
+
+for (const d of [AWAI_4885_SIGNING_DECISION, AWAI_4953_SITTING_DECISION, AWAI_4953_HOME_DECISION, AWAI_5074_CPU_DECISION]) test(`the decision ${d.input.decisionId} recomputes to its recorded totals, digest and single winner`, () => {
+  const totals = computeTotals(d.input);
   assert.equal(computeInputsDigest(d.input), d.expectedInputsDigest);
   assert.deepEqual(totals, d.expectedTotals);
   const [first, second] = Object.entries(totals).sort((a, b) => b[1] - a[1]);

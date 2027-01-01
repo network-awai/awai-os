@@ -5,7 +5,7 @@ Never installs on a device. Outputs stay in the task's .agent-output directory b
 """
 import argparse, base64, hashlib, json, math, os, pathlib, shutil, subprocess, time, zipfile, re, urllib.parse
 import sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import store_keychain
+import age_classes, store_keychain
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # AWAI-3882: the publisher is defined once in store/catalog-source/series-apps.json and
@@ -180,13 +180,14 @@ def store_query_packages(pins=None):
     for i in ids:
         if not re.fullmatch(r'[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+', i): raise SystemExit(f'not a package id for <queries>: {i}')
     return sorted(ids)
-def store_http_libraries():
+def host_libraries(online_store=False):
+    """The pinned libraries of an app: AndroidX WebKit for every HostActivity app, the HTTP libraries only for the online Store."""
     vendor = ROOT / 'android/store/http-libs'
     pins = json.loads((vendor / 'SHA256.json').read_text(encoding='utf-8'))
-    jars = [vendor / filename for filename in pins]
+    jars = [vendor / filename for filename in pins if online_store or filename.startswith('webkit-')]
     for library in jars:
         if not library.is_file() or digest(library) != pins[library.name]:
-            raise SystemExit(f'online Store HTTP library missing or changed: {library.name}')
+            raise SystemExit(f'pinned library missing or changed: {library.name}')
     return jars
 
 def write_closed_qa_network_config(resources, tls_ca):
@@ -295,7 +296,7 @@ def manifest(pkg, activity, version, kind, online=False, debuggable=True, query_
         perms += '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>'
         extra = ('<service android:name="network.awai.home.LauncherWatchJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>'
                  '<activity android:name="network.awai.home.AppearanceActivity" android:exported="false" android:label="@string/home_appearance_title"/>'
-                 '<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/home_account_title"/>'
+                 '<activity android:name="network.awai.home.UnlockedActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay"/>''<activity android:name="network.awai.home.AccountBrokerActivity" android:exported="true" android:excludeFromRecents="true" android:label="@string/home_account_title"/>'
                  '<provider android:name="network.awai.home.HostAccountProvider" android:authorities="network.awai.home.account" android:exported="true" android:permission="network.awai.permission.HOST_ACCOUNT"/>'
                  '<provider android:name="network.awai.home.AccountEligibilityProvider" android:authorities="network.awai.home.eligibility" android:exported="true" android:permission="network.awai.permission.ACCOUNT_ELIGIBILITY"/>'
                  '<provider android:name="network.awai.home.LaunchRuleProvider" android:authorities="network.awai.home.launch" android:exported="true" android:permission="android.permission.MANAGE_ACTIVITY_TASKS"/>')
@@ -429,7 +430,7 @@ def validate_itonami_qa_args(ap, args):
 
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=pathlib.Path('/opt/homebrew/opt/openjdk/bin'));ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--yotei-apk',type=pathlib.Path,default=None,help='network.awai.yotei APK from network-awai/app-yotei');ap.add_argument('--yotei-handover-apk',type=pathlib.Path,default=None,help='final network.itonami.yotei handover APK from network-awai/app-yotei (AWAI_PACKAGE_ROLE=legacy)');ap.add_argument('--in-repo-yotei',action='store_true',help='development only: bundle the in-repo android/yotei build instead of the app-yotei APKs');ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
+    ap=argparse.ArgumentParser();ap.add_argument('--version',type=int,default=1);ap.add_argument('--sdk',type=pathlib.Path,default=pathlib.Path.home()/'Library/Android/sdk');ap.add_argument('--java',type=pathlib.Path,default=store_keychain.default_java());ap.add_argument('--out',type=pathlib.Path,default=ROOT/'.agent-output/android');ap.add_argument('--skip-cljs',action='store_true');ap.add_argument('--online-pins',type=pathlib.Path);ap.add_argument('--catalog-revision',type=int,default=None);ap.add_argument('--itonami-apk',type=pathlib.Path,default=None);ap.add_argument('--torihiki-bot-apk',type=pathlib.Path,default=None);ap.add_argument('--yotei-apk',type=pathlib.Path,default=None,help='network.awai.yotei APK from network-awai/app-yotei');ap.add_argument('--yotei-handover-apk',type=pathlib.Path,default=None,help='final network.itonami.yotei handover APK from network-awai/app-yotei (AWAI_PACKAGE_ROLE=legacy)');ap.add_argument('--in-repo-yotei',action='store_true',help='development only: bundle the in-repo android/yotei build instead of the app-yotei APKs');ap.add_argument('--tabi-mikake-apk',type=pathlib.Path,default=None);ap.add_argument('--deai-apk',type=pathlib.Path,default=None);ap.add_argument('--hiring-apk',type=pathlib.Path,default=None);ap.add_argument('--kumade-apk',type=pathlib.Path,default=None);ap.add_argument('--payment-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/payment-drafts (AWAI-3157/3159)');ap.add_argument('--securities-drafts-apk',type=pathlib.Path,default=None, help='Development-signed Tauri APK from apps/securities-drafts (AWAI-3158/3159)');ap.add_argument('--local-apps-dir',type=pathlib.Path,default=None);ap.add_argument('--home-only',action='store_true')
     ap.add_argument('--fdroid-update-config', type=pathlib.Path,
                     help='Public Awai Store HTTPS repository and Android installer trust pins')
     ap.add_argument('--age-classes', type=pathlib.Path, help='Table of approved age classes for a debuggable Home with a throwaway key list')
@@ -439,8 +440,6 @@ def main():
     ap.add_argument('--agent-trace-online', action='store_true', help='Admit the feed-enabled agent trace APK with INTERNET')
     ap.add_argument('--agent-trace-sha256', help='Expected SHA-256 from the source app build receipt')
     ap.add_argument('--bundle-registry-assoc', action='store_true', help='Bundle the pinned release-signed Registry Assoc APK')
-    ap.add_argument('--approved-yotei', action='append', default=[], metavar='SHA256=APK',
-                    help='Pin an already approved offline Yotei APK without changing its signer')
     ap.add_argument('--unsigned-home', action='store_true', help='Build a non-debuggable Home APK for a separate APK signing service')
     ap.add_argument('--burauza-signer-sha256', default=None,
                     help='Optional pinned Burauza publisher certificate SHA-256 for AwaiHome openAccountLink routing')
@@ -449,7 +448,7 @@ def main():
     ap.add_argument('--unsigned-store-update', type=pathlib.Path,
                     help='prepare an unsigned Store update using the trusted assets from this signed base Store APK')
     ap.add_argument('--refresh-catalog-keychain', action='store_true',
-                    help='with --unsigned-store-update, re-sign a renewed catalog (revision=max(base+1,version), +30d) using the sequence-3 keychain catalog key')
+                    help='with --unsigned-store-update, re-sign a renewed catalog (revision=max(base+1,version), +30d) using the sequence-3 keychain catalog key'); ap.add_argument('--catalog-expires-at', type=int, metavar='UNIX_SECONDS', help='with --refresh-catalog-keychain, the end of the catalog instead of +30d; not after the end of the key list (AWAI-4412)')
     ap.add_argument('--store-base-sha256')
     ap.add_argument('--store-base-signer-sha256')
     ap.add_argument('--dapp-distribution', type=pathlib.Path)
@@ -530,8 +529,8 @@ def main():
             ap.error('--unsigned-store-update requires an empty output directory')
     elif args.store_base_sha256 or args.store_base_signer_sha256:
         ap.error('base Store pins require --unsigned-store-update')
-    elif args.refresh_catalog_keychain:
-        ap.error('--refresh-catalog-keychain requires --unsigned-store-update')
+    elif args.refresh_catalog_keychain: ap.error('--refresh-catalog-keychain requires --unsigned-store-update')
+    if args.catalog_expires_at is not None and not args.refresh_catalog_keychain: ap.error('--catalog-expires-at requires --refresh-catalog-keychain')
     unsigned_output = args.unsigned_home or args.unsigned_store_update is not None
     if bool(args.agent_trace_apk) != bool(args.agent_trace_sha256):
         ap.error('--agent-trace-apk and --agent-trace-sha256 must be supplied together')
@@ -757,6 +756,8 @@ def main():
             # Exactly the origin declared by torihiki.js; HostActivity.torihikiRead/torihikiTx narrow it to the declared routes.
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'","connect-src https://torihiki-node.04-feasts-minded.workers.dev")
             (staged_assets/'index.html').write_text(html)
+        if kind in ('home','store'): # both open the Store's calendar only when that very file is on this list (AccountGate.isApprovedCalendar)
+            shutil.copyfile(ROOT/'android'/'home'/'reviewed-calendar-approvals.json',staged_assets/'calendar-approvals.json')
         if kind=='home':
             agent_home_bundle = generated/'agent-home.js'
             if not agent_home_bundle.is_file() or agent_home_bundle.stat().st_size == 0:
@@ -778,7 +779,7 @@ def main():
             for name in ('store-root.der','keys.txt','keys.sig'):
                 if args.key_list:shutil.copyfile(args.key_list/name,staged_assets/name)
             if not args.key_list:print('NOTE: this Home has no --key-list, so it refuses every app of the Store (AWAI-4261)',file=sys.stderr)
-            shutil.copyfile(args.age_classes or ROOT/'android/home/reviewed-age-classes.json',staged_assets/'age-classes.json')
+            (staged_assets/'age-classes.json').write_text(age_classes.shipped((args.age_classes or ROOT/'android/home/reviewed-age-classes.json').read_text()))
             connect="connect-src https://relay.awai.network "+' '.join(s['origin'] for s in sources)
             html=(staged_assets/'index.html').read_text().replace("connect-src 'none'",connect)
             html=html.replace('<html lang="en">',f'<html lang="en" data-setup-engine="{args.setup_engine}">',1)
@@ -815,26 +816,25 @@ def main():
         sources=list((ROOT/'android/shared/src').rglob('*.java'))+list((ROOT/'android'/kind/'src').rglob('*.java'))+list((ROOT/'packages/awai-system-bars/android').rglob('*.java'))+list(gen.rglob('*.java'))
         if kind == 'store':
             sources.append(fdroid/'installer/src/network/awai/installer/FdroidUpdateProof.java')
-        libraries = []
+        # HostActivity turns WebView's form service off, so every app built on it carries that rule and its library.
+        libraries = host_libraries(online_store)
+        sources += list((ROOT/'packages/awai-webview-privacy/android').rglob('*.java'))
         if online_store:
-            libraries = store_http_libraries()
             sources += list((ROOT/'android/store/online-src').rglob('*.java'))
-            sources += list((ROOT/'packages/awai-webview-privacy/android').rglob('*.java'))
         classpath = os.pathsep.join(str(entry) for entry in [jar, *libraries])
         run([args.java/'javac','--release','8','-encoding','UTF-8','-cp',classpath,'-d',classes,*sources])
         run([tools/'d8','--min-api','33','--lib',jar,'--output',dex,*classes.rglob('*.class'),*libraries])
         unsigned=stage/'unsigned.apk';shutil.copyfile(stage/'resources.apk',unsigned)
         with zipfile.ZipFile(unsigned,'a',compression=zipfile.ZIP_DEFLATED)as z:
             for f in dex.glob('*.dex'):z.write(f,f.name)
-            if libraries:
-                vendor = ROOT/'android/store/http-libs'
-                for name in ('LICENSE', 'NOTICE'):
-                    z.write(vendor/name, f'assets/licenses/store-http/{name}')
-                for library in libraries:
-                    with zipfile.ZipFile(library) as source:
-                        for entry in source.namelist():
-                            if entry.endswith('.kotlin_builtins') or entry == 'okhttp3/internal/publicsuffix/publicsuffixes.gz':
-                                z.writestr(entry, source.read(entry))
+            vendor = ROOT/'android/store/http-libs'
+            for name in ('LICENSE', 'NOTICE'):
+                z.write(vendor/name, f'assets/licenses/{"store-http" if online_store else "webkit"}/{name}')
+            for library in libraries:
+                with zipfile.ZipFile(library) as source:
+                    for entry in source.namelist():
+                        if entry.endswith('.kotlin_builtins') or entry == 'okhttp3/internal/publicsuffix/publicsuffixes.gz':
+                            z.writestr(entry, source.read(entry))
         run([tools/'zipalign','-f','4',unsigned,stage/'aligned.apk'])
         if args.unsigned_home or args.unsigned_store_update:
             apk=out/f'{kind}-v{args.version}-unsigned.apk'
@@ -879,7 +879,7 @@ def main():
             if base_catalog.get('schema') != 'itonami.store.bundled.v1' or not base_catalog.get('apps'):
                 raise SystemExit('base Store catalog is invalid or empty')
             new_rev = max(int(base_catalog['revision']) + 1, args.version)
-            new_exp = int(time.time()) + 30 * 86400
+            new_exp = store_keychain.catalog_end(int(time.time()), args.catalog_expires_at, verified_kl['expiresAt'])
             refreshed = {
                 'schema': 'itonami.store.bundled.v1',
                 'revision': new_rev,

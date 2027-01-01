@@ -30,6 +30,7 @@ const PURE_JAVA_SOURCES = [
   "KikenSaitoDeltaStore.java",
   "KikenSaitoDeltaPuller.java",
   "KikenSaitoRpzPolicy.java",
+  "ExcludedHosts.java",
 ].map((name) => path.join(PLATFORM_DIR, name));
 
 const ALL_KIKEN_JAVA_SOURCES = [
@@ -247,6 +248,7 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
       // zero-egress audit above and has its own audit in kiken-saito-delta.test.mts test 7 (AWAI-4497).
       path.join(PLATFORM_DIR, "KikenSaitoHttpsFetcher.java"),
       path.join(PLATFORM_DIR, "SagiBougyoGaibuShokai.java"),
+      path.join(PLATFORM_DIR, "PrivateHosts.java"),
       path.join(PLATFORM_DIR, "AwaiCallScreeningGuard.java"),
       path.join(PLATFORM_DIR, "AwaiCallScreeningService.java"),
       path.join(PLATFORM_DIR, "AwaiSmsGuard.java"),
@@ -287,6 +289,7 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
       path.join(PLATFORM_DIR, "StoreSequence.java"),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBars.java"),
       path.join(REPO_ROOT, "packages/awai-system-bars/android/network/awai/systembars/SystemBarAppearance.java"),
+      path.join(REPO_ROOT, "packages/awai-webview-privacy/android/network/awai/webview/FormServiceOff.java"),
       // Generated awai_osdk types + runtime used by HostActivity (codex:awaios-polyglot-osdk, #1201)
       ...(readdirSync(OSDK_DIR, { recursive: true }) as string[])
         .filter((name) => name.endsWith(".java"))
@@ -302,7 +305,7 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
         "-encoding",
         "UTF-8",
         "-cp",
-        androidJar,
+        `${androidJar}${path.delimiter}${path.join(REPO_ROOT, "android/store/http-libs/webkit-1.14.0-classes.jar")}`,
         "-sourcepath", // what the listed files use is found by itself, so a new class in this package does not break this check
         path.resolve(PLATFORM_DIR, "../../.."),
         "-d",

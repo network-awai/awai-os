@@ -25,6 +25,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 import network.awai.platform.Integrity;
+import network.awai.webview.FormServiceOff;
 import java.nio.charset.StandardCharsets;
 
 /** Same-user, same-signer IPC to the account already linked in Awai Home. */
@@ -33,6 +34,7 @@ public final class HostAccountProvider extends ContentProvider {
     private static final String ORIGIN = "https://appassets.androidplatform.net/awai/";
     private static final String NONCE = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final int CALLER_WAIT_SECONDS = 5, PATIENT_WAIT_SECONDS = 20;
     private final Semaphore issuing = new Semaphore(1);
 
     @Override public boolean onCreate() { return true; }
@@ -48,7 +50,7 @@ public final class HostAccountProvider extends ContentProvider {
                     packages.checkSignatures(uid, android.os.Process.myUid()) != PackageManager.SIGNATURE_MATCH ||
                     !unlocked(context) || !issuing.tryAcquire()) return null;
             try {
-                String proof = readVerifiedProof(context, uid, nonce);
+                String proof = readVerifiedProof(context, uid, nonce, CALLER_WAIT_SECONDS);
                 if (proof.isEmpty()) return null;
                 Bundle response = new Bundle();
                 response.putString("proof", proof);
@@ -73,10 +75,31 @@ public final class HostAccountProvider extends ContentProvider {
 
     // Internal consumer of the bundled verifier. The claim is derived from a
     // verified link and possession of its device key, never a bridge argument.
-    static String profileKey(Context context) throws Exception {
+    /** The saved link is genuine, but its time is over. Nothing about the person's settings changed. */
+    static final class LinkEnded extends Exception {
+        LinkEnded() { super("link-ended"); }
+    }
+
+    static String profileKey(Context context) throws Exception { return profileKey(context, CALLER_WAIT_SECONDS); }
+
+    /**
+     * For a person who is looking at Home, and for reads in the background: a busy device can need longer than a waiting
+     * app may be kept (AWAI-181). One more try, because the hidden page can also be stopped by the system.
+     */
+    static String patientProfileKey(Context context) throws Exception {
+        try {
+            return profileKey(context, PATIENT_WAIT_SECONDS);
+        } catch (InterruptedException | LinkEnded certain) {
+            throw certain;
+        } catch (Exception first) {
+            return profileKey(context, PATIENT_WAIT_SECONDS);
+        }
+    }
+
+    private static String profileKey(Context context, int seconds) throws Exception {
         String nonce = UUID.randomUUID().toString();
         int uid = android.os.Process.myUid();
-        JSONObject proof = new JSONObject(readVerifiedProof(context, uid, nonce));
+        JSONObject proof = new JSONObject(readVerifiedProof(context, uid, nonce, seconds));
         JSONObject claim = proof.getJSONObject("claim");
         String did = claim.getString("accountDid");
         if (!"awai.host-account.v1".equals(proof.getString("schema")) ||
@@ -87,13 +110,14 @@ public final class HostAccountProvider extends ContentProvider {
         return Integrity.sha256(did.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String readVerifiedProof(Context context, int uid, String nonce) throws Exception {
+    private static String readVerifiedProof(Context context, int uid, String nonce, int seconds) throws Exception {
         if (!unlocked(context) || Looper.myLooper() == Looper.getMainLooper()) return "";
         String request = new JSONObject().put("app", APP).put("uid", uid).put("nonce", nonce).toString();
         CompletableFuture<String> result = new CompletableFuture<>();
         MAIN.post(() -> readLink(context, request, result));
         try {
-            String proof = result.get(5, TimeUnit.SECONDS);
+            String proof = result.get(seconds, TimeUnit.SECONDS);
+            if ("session-expired".equals(proof)) throw new LinkEnded();
             return unlocked(context) ? proof : "";
         } finally {
             result.complete("");
@@ -106,6 +130,7 @@ public final class HostAccountProvider extends ContentProvider {
             return;
         }
         try {
+            FormServiceOff.apply();
             WebView web = new WebView(context);
             result.whenComplete((value, error) -> MAIN.post(() -> {
                 web.removeJavascriptInterface("AwaiAccountBroker");
