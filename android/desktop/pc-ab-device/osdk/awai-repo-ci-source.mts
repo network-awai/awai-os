@@ -39,6 +39,8 @@ export function fetchCommand(dir: string, sha: string, origin: string): string {
 export interface Transfer {
   signal?: AbortSignal;
   onMiB?: (mib: number) => void;
+  /** Ends the command when it says nothing on stderr for this long; its time limit is then only the last stop. */
+  idleMs?: number;
 }
 
 export async function fetchOnGad(sha: string, p: Pick<SourcePlaces, "origin" | "remoteDir" | "there">, t: Transfer = {}): Promise<"had"> {
@@ -85,34 +87,59 @@ function endTree(root: number): void {
   }
 }
 
+/** A fetch or a push on a slow link takes as long as it needs, while something moves. */
+const IDLE_MS = 10 * 60_000, LAST_STOP_MS = 6 * 3600_000;
+
+const span = (ms: number) => (ms >= 3600_000 ? `${ms / 3600_000} hours` : ms >= 60_000 ? `${ms / 60_000} minutes` : `${ms / 1000} seconds`);
+
 export function command(cmd: string, args: string[], timeoutMs: number, t: Transfer = {}): Promise<string> {
   return new Promise((ok, fail) => {
     if (t.signal?.aborted) return fail(new Error("ended"));
-    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], timeout: timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes -o ConnectTimeout=8" } });
+    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], timeout: t.idleMs ? undefined : timeoutMs, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes -o ConnectTimeout=8" } });
     const end = () => endTree(p.pid!);
     t.signal?.addEventListener("abort", end, { once: true });
-    let out = "", err = "";
+    let out = "", err = "", sent: number | null = null, ended = "";
+    let quiet: NodeJS.Timeout | undefined;
+    const stop = (why: string) => {
+      ended = why;
+      endTree(p.pid!);
+    };
+    const moved = () => {
+      clearTimeout(quiet);
+      if (t.idleMs) quiet = setTimeout(() => stop(`nothing moved for ${span(t.idleMs!)}`), t.idleMs);
+    };
+    const last = t.idleMs ? setTimeout(() => stop(`longer than ${span(timeoutMs)}`), timeoutMs) : undefined;
+    moved();
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => {
+      moved();
       err = (err + d).slice(-4000);
       const mib = progressMiB(err);
-      if (mib !== null) t.onMiB?.(mib);
+      if (mib !== null) {
+        sent = mib;
+        t.onMiB?.(mib);
+      }
     });
     p.once("error", fail);
     p.once("close", (code) => {
       t.signal?.removeEventListener("abort", end);
+      clearTimeout(quiet);
+      clearTimeout(last);
       // progress lines end with a carriage return and say nothing about a failure
       const said = err.split("\n").map((l) => l.split("\r").filter(Boolean).at(-1) ?? "").join("\n").trim().slice(-300);
-      code === 0 ? ok(out) : fail(new Error(`${cmd} ${args.find((a) => /^(fetch|push|init)$/.test(a)) ?? ""} failed (${code}): ${said}`));
+      const what = [cmd, args.find((a) => /^(fetch|push|init)$/.test(a))].filter(Boolean).join(" ");
+      if (code === 0) ok(out);
+      else fail(new Error(ended ? `${what} ended: ${ended}; ${sent === null ? "no size reported" : `${sent.toFixed(0)} MiB sent`}` : `${what} failed (${code}): ${said}`));
     });
   });
 }
 
 /**
  * One process at a time per repository: the jobs of a commit then send it once. The lock of a process that ended is taken over.
- * The wait is longer than the holder's own time limits together (20 + 40 + 40 + 20 minutes), so a slow send does not fail the next.
+ * The wait is longer than the holder's own time limits together (20 minutes, two last stops, 20 minutes), so a slow send does
+ * not fail the next.
  */
-export async function alone<T>(lock: string, f: () => Promise<T>, waitMs = 130 * 60_000, signal?: AbortSignal): Promise<T> {
+export async function alone<T>(lock: string, f: () => Promise<T>, waitMs = 2 * LAST_STOP_MS + 60 * 60_000, signal?: AbortSignal): Promise<T> {
   mkdirSync(dirname(lock), { recursive: true });
   for (const end = Date.now() + waitMs; ; await new Promise((ok) => setTimeout(ok, 500))) {
     if (signal?.aborted) throw new Error("ended");
@@ -165,10 +192,10 @@ export async function sendCommit(sha: string, p: SourcePlaces, t: Transfer = {})
   return alone(`${p.cache}.lock`, async () => {
     if ((await p.there(prepareCommand(p.remoteDir, sha), t)).trim() === "have") return "had";
     if (!existsSync(p.cache)) await command("git", ["init", "-q", "--bare", p.cache], 30_000);
-    const git = (a: string[], how: Transfer) => command("git", ["-C", p.cache, ...a], 40 * 60_000, how);
+    const git = (a: string[], how: Transfer) => command("git", ["-C", p.cache, ...a], LAST_STOP_MS, { ...how, idleMs: IDLE_MS });
     const ref = `refs/ci/${sha}`;
     // gh gives the credential to this one fetch; it is not stored in the cache
-    await git(["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "fetch", "-q", "--depth=1", "--no-tags", p.origin, `${sha}:${ref}`], { signal: t.signal });
+    await git(["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "fetch", "--progress", "--depth=1", "--no-tags", p.origin, `${sha}:${ref}`], { signal: t.signal });
     // only this one is on its way to gad, so only it counts the MiB
     await git(["push", "--progress", p.remote, `${ref}:${ref}`], t);
     if ((await p.there(`${prepareCommand(p.remoteDir, sha)}; ${trimCommand(p.remoteDir)}`, { signal: t.signal })).trim() !== "have") throw new Error("gad does not have the commit after the push");

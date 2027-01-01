@@ -623,7 +623,8 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
   them back and links them from the commit status; it runs on 21mbp, and gad holds no B2 key.
 - **Source (AWAI-4687, AWAI-5172).** A run brings its commit to gad first and asks for a slot only when it is there
   (`awai-repo-ci-source.mts`); its place in the queue counts from when the run was asked for. A private commit: 21mbp
-  fetches it from GitHub and pushes it to a bare repository on gad, which sends only what gad does not have yet. A public
+  fetches it from GitHub and pushes it to a bare repository on gad, which sends only what gad does not have yet. Fetch and
+  push end when nothing moves for 10 minutes, and after 6 hours at the latest. A public
   commit is fetched by gad itself, also by git, and when that fails gad downloads its archive to disk, which the slot only
   unpacks. A commit that cannot be brought ends the run with state `error` and the reason, without a slot. While it is on
   its way for more than a minute the run says so once a minute on stderr, and every fifth minute it asks for a newer head of
