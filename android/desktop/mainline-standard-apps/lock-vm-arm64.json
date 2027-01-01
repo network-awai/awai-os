@@ -68,24 +68,24 @@
     {
       "id": "kagitaba",
       "package": "network.awai.kagitaba",
-      "versionCode": 1001,
-      "sha256": "3774dc452a94bd22253e9df199a25da6519c522f61a4d2e2bd5945ebe13d181e",
+      "versionCode": 1003,
+      "sha256": "f73ceb9451d15beaf39cb6eb4d9732888f0a94b7b377920ac6292769c6b0f115",
       "signerSha256": "829764328c3acf28373e13014db6986a4c7d4e321f7cd5ee63f8d3788349be5c",
-      "path": "kagitaba-1001.apk"
+      "path": "kagitaba-1003.apk"
     },
     {
       "id": "burauza",
       "package": "network.awai.burauza",
-      "versionCode": 1003,
-      "sha256": "6b9febb542d1d7c2fa2e7c697818f23c1201a94a79322461ca22c792f96001c0",
+      "versionCode": 1005,
+      "sha256": "78e8f3bb3e2375a4d7c7d612991aab114bb5e023bad02c9234880bccf39c09e8",
       "signerSha256": "3c60dcdb0ab81fa02591b410f28b73ae3b841e2d337380e450b58f30bc973bb2",
-      "path": "burauza-1003.apk"
+      "path": "burauza-1005.apk"
     },
     {
       "id": "nyuryoku",
       "package": "network.awai.nyuryoku",
-      "versionCode": 1,
-      "sha256": "d6ab0e664e42d4cd9ddac74b169c2af340832e0ea180c4068c510893ec8c2bac",
+      "versionCode": 2,
+      "sha256": "8611157dfd49a7a9507ed2812cc9d1441f0769228efb7bd172b0c3ab3e88faa7",
       "signerSha256": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
       "path": "nyuryoku.apk"
     },
