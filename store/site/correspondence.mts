@@ -1,6 +1,8 @@
 // Typed Ontology SQL correspondence (awai.app-store-sync.v1) and pointer validity helpers.
 // Zero external dependencies; pure TypeScript ESM compatible with Node type stripping.
 
+import { isPrivateOrLoopbackHost } from "../../packages/awai-private-host/private-host.mts";
+
 export const AWAI_APP_STORE_SYNC_SCHEMA = "awai.app-store-sync.v1" as const;
 export const ITONAMI_CLOUD_SITES_URL = "https://itonami.cloud/sites/" as const;
 
@@ -189,20 +191,6 @@ export function parseAppStoreSyncPayload(
   };
 }
 
-function isDisallowedIpv4(host: string): boolean {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (!m) return false;
-  const octets = m.slice(1).map((n) => Number(n));
-  if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
-  const [a, b] = octets;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  return false;
-}
-
 function isAllowedSyncUrl(rawUrl: string): boolean {
   let parsed: URL;
   try {
@@ -221,14 +209,10 @@ function isAllowedSyncUrl(rawUrl: string): boolean {
   }
   if (parsed.protocol !== "https:") return false;
   const host = parsed.hostname.toLowerCase();
-  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
-    return false;
-  }
   if (host.startsWith("[") || host.includes(":")) {
     return false;
   }
-  if (isDisallowedIpv4(host)) return false;
-  return true;
+  return !isPrivateOrLoopbackHost(host);
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {

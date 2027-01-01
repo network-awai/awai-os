@@ -248,6 +248,7 @@ test("4. Android SDK compile check for KikenSaitoWebViewKanshi.java and HostActi
       // zero-egress audit above and has its own audit in kiken-saito-delta.test.mts test 7 (AWAI-4497).
       path.join(PLATFORM_DIR, "KikenSaitoHttpsFetcher.java"),
       path.join(PLATFORM_DIR, "SagiBougyoGaibuShokai.java"),
+      path.join(PLATFORM_DIR, "PrivateHosts.java"),
       path.join(PLATFORM_DIR, "AwaiCallScreeningGuard.java"),
       path.join(PLATFORM_DIR, "AwaiCallScreeningService.java"),
       path.join(PLATFORM_DIR, "AwaiSmsGuard.java"),
