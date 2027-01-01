@@ -334,18 +334,20 @@ export function daily(state: State, repos: string[], now: number): string {
   return [`Merges without all official checks in the 24 hours before ${new Date(now).toISOString()}:`, "", ...lines].join("\n");
 }
 
+/** The sentence the check writes when it tried every rule and found no fault. Any other answer is no yes. */
+const COMMANDS_CHECKED = "Every rule is installed and refuses what it has to, and every settings file calls the check and no missing program.";
 /** What the check in front of agents' commands says about itself. `got` is null when it is not installed. */
-export function commandCheck(got: { status: number | null; text: string } | null, home: string): string[] {
-  const lines = (got?.text ?? "").split("\n").filter((l) => l.trim()).map((l) => l.replaceAll(home, "~").slice(0, 300)), most = 12;
-  if (!got) return ["The check in front of agents' commands is NOT installed: no command is checked."];
-  if (got.status === 0) return ["The check in front of agents' commands works, and every program in the settings is there."];
-  return ["The check in front of agents' commands does NOT work everywhere:", "", ...(lines.length ? lines.slice(0, most).map((l) => `- ${l}`) : ["- It gave no answer."]), ...(lines.length > most ? [`- and ${lines.length - most} more`] : [])];
+export function commandCheck(got: { status: number | null; text: string } | null): string {
+  if (!got) return "The check in front of agents' commands is NOT installed: no command is checked.";
+  const text = got.text.trim(), faults = text.split("\n").filter((l) => /^\d+ [a-z ]+$/.test(l));
+  if (got.status === 0 && text === COMMANDS_CHECKED) return "The check in front of agents' commands works: every rule was tried, and the settings call it.";
+  return ["The check in front of agents' commands does NOT work everywhere. `agent-command-guard-cli.mts status` on that computer says where.", "", ...(faults.length ? faults : ["It gave no answer that can be read."]).map((l) => `- ${l}`)].join("\n");
 }
 
 function askCommandCheck(): string {
   const program = join(homedir(), ".local/share/agent-command-guard/current/agent-command-guard-cli.mts");
-  const r = existsSync(program) ? spawnSync(process.execPath, ["--no-warnings", program, "status"], { encoding: "utf8", timeout: 30_000 }) : null;
-  return commandCheck(r && { status: r.status, text: r.stdout ?? "" }, homedir()).join("\n");
+  const r = existsSync(program) ? spawnSync(process.execPath, ["--no-warnings", program, "status", "--short"], { encoding: "utf8", timeout: 60_000 }) : null;
+  return commandCheck(r && { status: r.status, text: r.stdout ?? "" });
 }
 
 export function readState(text: string | null, now: number): State {

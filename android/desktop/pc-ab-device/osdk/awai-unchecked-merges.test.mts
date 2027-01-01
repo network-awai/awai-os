@@ -367,11 +367,11 @@ test("a broken memory stops the program instead of starting everything again", (
   assert.deepEqual(endOf(["web"], []), { open: ["web"], red: [] });
 });
 
-test("the daily comment says when commands of agents are not checked", () => {
-  const says = (status: number | null, text: string) => commandCheck({ status, text }, "/made/up");
-  assert.match(commandCheck(null, "/made/up").join("\n"), /NOT installed/);
-  assert.match(says(0, "fine\n").join("\n"), /works, and every program/);
-  assert.deepEqual(says(1, "/made/up/a.json calls a program that is missing: /made/up/b.mts\n").slice(2), ["- ~/a.json calls a program that is missing: ~/b.mts"]);
-  assert.match(says(null, "").join("\n"), /does NOT work everywhere:\n\n- It gave no answer\./);
-  assert.match(says(1, "x\n".repeat(20)).at(-1)!, /and 8 more/);
+test("the daily comment says when commands of agents are not checked, and no path", () => {
+  const fine = "Every rule is installed and refuses what it has to, and every settings file calls the check and no missing program.\n";
+  const says = (status: number | null, text: string) => commandCheck({ status, text });
+  assert.match(commandCheck(null), /NOT installed/);
+  assert.match(says(0, fine), /works: every rule was tried/);
+  for (const [status, text] of [[0, ""], [0, "other"], [1, fine], [null, ""]] as const) assert.match(says(status, text), /does NOT work everywhere[^]*- It gave no answer that can be read\.$/);
+  assert.deepEqual(says(1, "2 missing programs are called by the settings\n/made/up/a.json is not there.\n").split("\n").slice(2), ["- 2 missing programs are called by the settings"]);
 });
