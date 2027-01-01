@@ -151,7 +151,7 @@ run out in between. Steps 4 to 12 are a second program, which fills in every pat
 | 5 | Sign and check the apps | `product-signing.apk -- --session apps-DATE APKSIGNER IN.apk SHA SIGNED.apk` for each app of the list. Only what the signature changed goes back to gad, as a patch | – |
 | 5a | **Does Drive keep its files?** | The signed Drive over the published one, on Cuttlefish number 6: `build-ops cuttlefish-app-check`. See "Drive" below | – |
 | | Close the publishers' session | `product-signing.stop` for `apps-DATE` | – |
-| 5b | The tables | `build-ops app-layer` for each product. The new version, SHA-256 and signer of each go into `lock-T.json`, and the SHA-256 of the files that `app-layer` names into `source-record-T.json`; committed and pushed | – |
+| 5b | The tables | `build-ops app-layer` for each product. The new version, SHA-256 and signer of each go into `lock-T.json`, and the SHA-256 of the files that `app-layer` names into `source-record-T.json`. The signed Murakumo gets a copy of its pins under its own SHA-256 in `apps/murakumo/released-pins`, with its row in the README there and its entry in `build-recipes.mts`: `native-pins.json` already describes a later version. Committed and pushed | – |
 
 From here on the two products do not wait for each other and run side by side.
 
