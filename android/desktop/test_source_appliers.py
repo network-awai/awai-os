@@ -403,6 +403,9 @@ class MainlineGenericAppliersTest(unittest.TestCase):
         self.assertEqual(again.returncode, 0, again.stderr)
         taskbar = dst_java.read_text(encoding="utf-8")
         for rule in ("!mPanelContext.getPackageName().equals(task.topActivity.getPackageName())", "(mSysuiFlags & BLOCKED_STATES) != 0 && (flags & BLOCKED_STATES) == 0"): self.assertIn(rule, taskbar)  # AWAI-5088
+        # AWAI-5177: the row of app icons comes back after "recent apps", but not while that is on the screen.
+        self.assertIn("if (!showsRecents(tasks)) {\n            bringBackAppRow();", taskbar)
+        self.assertIn("stash.updateStateForFlag(FLAG_IN_STASHED_LAUNCHER_STATE, false);", taskbar)
         self.assertIn("overlapsRailFreeform(task)", taskbar)
         self.assertIn("bounds.left < display.left + insets.left + dp(RAIL_WIDTH_DP)", taskbar)
         self.assertIn("insets.left + dp(RAIL_WIDTH_DP) + margin", taskbar)

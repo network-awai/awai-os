@@ -13,6 +13,8 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
 import static android.view.WindowManager.LayoutParams.TYPE_NAVIGATION_BAR_PANEL;
 
+import static com.android.launcher3.taskbar.TaskbarStashController.FLAG_IN_APP;
+import static com.android.launcher3.taskbar.TaskbarStashController.FLAG_IN_STASHED_LAUNCHER_STATE;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_BOUNCER_SHOWING;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NOTIFICATION_PANEL_VISIBLE;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_QUICK_SETTINGS_EXPANDED;
@@ -212,16 +214,45 @@ final class ItonamiTaskbar {
         if (!mListening) {
             return;
         }
-        mFullscreenTask = hasFullscreenForegroundTask();
+        RunningTaskInfo[] tasks = ActivityManagerWrapper.getInstance().getRunningTasks(false);
+        mFullscreenTask = hasFullscreenForegroundTask(tasks);
         showOrRemove();
+        if (!showsRecents(tasks)) {
+            bringBackAppRow();
+        }
         if (--mLooksLeft > 0) {
             mHandler.postDelayed(mLookAgain, LOOK_AGAIN_MS);
         }
     }
 
+    /**
+     * With another app as Home, FallbackTaskbarUIController hides the row of app icons for "recent
+     * apps", and most ways out of it leave the row hidden, in Home and in every app (AWAI-5177).
+     */
+    private void bringBackAppRow() {
+        TaskbarControllers controllers = mTaskbar.getControllers();
+        TaskbarStashController stash = controllers.taskbarStashController;
+        if (stash.isInApp() || !(controllers.uiController instanceof FallbackTaskbarUIController)) {
+            return;
+        }
+        stash.updateStateForFlag(FLAG_IN_STASHED_LAUNCHER_STATE, false);
+        stash.updateStateForFlag(FLAG_IN_APP, true);
+        stash.applyState();
+    }
+
+    private boolean showsRecents(RunningTaskInfo[] tasks) {
+        for (RunningTaskInfo task : tasks) {
+            if (task.displayId == mTaskbar.getDisplayId() && task.isVisible
+                    && task.getActivityType() == ACTIVITY_TYPE_RECENTS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Also true while no task is visible: then nobody knows yet what the rail would cover. */
-    private boolean hasFullscreenForegroundTask() {
-        for (RunningTaskInfo task : ActivityManagerWrapper.getInstance().getRunningTasks(false)) {
+    private boolean hasFullscreenForegroundTask(RunningTaskInfo[] tasks) {
+        for (RunningTaskInfo task : tasks) {
             if (task.displayId != mTaskbar.getDisplayId() || !task.isVisible
                     || task.getWindowingMode() == WINDOWING_MODE_PINNED
                     || task.getActivityType() == ACTIVITY_TYPE_ASSISTANT) {
