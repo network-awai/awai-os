@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { classify, consumersOf, decide, decideImage, inventoryDecision, zoneOf, decideReserve, lineage, diff, gitKnown, leaves, parseProbe, PROBE_SCRIPT, refConsumers, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
+import { classify, consumersOf, decide, decideImage, inventoryDecision, zoneOf, decideReserve, lineage, diff, GAD_DISK_SCRIPT, gitKnown, leaves, mergeSnapshots, parseProbe, PROBE_SCRIPT, PROBES, refConsumers, REMOVE_PY, safe, score, volumes, type Consumer, type Snapshot } from "../supervisor/consumers.mts";
 
 const G = 1024 ** 3;
 const base = { bytes: 10 * G, ageHours: 100, shipped: null, liveAgent: false, uniqueWip: null, regenerable: false, protectedBy: null } as const;
@@ -237,7 +237,12 @@ test("build output inside a task folder is found by its tool's marker, whatever 
     const mk = (d: string, f: string) => { mkdirSync(join(t, d), { recursive: true }); writeFileSync(join(t, d, f), "x"); };
     mk("task/out_vm/soong", "x"); mk("task/out_vm", ".module_paths"); mk("task/ct", ".rustc_info.json"); mk("task/sd/build-android", "CMakeCache.txt"); mk("task/app/node_modules", ".modules.yaml");
     mk("task/insrc", "CMakeCache.txt"); mk("task/insrc", "CMakeLists.txt"); mk("task/repo", ".rustc_info.json"); mkdirSync(join(t, "task/repo/.git")); mk("task/.agent-output/run", ".rustc_info.json"); mk("task/soongless", ".module_paths");
-    execFileSync("find", [t, "-exec", "touch", "-t", "202001010000", "{}", "+"]);
+    const epoch = new Date("2020-01-01T00:00:00Z");
+    const ageTree = (p: string) => {
+      if (lstatSync(p).isDirectory()) for (const n of readdirSync(p)) ageTree(join(p, n));
+      utimesSync(p, epoch, epoch);
+    };
+    ageTree(t);
     mk("task/ct", "fresh");
     const p = parseProbe("gad", execFileSync("sh", ["-s", "--", `b|${t}/*`], { input: PROBE_SCRIPT, encoding: "utf8" }));
     assert.deepEqual(p.builds!.map((b) => [b.path.slice(t.length), b.marker]).sort(), [["/task/app/node_modules", "node-modules"], ["/task/ct", "cargo"], ["/task/out_vm", "soong"], ["/task/sd/build-android", "cmake"]]);
@@ -253,4 +258,79 @@ test("build output inside a task folder is found by its tool's marker, whatever 
   assert.equal(see([], 480).find((c) => c.path === task)!.bytes, 20 * G, "the task folder counts without it");
   assert.equal(decide({ ...out(see([], 480)), marker: undefined }, 36).rule, "no-rule", "without a marker the name decides, as before");
   assert.equal(decide(consumersOf("gad", parseProbe("gad", `#vol\t957000000\t37000000\t/\n#build\t100\t${sec(480)}\tcargo\t/home/gad/models/x`), now)[0], 36).rule, "protected");
+});
+
+test("mergeSnapshots purges stale consumers when a refreshed volume becomes empty and preserves offline or other volumes", () => {
+  const gadVol = { id: "gad", host: "gad", mount: "/", sizeGiB: 900, freeGiB: 60 };
+  const btrfsVol = { id: "gad:/btrfs", host: "gad", mount: "/btrfs", sizeGiB: 100, freeGiB: 100 };
+  const extVol = { id: "extreme", host: "mac", mount: "/Volumes/Extreme SSD", sizeGiB: 1900, freeGiB: 500 };
+  const c = (host: string, volume: string, path: string, bytes: number) => ({ id: `${host}:${path}`, host, volume, path, kind: "build" as const, bytes, ageHours: 200, shipped: null, liveAgent: false, uniqueWip: null, regenerable: true, protectedBy: null, basis: "test", score: 50, safe: true });
+  const prev: Snapshot = {
+    at: "2027-01-01T00:00:00Z",
+    hosts: [{ host: "gad", reachable: true }, { host: "extreme", reachable: true }],
+    volumes: [gadVol, btrfsVol, extVol],
+    consumers: [c("gad", "gad:/btrfs", "/btrfs/out_awai_vm", 105 * G), c("gad", "gad", "/tmp/old", 2 * G), c("mac", "extreme", "/Volumes/Extreme SSD/wt", 10 * G)],
+  };
+  const next: Snapshot = {
+    at: "2027-01-01T01:00:00Z",
+    hosts: [{ host: "gad", reachable: true }],
+    volumes: [gadVol, btrfsVol],
+    consumers: [c("gad", "gad", "/tmp/old", 2 * G)],
+  };
+  const { merged, diff: d } = mergeSnapshots(prev, next, [
+    { id: "gad", host: "gad", probes: ["0|/tmp"] },
+    { id: "extreme", host: "mac", probes: ["2|/Volumes/Extreme SSD"] },
+  ], ["gad"]);
+  assert.deepEqual(merged.consumers.map((x) => x.id), ["mac:/Volumes/Extreme SSD/wt", "gad:/tmp/old"]);
+  assert.deepEqual(d.gone, [{ id: "gad:/btrfs/out_awai_vm", bytes: 105 * G }]);
+  // If gad was unreachable on partial run, stale consumers stay preserved.
+  const offline = mergeSnapshots(prev, { at: "2027-01-01T01:00:00Z", hosts: [{ host: "gad", reachable: false }], volumes: [], consumers: [] },
+    [{ id: "gad", host: "gad", probes: ["0|/tmp"] }], ["gad"]);
+  assert.equal(offline.merged.consumers.length, 3);
+});
+
+test("Rule 38 & AWAI-4545: EACCES subtrees become unreadable (never 0), tune2fs gated on euid=0, no raw find/du/grep, loop mount contents excluded, and hardlink exclusiveBytes split", () => {
+  for (const s of [PROBE_SCRIPT, REMOVE_PY, GAD_DISK_SCRIPT]) {
+    assert.doesNotMatch(s, /\b(?:du|find|e?grep|fgrep)\b/);
+  }
+  assert.match(PROBE_SCRIPT, /os\.geteuid\(\)\s*==\s*0/);
+  for (const need of ["aw4600", "/work", "/workspaces", "awai-4966-*", "awai-gbl-source", "/root", "/var/tmp", "/swap*"]) {
+    assert.ok(PROBES.gad.some((p) => p.includes(need)), `PROBES.gad missing ${need}`);
+  }
+  assert.ok(!PROBES.gad.some((p) => p.endsWith("/btrfs")), "PROBES.gad must not walk virtual btrfs mount");
+
+  const t = mkdtempSync(join(tmpdir(), "probe-hl-unr-")), unr = join(t, "unreadable", "locked");
+  try {
+    mkdirSync(join(t, "dirA"), { recursive: true });
+    mkdirSync(join(t, "dirB"), { recursive: true });
+    mkdirSync(unr, { recursive: true });
+    writeFileSync(join(t, "dirA", "solo"), Buffer.alloc(64 * 1024));
+    writeFileSync(join(t, "dirA", "shared"), Buffer.alloc(64 * 1024));
+    linkSync(join(t, "dirA", "shared"), join(t, "dirB", "shared"));
+    writeFileSync(join(unr, "secret"), Buffer.alloc(8 * 1024));
+    chmodSync(unr, 0o000);
+    const out = execFileSync("sh", ["-s", "--", `0|${join(t, "dirA")}`, `0|${join(t, "unreadable")}`], { input: PROBE_SCRIPT, encoding: "utf8" });
+    const parsed = parseProbe("gad", out);
+    const cs = consumersOf("gad", parsed, Date.now());
+    const dirA = cs.find((x) => x.path.endsWith("/dirA"))!, locked = cs.find((x) => x.path.endsWith("/unreadable"))!;
+    assert.ok((dirA.exclusiveBytes ?? 0) >= 64 * 1024 && (dirA.sharedBytes ?? 0) >= 64 * 1024, JSON.stringify(dirA));
+    assert.equal(locked.unreadable, true);
+    assert.ok((locked.unreadableCount ?? 0) >= 1);
+    assert.equal(locked.score, 0);
+    assert.equal(locked.safe, false);
+    assert.equal(decide(locked, 50).rule, "unreadable");
+    assert.equal(decide(locked, 50).action, "keep");
+    // Synthetic #loop line keeps backing file out of virtual btrfs recursion on /
+    const loopProbe = parseProbe("gad", [
+      "#vol\t957000000\t40000000\t/",
+      "#loop\t47365885952\t/tmp/w/out.btrfs\t/tmp/w/btrfs",
+      `${100 << 20}\t0\t/tmp/w/btrfs/out_awai_vm`,
+      `${44 << 20}\t0\t/tmp/w`,
+    ].join("\n"));
+    const loopCs = consumersOf("gad", loopProbe, Date.now());
+    assert.ok(!loopCs.some((x) => x.path.includes("/tmp/w/btrfs/")), JSON.stringify(loopCs));
+  } finally {
+    try { chmodSync(unr, 0o755); } catch {}
+    rmSync(t, { recursive: true, force: true });
+  }
 });
