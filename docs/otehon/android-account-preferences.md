@@ -62,6 +62,10 @@ Nothing is sent.
 | The proof of the account fails | nothing, every app under the rule stays closed |
 | No screen lock | nothing; the text asks for a screen lock first |
 
+The first age group of an account is saved without the screen lock when the device
+has none or has the same one: the person has just approved the link with the
+passkey. When the device has another group, the lock is asked.
+
 Linking an account therefore never opens more by itself. A change in the dialog
 writes the account's record and, if there is one, the device's, so that an old
 statement does not hold a new one back. Removing the age group erases both. Home
