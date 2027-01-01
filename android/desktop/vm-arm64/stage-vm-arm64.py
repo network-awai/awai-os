@@ -7,13 +7,15 @@ Usage: stage-vm-arm64.py [--check] <source tree root>
 Run it last: after the shared source patch profiles and `stage-build-candidate.py --arch arm64`, which stages the
 product itself. The patches name the 7735HS device, Generic_x86_64; this changes that name in the tree, so the PC patches
 stay as they are. It also gives the product the name people see, and leaves Bluetooth out: a VM has no adapter, and the
-Bluetooth process ends again and again without one; some pages of Settings have to be told. One edit is for the build
-itself: its memory limit. Every text it replaces must be present exactly once; otherwise it stops. A second run changes
+Bluetooth process ends again and again without one; some pages of Settings have to be told. Two patches repair the
+colours of a screen without 3D (AWAI-4861). One edit is for the build itself: its memory limit. Every text it replaces must be present exactly once; otherwise it stops. A second run changes
 nothing.
 """
 
 import argparse
+import hashlib
 from pathlib import Path
+import subprocess
 
 DEVICE = "Generic_arm64"
 # The value a signed release manifest names for this target. The PC value stays out, so a PC update is never accepted.
@@ -25,6 +27,13 @@ GENERIC = "device/mainline/generic"
 PRODUCT_MK = f"{GENERIC}/Generic_arm64/lineage_Generic_arm64_awai_ab.mk"
 BOARD_MK = f"{GENERIC}/Generic_arm64/BoardConfig.mk"
 FEATURES = f"{GENERIC}/awai-vm-arm64/awai-vm-arm64-features.xml"
+# Without 3D the kernel takes every simple buffer as BGRX, and Android writes RGBA: red and blue were swapped. The library
+# now creates the buffer with its real format, and the composer sends its frames, which the kernel then no longer does.
+# (project, patch, SHA-256)
+PATCHES = (
+    ("external/minigbm-upstream", "minigbm-upstream-2d-real-format.patch", "99fb34b89e667ca3031c3eb5e709485e5f4eb59df957ab19a08bcf460a4588bf"),
+    ("external/drm_hwcomposer-upstream", "drm-hwcomposer-upstream-2d-send-frames.patch", "84aa42cc9f21429b5283165208b0e7869a05f8d45ec2f4b50cd9600c82f6008a"),
+)
 # New files: (file, content). pc_core_hardware.xml, which the PC shares, declares Bluetooth; this takes it back.
 FILES = (
     (FEATURES, """<?xml version="1.0" encoding="utf-8"?>
@@ -125,6 +134,22 @@ def edited(text, old, new, where):
     return text.replace(old, new)
 
 
+def pending_patches(src):
+    """The patches that are not in the tree yet. One that neither fits nor is there stops the run."""
+    found = []
+    for project, name, sha256 in PATCHES:
+        patch = Path(__file__).resolve().parent / "patches" / name
+        if hashlib.sha256(patch.read_bytes()).hexdigest() != sha256:
+            raise ValueError(f"{name}: not the pinned SHA-256")
+        fits = lambda *options: subprocess.run(["git", "-C", str(src / project), "apply", *options, "--check", str(patch)], capture_output=True).returncode == 0
+        if fits("--reverse"):
+            continue
+        if not fits():
+            raise ValueError(f"{project} {name}: does not apply")
+        found.append((src / project, patch))
+    return found
+
+
 def run(src, check):
     changes = {}
     for path, old, new in EDITS:
@@ -141,14 +166,17 @@ def run(src, check):
             raise ValueError(f"{path}: expected a private file")
         if not file.exists() or file.read_text(encoding="utf-8") != content:
             changes[file] = content
+    patches = pending_patches(src)
     if check:
-        if changes:
+        if changes or patches:
             raise ValueError("the arm64 VM is not fully staged")
         return "staged"
+    for repo, patch in patches:
+        subprocess.run(["git", "-C", str(repo), "apply", "--whitespace=nowarn", str(patch)], check=True)
     for file, text in changes.items():
         file.parent.mkdir(exist_ok=True)
         file.write_text(text, encoding="utf-8")
-    return f"changed {len(changes)} files"
+    return f"changed {len(changes)} files" + (f", applied {len(patches)} patches" if patches else "")
 
 
 def main():

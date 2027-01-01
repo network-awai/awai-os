@@ -1,0 +1,252 @@
+// recompile-parts (AWAI-4861): a few compiled files of a finished build made again with a patch, without a mount and without a new
+// build. A source build on gad needs the overlay that only the owner can mount.
+//
+// The step takes the commands that the finished build recorded and runs them in a tree of links: source and output of that build are
+// only read, and the changed projects are the only real copies. It runs them twice. Without the patch every output has to be the same
+// file as in the finished build, byte for byte; only then does it apply the patch and run them again. Its record is what
+// derived-source.mts accepts as the reason for these files, and stage-target-files puts them into an image.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { BUILD_GUARD_PY, buildLimits } from "./build-guard.mts";
+import type { BuildActionSpec } from "./build-ops.mts";
+import { SHARED_SOURCE_RE } from "./pc-source-compare.mts";
+
+type Param = BuildActionSpec["params"][string];
+export type RecompiledPart = {
+  schema: "awai.recompiled-part.v1"; part: string; /** the archive of the finished build */ targetFilesSha256: string;
+  projects: { project: string; commit: string; patch: string; patchSha256: string }[];
+  compiler: { path: string; sha256: string }; commands: { run: number; sha256: string };
+  /** The run without the patch: how many outputs were compared with the finished build, and how many were not the same file. */
+  unchanged: { outputs: number; different: number };
+  files: { entry: string; /** in the archive */ was: string; /** made again without the patch */ without: string; /** with the patch */ sha256: string }[];
+};
+/** The only entries of an image that may come from here. */
+export const PART_ENTRY = String.raw`VENDOR/(?:apex/com\.android\.hardware\.graphics\.[a-z_.]+\.apex|lib64/(?:hw/)?[a-z_]*\.?(?:lib)?minigbm_[a-z_]+\.so)`;
+
+const ALLOCATOR = "com.android.hardware.graphics.allocator.minigbm_upstream", COMPOSER = "com.android.hardware.graphics.composer.drm_hwcomposer_upstream";
+const LIB = "android_vendor_arm64_armv8-a_shared";
+export const PARTS = {
+  // The colours of a screen without 3D. mapper.minigbm_upstream.so comes from the same source and stays the same file.
+  "graphics-2d": {
+    product: "lineage_Generic_arm64_awai_ab",
+    projects: {
+      "external/minigbm-upstream": "android/desktop/vm-arm64/patches/minigbm-upstream-2d-real-format.patch",
+      "external/drm_hwcomposer-upstream": "android/desktop/vm-arm64/patches/drm-hwcomposer-upstream-2d-send-frames.patch",
+    },
+    files: {
+      [`VENDOR/apex/${ALLOCATOR}.apex`]: `external/minigbm-upstream/apex/${ALLOCATOR}/android_common_${ALLOCATOR}/${ALLOCATOR}.apex`,
+      [`VENDOR/apex/${COMPOSER}.apex`]: `external/drm_hwcomposer-upstream/${COMPOSER}/android_common_${COMPOSER}/${COMPOSER}.apex`,
+      "VENDOR/lib64/libminigbm_gralloc_upstream.so": `external/minigbm-upstream/libminigbm_gralloc_upstream/${LIB}/libminigbm_gralloc_upstream.so`,
+      "VENDOR/lib64/hw/mapper.minigbm_upstream.so": `external/minigbm-upstream/cros_gralloc/mapper_stablec/mapper.minigbm_upstream/${LIB}/mapper.minigbm_upstream.so`,
+    },
+  },
+} as const;
+
+export const RECOMPILE_PARTS_BODY = BUILD_GUARD_PY + String.raw`
+from concurrent.futures import ThreadPoolExecutor
+SOONG = "soong/.intermediates/"
+def white_out(p):
+    return stat.S_ISCHR(os.lstat(p).st_mode)
+def link_source(layer, lower, tree, own, rel=""):
+    """The patched source as links: the layer over the shared checkout. The changed projects are real copies."""
+    up, low = os.path.join(layer, rel), os.path.join(lower, rel)
+    os.makedirs(os.path.join(tree, rel), exist_ok=True)
+    upper = set(os.listdir(up)) if os.path.isdir(up) else set()
+    for name in sorted(upper | (set(os.listdir(low)) if os.path.isdir(low) else set())):
+        r = os.path.join(rel, name); u, l, t = (os.path.join(x, r) for x in (layer, lower, tree))
+        inside = any(r.startswith(p + "/") for p in own)
+        if name in upper and white_out(u) or inside and name == ".git":
+            continue
+        real = lambda p: os.path.isdir(p) and not os.path.islink(p)
+        if name in upper and real(u) or real(l) and name not in upper and (inside or any((p + "/").startswith(r + "/") for p in own)):
+            link_source(layer, lower, tree, own, r)
+        elif inside:
+            shutil.copy2(u if name in upper else l, t, follow_symlinks=False)
+        else:
+            os.symlink(u if name in upper else l, t)
+def link_output(built, out, own, rel=""):
+    """The finished output as links, with real copies of the two projects' intermediates. Returns the folders that were mirrored."""
+    os.makedirs(os.path.join(out, rel), exist_ok=True); seen = [rel]
+    for name in sorted(os.listdir(os.path.join(built, rel))):
+        r = os.path.join(rel, name)
+        if r == "soong/.temp":          # the sandbox of a command writes here
+            os.makedirs(os.path.join(out, r))
+        elif r in own:
+            shutil.copytree(os.path.join(built, r), os.path.join(out, r), symlinks=True)
+        elif any(p.startswith(r + "/") for p in own):
+            seen += link_output(built, out, own, r)
+        else:
+            os.symlink(os.path.join(built, r), os.path.join(out, r))
+    return seen
+def check_commit(repo, commit, copy):
+    """The copied project has to be the pinned commit, file by file."""
+    listed = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "-z", commit], capture_output=True, check=True, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).stdout
+    want = {}
+    for line in listed.split(b"\0")[:-1]:
+        head, path = line.split(b"\t", 1); want[path.decode()] = head.split()[2].decode()
+    have = {}
+    for d, dirs, files in os.walk(copy):
+        for n in files + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
+            p = os.path.join(d, n); data = os.readlink(p).encode() if os.path.islink(p) else open(p, "rb").read()
+            have[os.path.relpath(p, copy)] = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    wrong = sorted(p for p in set(want) | set(have) if want.get(p) != have.get(p))
+    if wrong:
+        raise ValueError("%s is not commit %s: %s" % (copy, commit, ", ".join(wrong[:5])))
+def statements(files, words):
+    """The ninja statements that name one of the projects."""
+    found = []
+    for path in files:
+        cur = []
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                if line[:1] not in " \n" and cur:
+                    found.append("".join(cur)); cur = []
+                if cur or line.startswith("build "):
+                    cur.append(line)
+        found.append("".join(cur))
+        found = [s for s in found if any(x in s for x in words)]
+    return found
+def response(stmts, out):
+    """The content of a linker's response file, which ninja writes and deletes again: $in and the libraries."""
+    for s in stmts:
+        head, *rest = s.replace("$\n", " ").split("\n")
+        outs, rule = head[6:].split(": ", 1)
+        if out in outs.split():
+            words = rule.split()[1:]
+            words = words[:next((n for n, x in enumerate(words) if x in ("|", "||")), len(words))]
+            text = " ".join(words) + " " + next((l.split("=", 1)[1].strip() for l in rest if l.strip().startswith("libFlags =")), "")
+            if "$" in text:
+                raise ValueError("a response file with a variable: " + out)
+            return text
+    raise ValueError("no statement for " + out)
+def run_commands(tree, commands, stmts, tmp):
+    env = {"PATH": "/usr/bin:/bin", "HOME": tmp, "TMPDIR": tmp, "LANG": "C.UTF-8"}
+    def one(c):
+        for r in re.findall(r"@(\S+\.rsp)", c):
+            if "/unstripped/" in r:
+                if not any(("/" + SOONG + q + "/") in "/" + r for q in a["part"]["projects"]):
+                    raise ValueError("a response file outside the projects: " + r)
+                open(os.path.join(tree, r), "w").write(response(stmts, r[:-4]))
+        p = subprocess.run(["/bin/bash", "-c", c], cwd=tree, env=env, capture_output=True, text=True)
+        if p.returncode:
+            raise ValueError("a command failed: " + c[:200] + "\n" + (p.stdout + p.stderr)[-1200:])
+    compiles = [c for c in commands if " -c " in c and "clang" in c[:120]]
+    with ThreadPoolExecutor(a["jobs"]) as pool:
+        list(pool.map(one, compiles))
+    for c in commands:
+        if c not in compiles:
+            one(c)
+try:
+    part, lower, layer, built, archive, out = a["part"], a["source"], *(host_path(a[k], k) for k in ("layer", "built", "targetFiles", "out"))
+    if os.path.lexists(out):
+        raise ValueError("out already exists")
+    if sha256_file(archive) != a["targetFilesSha256"]:
+        raise ValueError("target-files digest mismatch")
+    why = not_now()
+    if why:
+        raise ValueError(why)
+    with zipfile.ZipFile(archive) as z:
+        was = {e: hashlib.sha256(z.read(e)).hexdigest() for e in part["files"]}
+    tree, tmp, name = out + "/tree", out + "/tmp", os.path.basename(built)
+    os.makedirs(tmp)
+    own = [SOONG + p for p in part["projects"]]
+    link_source(layer, lower, tree, list(part["projects"]))
+    if os.path.lexists(os.path.join(tree, name)):
+        raise ValueError("the source has a file named as the output")
+    for p, x in part["projects"].items():
+        check_commit(os.path.join(lower, p), x["commit"], os.path.join(tree, p))
+    mirrored = link_output(built, os.path.join(tree, name), own)
+    dates = lambda: {os.path.join(d, n): os.lstat(os.path.join(built, d, n)).st_mtime_ns for d in mirrored + ["soong/.temp"] for n in ([""] + os.listdir(os.path.join(built, d)) if os.path.isdir(os.path.join(built, d)) else [])}
+    before = dates()
+    # The commands the finished build recorded, for these files and only from these projects.
+    open(out + "/part.ninja", "w").write("pool highmem_pool\n depth = 1\nsubninja %s/soong/build.%s.ninja\n" % (name, part["product"]))
+    p = subprocess.run(["prebuilts/build-tools/linux-x86/bin/ninja", "-f", "../part.ninja", "-t", "commands", *("%s/%s%s" % (name, SOONG, f) for f in part["files"].values())], cwd=tree, capture_output=True, text=True)
+    if p.returncode:
+        raise ValueError("ninja: " + p.stderr[-600:])
+    words = {w for q in part["projects"] for w in (os.path.basename(q), os.path.basename(q).replace("-", "_"))}
+    mine = [c for c in p.stdout.split("\n") if any(x in c for x in words)]
+    licence = lambda c: "build_license_metadata" in c[:200] or "htmlnotice" in c or "NOTICE.html" in c and "image.apex" not in c
+    commands = [c for c in mine if not licence(c)]
+    compiler = next((t for c in commands for t in c.split() if re.search(r"/clang(\+\+)?$", t)), None)
+    if not commands or not compiler:
+        raise ValueError("no recorded command for this part")
+    stmts = statements(sorted(glob.glob(built + "/soong/build.*.ninja")), words)
+    made = lambda f: os.path.join(tree, name, SOONG, f)
+    mark = time.time() - 1; time.sleep(1.1)
+    run_commands(tree, commands, stmts, tmp)
+    equal, different = 0, []
+    for o in own:
+        for d, _, files in os.walk(os.path.join(tree, name, o)):
+            for n in files:
+                f = os.path.join(d, n)
+                if os.path.islink(f) or os.lstat(f).st_mtime <= mark:
+                    continue
+                first = os.path.join(built, os.path.relpath(f, os.path.join(tree, name)))
+                if n.endswith(".rsp") and not os.path.exists(first):
+                    continue
+                if os.path.isfile(first) and sha256_file(first) == sha256_file(f): equal += 1
+                else: different.append(os.path.relpath(f, tree))
+    without = {e: sha256_file(made(f)) for e, f in part["files"].items()}
+    different += [e for e in was if without[e] != was[e]]
+    if different or not equal:
+        raise ValueError("without the patch %d of %d outputs are not the file of the finished build: %s" % (len(different), equal + len(different), ", ".join(different[:5])))
+    for q, x in part["projects"].items():
+        patch = os.path.join(out, os.path.basename(x["patch"]))
+        open(patch, "w", encoding="utf-8").write(x["text"])
+        if sha256_file(patch) != x["patchSha256"]:
+            raise ValueError("patch digest mismatch: " + x["patch"])
+        subprocess.run(["git", "-C", os.path.join(tree, q), "apply", "--whitespace=nowarn", patch], check=True, capture_output=True, text=True, env={**os.environ, "GIT_CEILING_DIRECTORIES": tree})
+    run_commands(tree, commands, stmts, tmp)
+    files = []
+    for e, f in part["files"].items():
+        dst = os.path.join(out, "files", e); os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copyfile(made(f), dst)
+        files.append({"entry": e, "was": was[e], "without": without[e], "sha256": sha256_file(dst)})
+    if all(f["sha256"] == f["was"] for f in files):
+        raise ValueError("the patch changes none of the files")
+    if dates() != before:
+        raise ValueError("a command wrote into the finished build")
+    record = {"schema": "awai.recompiled-part.v1", "part": a["name"], "targetFilesSha256": a["targetFilesSha256"],
+              "projects": [{"project": q, "commit": x["commit"], "patch": x["patch"], "patchSha256": x["patchSha256"]} for q, x in part["projects"].items()],
+              "compiler": {"path": compiler, "sha256": sha256_file(os.path.realpath(os.path.join(tree, compiler)))},
+              "commands": {"run": len(commands), "sha256": hashlib.sha256("\n".join(commands).encode()).hexdigest()},
+              "unchanged": {"outputs": equal, "different": 0}, "files": files}
+    json.dump(record, open(out + "/record.json", "w"), indent=1)
+    shutil.rmtree(tree); shutil.rmtree(tmp)
+    finish({"ok": True, "record": record, "files": out + "/files"})
+except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as exc:
+    finish({"ok": False, "error": (str(exc) + " " + str(getattr(exc, "stderr", "") or ""))[-2500:]})
+`;
+
+const repo = (f: string): string => readFileSync(new URL(`../../../../${f}`, import.meta.url), "utf8");
+export const pinnedRevision = (manifest: string, project: string): string => {
+  const line = manifest.split("\n").find((l) => l.includes("<project ") && l.includes(`"${project}"`));
+  const revision = /revision="([0-9a-f]{40})"/.exec(line ?? "")?.[1];
+  if (!revision) throw new Error(`${project} has no pinned revision`);
+  return revision;
+};
+export function recompileActions(prelude: string, host: (doc: string) => Param): Record<string, BuildActionSpec> {
+  return {
+    "recompile-parts": {
+      effect: "state-changing", stage: "build",
+      params: {
+        part: { re: /^graphics-2d$/, required: true, doc: "the files and the patches (PARTS in recompile-parts.mts)" },
+        source: { re: SHARED_SOURCE_RE, required: true, doc: "shared pinned checkout: only read" },
+        layer: host("the finished build's source layer over it (disk/upper): only read"), built: host("the finished build's output directory: only read"),
+        targetFiles: host("the finished build's target-files archive"), targetFilesSha256: { re: /^[0-9a-f]{64}$/, required: true, doc: "its SHA-256 in the build record" },
+        out: host("new directory for files/ and record.json"), jobs: { re: /^[1-8]$/, default: "4" },
+      },
+      impl: {
+        kind: "hosted", step: prelude + "import stat\n" + RECOMPILE_PARTS_BODY, user: "gad", timeoutMs: 1800_000,
+        input: (p) => {
+          const part = PARTS[p.part as keyof typeof PARTS], pins = repo("android/desktop/manifest/pinned-manifest.xml");
+          return { name: p.part, source: p.source, layer: p.layer, built: p.built, targetFiles: p.targetFiles, targetFilesSha256: p.targetFilesSha256, out: p.out, jobs: Number(p.jobs), ...buildLimits(true),
+            part: { product: part.product, files: part.files, projects: Object.fromEntries(Object.entries(part.projects).map(([project, patch]) => {
+              const text = repo(patch);
+              return [project, { commit: pinnedRevision(pins, project), patch, patchSha256: createHash("sha256").update(text).digest("hex"), text }];
+            })) } };
+        },
+      },
+      replaces: ["clang and apexer commands of a finished build, run again by hand in a shell on gad (AWAI-4861)"],
+    },
+  };
+}

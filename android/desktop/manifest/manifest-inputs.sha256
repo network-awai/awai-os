@@ -86,3 +86,5 @@ b26edfc7b65994e1b10b1a1f19a4bfbdec90fd281ebc741f3c5ada2d45c62ccf  android/deskto
 1d675e01694384b11ca8ac0029d454e1f2555cbe3b3fdbcc0364e68df9922890  android/desktop/pc-ab-device/patches/virtio-common-aw-mesa-drm-labels.patch
 ac9ebcd4623482ea15d22cbb973ad2a093ba63b132184ff47dbb4f9ea3fbe549  android/desktop/pc-ab-device/patches/virtio-common-awai-userdata-grow.patch
 393d60bd328948bf356c018d22652cfb14c0c201fd1e8a6f427bf655d08d86df  android/desktop/pc-ab-device/patches/virtio-common-awai-wagara-icon-overlays.patch
+84aa42cc9f21429b5283165208b0e7869a05f8d45ec2f4b50cd9600c82f6008a  android/desktop/vm-arm64/patches/drm-hwcomposer-upstream-2d-send-frames.patch
+99fb34b89e667ca3031c3eb5e709485e5f4eb59df957ab19a08bcf460a4588bf  android/desktop/vm-arm64/patches/minigbm-upstream-2d-real-format.patch

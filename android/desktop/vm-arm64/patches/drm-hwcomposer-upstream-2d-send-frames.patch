@@ -1,0 +1,136 @@
+diff --git a/drm/DrmAtomicCommitSink.cpp b/drm/DrmAtomicCommitSink.cpp
+index 1ed5834..16cf3fd 100644
+--- a/drm/DrmAtomicCommitSink.cpp
++++ b/drm/DrmAtomicCommitSink.cpp
+@@ -40,6 +40,7 @@
+ #include "drm/DrmAtomicStateManager.h"
+ #include "drm/DrmDevice.h"
+ #include "drm/DrmDisplayPipeline.h"
++#include "drm/DrmFbImporter.h"
+ #include "drm/DrmUnique.h"
+ #include "utils/log.h"
+ 
+@@ -104,6 +105,16 @@ CommitStatus CommitFrame(
+     for (const auto &[atomic_state_manager, _] : args) {
+       atomic_state_manager->WaitLastFrame();
+     }
++    for (const auto &[_, arg] : args) {
++      if (!arg.composition) {
++        continue;
++      }
++      for (const auto &joining : arg.composition->plan) {
++        if (joining.layer.fb) {
++          joining.layer.fb->SendFrame(joining.layer.acquire_fence);
++        }
++      }
++    }
+   }
+ 
+   const int error_buf_max_size = 64;
+diff --git a/drm/DrmFbImporter.cpp b/drm/DrmFbImporter.cpp
+index 0ce8b11..c6a88a4 100644
+--- a/drm/DrmFbImporter.cpp
++++ b/drm/DrmFbImporter.cpp
+@@ -22,6 +22,8 @@
+ #include <drm/drm.h>
+ #include <drm/drm_fourcc.h>
+ #include <drm/drm_mode.h>
++#include <drm/virtgpu_drm.h>
++#include <sync/sync.h>
+ #include <utils/Trace.h>
+ #include <xf86drm.h>
+ #include <xf86drmMode.h>
+@@ -37,6 +39,24 @@
+ #include "utils/log.h"
+ 
+ namespace android::drm_hwcomposer {
++namespace {
++
++// virtio-gpu without 3D: minigbm creates RGBA buffers there with their real
++// format, and the kernel sends only the frames of dumb buffers to the host.
++bool NeedsSending(const DrmDevice &drm, uint32_t format) {
++  if ((format != DRM_FORMAT_ABGR8888 && format != DRM_FORMAT_XBGR8888) ||
++      drm.GetName() != "virtio_gpu") {
++    return false;
++  }
++  int has_3d = 0;
++  struct drm_virtgpu_getparam param {};
++  param.param = VIRTGPU_PARAM_3D_FEATURES;
++  param.value = reinterpret_cast<uintptr_t>(&has_3d);  // NOLINT
++  return drmIoctl(*drm.GetFd(), DRM_IOCTL_VIRTGPU_GETPARAM, &param) == 0 &&
++         has_3d == 0;
++}
++
++}  // namespace
+ 
+ auto DrmFbIdHandle::CreateInstance(BufferInfo *bo, GemHandle first_gem_handle,
+                                    DrmDevice &drm)
+@@ -91,11 +111,33 @@ auto DrmFbIdHandle::CreateInstance(BufferInfo *bo, GemHandle first_gem_handle,
+   if (err != 0) {
+     ALOGE("could not create drm fb %d", err);
+     local.reset();
++  } else if (NeedsSending(drm, bo->format)) {
++    local->send_width_ = bo->width;
++    local->send_height_ = bo->height;
+   }
+ 
+   return local;
+ }
+ 
++void DrmFbIdHandle::SendFrame(const SharedFd &acquire_fence) const {
++  if (send_width_ == 0) {
++    return;
++  }
++  // The frame has to be complete before it is copied.
++  constexpr int kTimeoutMs = 1000;
++  if (acquire_fence && sync_wait(*acquire_fence, kTimeoutMs) != 0) {
++    ALOGE("Frame is not ready after %d ms, errno: %d", kTimeoutMs, errno);
++  }
++  struct drm_virtgpu_3d_transfer_to_host transfer {};
++  transfer.bo_handle = gem_handles_[0];
++  transfer.box.w = send_width_;
++  transfer.box.h = send_height_;
++  transfer.box.d = 1;
++  if (drmIoctl(*drm_fd_, DRM_IOCTL_VIRTGPU_TRANSFER_TO_HOST, &transfer) != 0) {
++    ALOGE("Failed to send the frame to the host, errno: %d", errno);
++  }
++}
++
+ DrmFbIdHandle::~DrmFbIdHandle() {
+   // NOLINTNEXTLINE(misc-const-correctness)
+   ATRACE_NAME("Close FB and dmabufs");
+diff --git a/drm/DrmFbImporter.h b/drm/DrmFbImporter.h
+index 447ac0f..75df2e7 100644
+--- a/drm/DrmFbImporter.h
++++ b/drm/DrmFbImporter.h
+@@ -46,6 +46,10 @@ class IDrmFbIdHandle {
+   auto operator=(IDrmFbIdHandle &&) = delete;
+ 
+   virtual auto GetFbId [[nodiscard]] () const -> uint32_t = 0;
++
++  // Called for every frame, before the commit that shows it.
++  virtual void SendFrame(const SharedFd & /*acquire_fence*/) const {
++  }
+ };
+ 
+ class DrmFbIdHandle : public IDrmFbIdHandle {
+@@ -63,6 +67,8 @@ class DrmFbIdHandle : public IDrmFbIdHandle {
+     return fb_id_;
+   }
+ 
++  void SendFrame(const SharedFd &acquire_fence) const override;
++
+  private:
+   explicit DrmFbIdHandle(DrmDevice &drm);
+ 
+@@ -70,6 +76,10 @@ class DrmFbIdHandle : public IDrmFbIdHandle {
+ 
+   uint32_t fb_id_{};
+   std::array<GemHandle, kBufferMaxPlanes> gem_handles_{};
++
++  // Set for a virtio-gpu without 3D: the size of the picture to send.
++  uint32_t send_width_{};
++  uint32_t send_height_{};
+ };
+ 
+ // Interface for importing a drm framebuffer from a BufferInfo object.

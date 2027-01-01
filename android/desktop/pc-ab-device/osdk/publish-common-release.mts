@@ -29,7 +29,7 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OSDK = "android/desktop/pc-ab-device/osdk";
 /** The programs that decide and publish; each must be the merged one. */
-export const EXECUTOR_FILES = ["publish-common-release.mts", "release-record.mts", "build-source.mts", "derived-source.mts", "sign-publish.mts", "ship-os.mts", "products.mts"] as const;
+export const EXECUTOR_FILES = ["publish-common-release.mts", "release-record.mts", "build-source.mts", "derived-source.mts", "recompile-parts.mts", "build-guard.mts", "pc-source-compare.mts", "sign-publish.mts", "ship-os.mts", "products.mts"] as const;
 export const COMMON_TAG = /^awai-[a-z][a-z0-9]*-\d{10}$/;
 /** A function, not a constant: sign-publish.mts imports this file, so PILOT is not set yet while it loads. */
 const api = (path: string) => `repos/${PILOT.repo}/${path}`;

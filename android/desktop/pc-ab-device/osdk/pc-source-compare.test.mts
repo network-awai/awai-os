@@ -222,7 +222,8 @@ for (const target of ["7735hs", "vm-arm64"]) test(`the ${target} record: every p
 test("the arm64 VM takes every patch of the PC product except those for PC hardware (AWAI-4878)", () => {
   const taken = (t: string) => new Set(Object.values(pcSourceRecord(`source-record-${t}.json`).projects).flatMap((p) => p.patches.map((x) => path.basename(x.patch))));
   const pc = taken("7735hs"), arm = taken("vm-arm64");
-  assert.deepEqual([...arm].filter((p) => !pc.has(p)), []);
+  // The colours of a screen without 3D (AWAI-4861): the PC image was built without them and has to match its commit.
+  assert.deepEqual([...arm].filter((p) => !pc.has(p)).sort(), ["drm-hwcomposer-upstream-2d-send-frames.patch", "minigbm-upstream-2d-real-format.patch"]);
   assert.deepEqual([...pc].filter((p) => !arm.has(p)).sort(), ["libdrm-2.4.133-radeon.patch", "mesa-26.2.3-radeon.patch", "minigbm-upstream-radeon.patch", "virtio-common-aw-mesa-drm-labels.patch",
     "virtio-common-aw-mesa-sphal.patch", "virtio-common-awai-pc-gpu-sysfs.patch", "virtio-common-awai-pc.patch", "virtio-common-rtw89-8851be.patch"]);
 });

@@ -38,7 +38,7 @@ import {
 import { RECIPES, SAFE_ARG, TEST_SUITES, expandStep, guardedStep, recipeFiles, type Step } from "./build-recipes.mts";
 import { guardBinding, guardEnv } from "./run-guard.mts";
 import { appCheckStep } from "./app-check-step.mts";
-import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { CVD_OWN_PY } from "./cuttlefish-own.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { productSigningActions } from "./product-signing-actions.mts"; import { appBuildActions } from "./app-build-actions.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
+import { BUILD_RECORD_BODY } from "./build-record-step.mts"; import { CVD_OWN_PY } from "./cuttlefish-own.mts"; import { vmArm64Actions } from "./vm-arm64-actions.mts"; import { targetFilesActions } from "./target-files-compare.mts"; import { productSigningActions } from "./product-signing-actions.mts"; import { appBuildActions } from "./app-build-actions.mts"; import { PART_ENTRY, recompileActions } from "./recompile-parts.mts"; import { COMPARE_PC_SOURCE_PARAMS, compareFunction, requireRecordedSource } from "./pc-source-compare.mts";
 import { makeCuttlefishRc149QaStep, makeCuttlefishStoreYoteiQaStep } from "./cuttlefish-rc149-qa.mts";
 import { pilot143 } from "../../../agent-home/design/session-versions.mts";
 
@@ -726,6 +726,7 @@ export const SOURCE_REPAIRS = [
 export const STAGE_TARGET_FILES_STEP = PRELUDE_PY + String.raw`
 import stat
 ENTRY = r"(SYSTEM(?:/(?:system_ext|product))?|SYSTEM_EXT|PRODUCT|VENDOR)/(app|priv-app)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.apk"
+PART_ENTRY = r"${PART_ENTRY}"
 ETC_ENTRY = r"(SYSTEM(?:/system_ext)?|SYSTEM_EXT|PRODUCT|VENDOR)/etc/(permissions|sysconfig|default-permissions)/[A-Za-z0-9._-]+\.xml"
 OVERLAY_ENTRY = r"(SYSTEM/product|PRODUCT|VENDOR)/overlay/[A-Za-z0-9._-]+\.apk"
 FRAMEWORK_ENTRY = r"SYSTEM/framework/(?:services\.jar(?:\.prof)?(?:\.fsv_meta)?|oat/x86_64/services\.(?:art|odex|vdex)(?:\.fsv_meta)?)"
@@ -746,9 +747,12 @@ try:
         raise ValueError("tree already exists")
     if not os.path.isdir(os.path.dirname(tree)):
         raise ValueError("tree parent missing")
-    reps = a.get("replacements", [])
+    parts = a.get("partFiles", [])
+    if any(not re.fullmatch(r"[0-9a-f]{64}", str(p.get("was"))) for p in parts):
+        raise ValueError("a partFile needs the SHA-256 of the file it replaces")
+    reps = a.get("replacements", []) + parts
     for r in reps:
-        if not re.fullmatch(ENTRY, r["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", r["sha256"]):
+        if not re.fullmatch(PART_ENTRY if r in parts else ENTRY, r["entry"]) or not re.fullmatch(r"[0-9a-f]{64}", r["sha256"]):
             raise ValueError("invalid replacement " + str(r.get("entry")))
         if sha256_file(host_path(r["source"], "replacement source")) != r["sha256"]:
             raise ValueError("replacement digest mismatch: " + r["entry"])
@@ -861,6 +865,8 @@ try:
         if not os.path.isfile(dst):
             raise ValueError("entry not in previous target-files: " + r["entry"])
         before = sha256_file(dst)
+        if before != r.get("was", before):
+            raise ValueError("the previous target-files have another file than this part was made for: " + r["entry"])
         if os.path.islink(dst):
             os.unlink(dst)
         shutil.copyfile(r["source"], dst)
@@ -3623,7 +3629,7 @@ export const FLEET_BUILD_ACTIONS: Record<string, BuildActionSpec> = {
 };
 
 export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
-  ...FLEET_BUILD_ACTIONS, ...vmArm64Actions(PRELUDE_PY, host), ...targetFilesActions(PRELUDE_PY, host), ...productSigningActions(PRELUDE_PY, host), ...appBuildActions(PRELUDE_PY, host),
+  ...FLEET_BUILD_ACTIONS, ...vmArm64Actions(PRELUDE_PY, host), ...targetFilesActions(PRELUDE_PY, host), ...productSigningActions(PRELUDE_PY, host), ...appBuildActions(PRELUDE_PY, host), ...recompileActions(PRELUDE_PY, host),
   "stage-build-candidate": {
     effect: "state-changing", stage: "source",
     params: {
@@ -3695,6 +3701,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       previousBootSha256: digest("previousTree IMAGES/boot.img SHA-256", false),
       tree: host("new staging tree (must not exist)"),
       replacements: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"PRODUCT/app/X/X.apk","source":"/home/gad/...","sha256":"..."}]' },
+      partFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'files of recompile-parts, from its record: JSON [{"entry":"VENDOR/apex/X.apex","source":"file on gad","sha256":"...","was":"..."}]' },
       addApps: { re: /^\[.{0,12000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/app/AwaiStandardX/AwaiStandardX.apk","source":"/home/gad/...","sha256":"..."}]' },
       etcFiles: { re: /^\[.{0,4000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/system_ext/etc/default-permissions/X.xml","source":"/home/gad/...","sha256":"..."}]' },
       overlayFiles: { re: /^\[.{0,24000}\]$/, default: "[]", doc: 'JSON [{"entry":"SYSTEM/product/overlay/AwaiWagaraIconOverlaySettings.apk","source":"/home/gad/...","sha256":"..."}]' },
@@ -3709,7 +3716,7 @@ export const BUILD_ACTIONS: Record<string, BuildActionSpec> = {
       input: (p) => ({
         previousTargetFiles: p.previousTargetFiles, previousSha256: p.previousSha256,
         previousTree: p.previousTree, previousBootSha256: p.previousBootSha256,
-        tree: p.tree, replacements: JSON.parse(p.replacements), addApps: JSON.parse(p.addApps), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), removeEntries: JSON.parse(p.removeEntries), incremental: p.incremental,
+        tree: p.tree, replacements: JSON.parse(p.replacements), partFiles: JSON.parse(p.partFiles), addApps: JSON.parse(p.addApps), etcFiles: JSON.parse(p.etcFiles), overlayFiles: JSON.parse(p.overlayFiles), frameworkFiles: JSON.parse(p.frameworkFiles), removeEntries: JSON.parse(p.removeEntries), incremental: p.incremental,
         updateChecks: JSON.parse(p.updateChecks), sourceRepairs: SOURCE_REPAIRS, acceptMissingRepairs: p.acceptMissingRepairs === "yes",
       }),
     },
