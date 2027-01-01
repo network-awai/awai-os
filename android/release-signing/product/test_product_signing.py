@@ -482,11 +482,12 @@ class SignArchive(unittest.TestCase):
                     z.writestr(name, text)
             with zipfile.ZipFile(made) as archive:
                 return sign_target_files.build_host_paths(archive, paths)
+        home = "/home"
         clean = {"META/misc_info.txt": "avb_vbmeta_key_path=product-signing/public/avb.pem\n", "META/file_contexts.bin": "/mnt/user /data/app"}
         self.assertEqual(found(clean), {})
-        self.assertEqual(found({**clean, "META/misc_info.txt": "avb_vbmeta_key_path=/home/a/x.pem\n"}), {"META/misc_info.txt": "/home/"})
+        self.assertEqual(found({**clean, "META/misc_info.txt": f"avb_vbmeta_key_path={home}/a/x.pem\n"}), {"META/misc_info.txt": "/home/"})
         self.assertEqual(found({**clean, "META/other/list.txt": "a=/w/one/public"}), {"META/other/list.txt": "/w/one"})
-        self.assertEqual(found({"SYSTEM/build.prop": "/home/a"}), {})  # the images have their own check
+        self.assertEqual(found({"SYSTEM/build.prop": f"{home}/a"}), {})  # the images have their own check
 
     def test_an_app_without_the_signer_of_its_publisher_stops_the_run_first(self):
         import io
