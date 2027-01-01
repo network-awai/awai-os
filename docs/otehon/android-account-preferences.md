@@ -119,11 +119,8 @@ approval when Home has a different signer. The agenda preview also requires
 Android's existing signature permission `READ_AGENDA`. Home omits the preview
 when Android denies that permission.
 
-A full build pins the calendar artifact it just built. A separately signed
-Home build accepts an already reviewed Yotei artifact through
-`--approved-yotei SHA256=APK`. The build checks its exact bytes, signer,
-package, version and offline permission surface. Use the final signed
-artifact's digest for new approvals. Store verifies the exact bundled
+Every Home build carries the reviewed list `reviewed-calendar-approvals.json` from Home's sources.
+Use the final signed artifact's digest for new approvals. Store verifies the exact bundled
 version, digest, size and signer against its signed catalog and checks the
 actual APK requests no permissions. Ordinary Android apps outside the Store
 catalog retain the existing launcher path.
