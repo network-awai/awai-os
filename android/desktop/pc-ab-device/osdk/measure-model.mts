@@ -11,7 +11,8 @@
  *   node measure-model.mts watts --table <table.json> --readings <meter.csv> --meter-ahead-ms <n> --out <table.json>
  *
  * The plan names every file by its SHA-256, and nothing else is measured. A role is `in-the-image` (what a customer gets today),
- * `later` or `trial`. The first program has to be the one of the image, so that it is there even when the time runs out.
+ * `later` or `trial`. The programs run in the order of the plan, so the most important one comes first: the time may run out.
+ * At most one is the one of the image. A plan without it gives no number for what a customer gets today.
  *
  * `run` is for a virtual device only and refuses every other one. A real machine is reached only through the Action
  * `measure-model` of `device-procedures.mts`, which starts this file with the number of its run. Its --approval names the owner's
@@ -124,7 +125,7 @@ export async function wrongWith(p: Plan): Promise<string[]> {
   if (p.schemaVersion !== "awai.model-measurement-plan.v2") return ["this is not a plan"];
   if (!n(p.threads, 1, 256) || !Number.isInteger(p.threads)) no.push("threads"); if (!n(p.longMinutes, 0, 20)) no.push("longMinutes"); if (!n(p.idleMinutes, 0, 10)) no.push("idleMinutes");
   if (typeof p.heatSensor !== "boolean") no.push("heatSensor"); else if (!p.heatSensor && !n(p.longMinutes, 0, STOPS.blindMinutes)) no.push(`without a heat sensor the long phase has at most ${STOPS.blindMinutes} minutes`);
-  if (!n(p.programs.length, 1, 3)) no.push("one to three programs"); if (p.programs[0]?.role !== "in-the-image" || p.programs.filter((x) => x.role === "in-the-image").length !== 1) no.push("the first program, and only that one, has to be the one of the image");
+  if (!n(p.programs.length, 1, 3)) no.push("one to three programs"); if (p.programs.filter((x) => x.role === "in-the-image").length > 1) no.push("only one program can be the one of the image");
   if (new Set(p.programs.map((x) => x.name)).size !== p.programs.length) no.push("two programs have the same name");
   for (const x of p.programs) {
     if (!/^[\w .+-]{1,40}$/.test(x.name)) no.push(`name: ${x.name}`); if (!/^[0-9a-f]{40}$/.test(x.commit)) no.push(`${x.name}: the commit is not 40 letters`); if (!ROLES.includes(x.role)) no.push(`${x.name}: role`);
