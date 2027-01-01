@@ -28,6 +28,7 @@ const INPUT: DesignDecisionInput = {
       // Note (2027-01-01, KOTOBA-1131): derived-source.mts also accepts another file when a changed input that the
       // record explains names it and the file differs only in order or comments, and a graphics file of the vendor
       // image (PART_ENTRY in recompile-parts.mts) when the record shows how it was compiled again with its patch.
+      // Note (2027-01-01, AWAI-5170): the same holds for the keyboard table, whose file before and after is pinned (KEY_TABLE), and for Agent access.
       [8, "the rule covers apps, build properties, two lists and the images made from these; any other file, a changed kernel or an unnamed input refuses the image"],
       [6, "one more program and a record of about 30 entries for each image"],
       [9, "no build; it runs on the archives that are there"],

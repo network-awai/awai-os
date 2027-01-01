@@ -48,7 +48,8 @@
   "device/mainline/generic": {
    "patches": [
     { "patch": "android/desktop/mainline-bootanimation/mainline-awai-bootanimation.patch", "sha256": "3aa2ef2dbb62513290ac85a66af1e9ee3da4e33f011e27c9bcdfe20f8a25c27a", "origin": "applied by bootanimation" },
-    { "patch": "android/desktop/mainline-generic/ab/protected-v3/handle-display-probe-errors.patch", "sha256": "6dd66abc02cb3bb44cc486592b1d16777d515b7da9c1d9a5f6911cffad9fd757", "origin": "applied by stage-build-candidate" }
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/handle-display-probe-errors.patch", "sha256": "6dd66abc02cb3bb44cc486592b1d16777d515b7da9c1d9a5f6911cffad9fd757", "origin": "applied by stage-build-candidate" },
+    { "patch": "android/desktop/mainline-generic/ab/protected-v3/keyboard-esc.patch", "sha256": "6fa91c1cc59a8ec622818e2b756520fdc38249be6136684779cc7fa160b0c7b2", "origin": "applied by stage-build-candidate" }
    ],
    "files": [
     { "path": "AndroidProducts.mk", "sha256": "cd2d0118b9ac85aa96f3dae5db835231e0a198feb4123850c3b8d3acf4cc612f", "stagedBy": "stage-build-candidate" },

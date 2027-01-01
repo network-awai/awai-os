@@ -89,6 +89,8 @@ The VM starts as the PC does: Secure Boot, the Awai GBL, its slot state and TPM 
    Each VM gets its own adb port when it pairs, so two of them can run at the same time.
    `["colours", name]` compares the VM's screen, read from QEMU, with a picture taken inside Android. It fails when red
    and blue are swapped (AWAI-4861). The VM has to be paired for it.
+   `["esc"]` fails when the keyboard table does not make ESCAPE of the Esc key. `["esc", "twice"]` also presses it twice
+   on the Agent access screen and fails when adb still answers (AWAI-5170). `pc-vm-run` has both steps too.
 
 What the arm64 loader does differently is in [`arm64-handoff.patch`](../mainline-generic/efi/arm64-handoff.patch): the
 kernel gets the firmware's device tree, without its command line, because the images carry none. QEMU therefore runs

@@ -25,9 +25,17 @@ export type RecompiledPart = {
   unchanged: { outputs: number; different: number; /** work files of Kotlin that differ only in the name of the folder they were made in */ onlyTheFolder?: number };
   files: { entry: string; /** in the archive */ was: string; /** made again without the patch */ without: string; /** with the patch */ sha256: string }[];
 };
+/** One text file of a pinned project with a patch. Nothing is compiled: the file in the image is the file in the source. */
+export type PatchedFile = Pick<RecompiledPart, "part" | "targetFilesSha256" | "projects" | "files"> & { schema: "awai.patched-file.v1" };
+/** The keyboard table of both products (AWAI-5170). Both versions are pinned, so no other change of the file can come from here. */
+export const KEY_TABLE = {
+  part: "keyboard-esc", entry: "VENDOR/usr/keylayout/Generic.kl", project: "device/mainline/generic", path: "configs/input/Generic.kl",
+  patch: "android/desktop/mainline-generic/ab/protected-v3/keyboard-esc.patch",
+  was: "bd9314e88af5fe9e5e4a9633d3ef6f969b70f6c846a7e3a69553f3f98db361a7", is: "d58c6cf5d51915acfaf52685058d2ce5cad37da1f949902df9cee729e82f32c6",
+} as const;
 /** The only entries of an image that may come from here. */
-const LAUNCHER_DIR = "SYSTEM/system_ext/priv-app/Launcher3QuickStep";
-export const PART_ENTRY = String.raw`(?:${LAUNCHER_DIR}/(?:Launcher3QuickStep\.apk|oat/(?:x86_64|arm64)/Launcher3QuickStep\.(?:odex|vdex))|VENDOR/(?:apex/com\.android\.hardware\.graphics\.[a-z_.]+\.apex|lib64/(?:hw/)?[a-z_]*\.?(?:lib)?minigbm_[a-z_]+\.so))`;
+const LAUNCHER_DIR = "SYSTEM/system_ext/priv-app/Launcher3QuickStep", AGENT_DIR = "SYSTEM/system_ext/priv-app/AwaiAgentAccess";
+export const PART_ENTRY = String.raw`(?:${LAUNCHER_DIR}/(?:Launcher3QuickStep\.apk|oat/(?:x86_64|arm64)/Launcher3QuickStep\.(?:odex|vdex))|${AGENT_DIR}/(?:AwaiAgentAccess\.apk|oat/(?:x86_64|arm64)/AwaiAgentAccess\.(?:odex|vdex))|VENDOR/usr/keylayout/Generic\.kl|VENDOR/(?:apex/com\.android\.hardware\.graphics\.[a-z_.]+\.apex|lib64/(?:hw/)?[a-z_]*\.?(?:lib)?minigbm_[a-z_]+\.so))`;
 
 const ALLOCATOR = "com.android.hardware.graphics.allocator.minigbm_upstream", COMPOSER = "com.android.hardware.graphics.composer.drm_hwcomposer_upstream";
 const LIB = "android_vendor_arm64_armv8-a_shared";
@@ -45,7 +53,18 @@ const launcher = (product: string, arch: string, edit?: Edit): Part & Required<P
     commands: "/Launcher3QuickStep(?:Lib)?/android_common/(?:kapt|turbine-apt|kotlinc?|repackaged-jarjar|javac|dex|aligned|withres|dex-withres|package-res|Launcher3QuickStep|dexpreopt)",
     files: { [`${LAUNCHER_DIR}/Launcher3QuickStep.apk`]: `${app}/Launcher3QuickStep.apk`, [`${LAUNCHER_DIR}/oat/${arch}/Launcher3QuickStep.odex`]: `${oat}.odex`, [`${LAUNCHER_DIR}/oat/${arch}/Launcher3QuickStep.vdex`]: `${oat}.vdex` } };
 };
+const AGENT = "packages/apps/AwaiAgentAccess", AGENT_SOURCE = "android/desktop/pc-ab-device/agent-access";
+/** Agent access: its APK and the code made from it for the device, from javac on. */
+const agentAccess = (product: string, arch: string): Part & Required<Pick<Part, "sources" | "copies">> => {
+  const app = `${AGENT}/AwaiAgentAccess/android_common`, oat = `${app}/dexpreopt/AwaiAgentAccess/oat/${arch}/package`;
+  return { product, projects: {}, sources: Object.fromEntries(["EscStopPolicy", "LeaseOverlayService"].map((n) => `src/network/awai/agentaccess/${n}.java`).map((f) => [`${AGENT}/${f}`, { source: `${AGENT_SOURCE}/${f}` }])),
+    copies: [AGENT], modules: [`${AGENT}/AwaiAgentAccess`], commands: "/AwaiAgentAccess/android_common/(?:javac|repackaged-jarjar|combined|dex|aligned|manifest_check|AwaiAgentAccess|dexpreopt)",
+    files: { [`${AGENT_DIR}/AwaiAgentAccess.apk`]: `${app}/AwaiAgentAccess.apk`, [`${AGENT_DIR}/oat/${arch}/AwaiAgentAccess.odex`]: `${oat}.odex`, [`${AGENT_DIR}/oat/${arch}/AwaiAgentAccess.vdex`]: `${oat}.vdex` } };
+};
 export const PARTS = {
+  // The bar and the notification speak of Esc only while a service hears it everywhere (AWAI-5170).
+  "agent-access-7735hs": agentAccess("lineage_Generic_x86_64_awai_ab", "x86_64"),
+  "agent-access-vm-arm64": agentAccess("lineage_Generic_arm64_awai_ab", "arm64"),
   // The bar of the launcher over Home after an unlock (AWAI-5088). stage-vm-arm64.py makes the same edit for arm64.
   "launcher-7735hs": launcher("lineage_Generic_x86_64_awai_ab", "x86_64"),
   "launcher-vm-arm64": launcher("lineage_Generic_arm64_awai_ab", "arm64", ['"Generic_x86_64".equals(Build.DEVICE)', '"Generic_arm64".equals(Build.DEVICE)']),
@@ -284,6 +303,36 @@ except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProc
     finish({"ok": False, "error": (str(exc) + " " + str(getattr(exc, "stderr", "") or ""))[-2500:]})
 `;
 
+const KEY_TABLE_BODY = String.raw`
+try:
+    k, archive, out = a["table"], host_path(a["targetFiles"], "targetFiles"), host_path(a["out"], "out")
+    if os.path.lexists(out):
+        raise ValueError("out already exists")
+    if sha256_file(archive) != a["targetFilesSha256"]:
+        raise ValueError("target-files digest mismatch")
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    with zipfile.ZipFile(archive) as z:
+        was = digest(z.read(k["entry"]))
+    env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
+    text = subprocess.run(["git", "-C", os.path.join(a["source"], k["project"]), "show", "%s:%s" % (k["commit"], k["path"])], capture_output=True, check=True, env=env).stdout
+    if was != k["was"] or digest(text) != was:
+        raise ValueError("the image or the pinned source has another " + k["entry"])
+    dst = os.path.join(out, "files", k["entry"]); tree = os.path.join(out, "tree"); file = os.path.join(tree, k["path"]); patch = os.path.join(out, os.path.basename(k["patch"]))
+    os.makedirs(os.path.dirname(dst)); os.makedirs(os.path.dirname(file))
+    open(file, "wb").write(text); open(patch, "w", encoding="utf-8").write(k["text"])
+    subprocess.run(["git", "-C", tree, "apply", "--whitespace=nowarn", patch], check=True, capture_output=True, env={**env, "GIT_CEILING_DIRECTORIES": out})
+    if sha256_file(file) != k["is"]:
+        raise ValueError("the patch makes another file than the pinned one")
+    os.rename(file, dst); shutil.rmtree(tree)
+    record = {"schema": "awai.patched-file.v1", "part": k["part"], "targetFilesSha256": a["targetFilesSha256"],
+              "projects": [{"project": k["project"], "commit": k["commit"], "patch": k["patch"], "patchSha256": sha256_file(patch)}],
+              "files": [{"entry": k["entry"], "was": was, "without": digest(text), "sha256": k["is"]}]}
+    json.dump(record, open(out + "/record.json", "w"), indent=1)
+    finish({"ok": True, "record": record, "files": out + "/files"})
+except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as exc:
+    finish({"ok": False, "error": (str(exc) + " " + str(getattr(exc, "stderr", "") or ""))[-2500:]})
+`;
+
 const repo = (f: string): string => readFileSync(new URL(`../../../../${f}`, import.meta.url), "utf8");
 export const pinnedRevision = (manifest: string, project: string): string => {
   const line = manifest.split("\n").find((l) => l.includes("<project ") && l.includes(`"${project}"`));
@@ -293,10 +342,24 @@ export const pinnedRevision = (manifest: string, project: string): string => {
 };
 export function recompileActions(prelude: string, host: (doc: string) => Param): Record<string, BuildActionSpec> {
   return {
+    "patch-key-table": {
+      effect: "state-changing", stage: "build",
+      params: {
+        source: { re: SHARED_SOURCE_RE, required: true, doc: "shared pinned checkout: only read" },
+        targetFiles: host("the finished build's target-files archive"), targetFilesSha256: { re: /^[0-9a-f]{64}$/, required: true, doc: "its SHA-256 in the build record" },
+        out: host("new directory for files/ and record.json"),
+      },
+      impl: {
+        kind: "hosted", step: prelude + KEY_TABLE_BODY, user: "gad", timeoutMs: 300_000,
+        input: (p) => ({ source: p.source, targetFiles: p.targetFiles, targetFilesSha256: p.targetFilesSha256, out: p.out,
+          table: { ...KEY_TABLE, commit: pinnedRevision(repo("android/desktop/manifest/pinned-manifest.xml"), KEY_TABLE.project), text: repo(KEY_TABLE.patch) } }),
+      },
+      replaces: ["an edited key layout file put into an image by hand (AWAI-5170)"],
+    },
     "recompile-parts": {
       effect: "state-changing", stage: "build",
       params: {
-        part: { re: /^(?:graphics-2d|launcher-7735hs|launcher-vm-arm64)$/, required: true, doc: "the files and their patches or sources (PARTS in recompile-parts.mts)" },
+        part: { re: /^(?:graphics-2d|(?:launcher|agent-access)-(?:7735hs|vm-arm64))$/, required: true, doc: "the files and their patches or sources (PARTS in recompile-parts.mts)" },
         source: { re: SHARED_SOURCE_RE, required: true, doc: "shared pinned checkout: only read" },
         layer: host("the finished build's source layer over it (disk/upper): only read"), built: host("the finished build's output directory: only read"),
         targetFiles: host("the finished build's target-files archive"), targetFilesSha256: { re: /^[0-9a-f]{64}$/, required: true, doc: "its SHA-256 in the build record" },
