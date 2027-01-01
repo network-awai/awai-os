@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import type { World } from "./awai-pr-check-agent.mts";
-import { MAX_PAGES, STALE_MS, chatOf, daily, endOf, lackOf, pass, readGitHub, readState, say, stateAt, tell, type State } from "./awai-unchecked-merges.mts";
+import { MAX_PAGES, STALE_MS, chatOf, commandCheck, daily, endOf, lackOf, pass, readGitHub, readState, say, stateAt, tell, type State } from "./awai-unchecked-merges.mts";
 
 const REPO = "cloud-itonami/itonami", NOW = Date.parse("2027-01-01T00:00:00Z"), MERGED = "2026-12-31T23:30:00Z";
 const sha = (c: string) => c.repeat(40);
@@ -365,4 +365,13 @@ test("a broken memory stops the program instead of starting everything again", (
   assert.deepEqual(readState(JSON.stringify(s), NOW), { since: "2026-12-18T00:00:00.000Z", fine: [], checks: [], merges: [], looks: {}, found: [] });
   assert.equal(lackOf(["web"], [st("web")], MERGED), null);
   assert.deepEqual(endOf(["web"], []), { open: ["web"], red: [] });
+});
+
+test("the daily comment says when commands of agents are not checked", () => {
+  const says = (status: number | null, text: string) => commandCheck({ status, text }, "/made/up");
+  assert.match(commandCheck(null, "/made/up").join("\n"), /NOT installed/);
+  assert.match(says(0, "fine\n").join("\n"), /works, and every program/);
+  assert.deepEqual(says(1, "/made/up/a.json calls a program that is missing: /made/up/b.mts\n").slice(2), ["- ~/a.json calls a program that is missing: ~/b.mts"]);
+  assert.match(says(null, "").join("\n"), /does NOT work everywhere:\n\n- It gave no answer\./);
+  assert.match(says(1, "x\n".repeat(20)).at(-1)!, /and 8 more/);
 });
