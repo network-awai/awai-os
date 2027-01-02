@@ -80,3 +80,13 @@ test("expiry: names what has to be renewed; a missing date counts as due", () =>
   assert.deepEqual(expiry({ ...all, keys: 29 * day, pointer: 6 * day }, 0).renew, ["keys", "pointer"]);
   assert.deepEqual(expiry({ ...all, catalog: Number.NaN }, 0).renew, ["catalog"]);
 });
+
+test("explicit expiresAt extends up to the key list end and rejects past or out-of-range values", () => {
+  const keyEnd = 1812990060;
+  const now = 1798872600;
+  const renewed = nextCatalog({ ...base, expiresAt: now + 86_400 }, 8, new Map(), classes, now, [], keyEnd, keyEnd);
+  assert.equal(renewed.expiresAt, keyEnd);
+  assert.throws(() => nextCatalog(base, 8, new Map(), classes, now, [], keyEnd + 1, keyEnd), /not after the key list/);
+  assert.throws(() => nextCatalog(base, 8, new Map(), classes, now, [], now, keyEnd), /must be in the future/);
+  assert.throws(() => nextCatalog({ ...base, expiresAt: now + 86_400 }, 8, new Map(), classes, now, [], now + 86_400, keyEnd), /no age class that changed/);
+});

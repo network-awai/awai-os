@@ -60,21 +60,57 @@ public final class LaunchAgeCases {
         is(true, LaunchAge.unread(CONTEXT), "after a failed read");
         is(false, LaunchAge.ended(CONTEXT), "after a failed read");
 
-        // The link is over. After linking again, the saved age group counts again.
+        // The link ends by time: the age group stated with that account still counts, before and after Home noticed the end.
+        HostAccountProvider.next = () -> "key";
+        ends(ask(1), "a link that runs");
         HostAccountProvider.next = () -> { throw new HostAccountProvider.LinkEnded(); };
         ends(ask(1), "a link that ended");
-        is(Declared.UNREADABLE, LaunchAge.now(CONTEXT), "after the end of the link");
+        is(Declared.UNDER_13, LaunchAge.now(CONTEXT), "after the end of the link");
         is(true, LaunchAge.ended(CONTEXT), "after the end of the link");
         LaunchAge.forget();
         SetupPlatform.linked = false;
         SetupPlatform.ended = true;
-        is(Declared.NONE, LaunchAge.now(CONTEXT), "Home noticed the end");
+        is(true, LaunchAge.unread(CONTEXT), "ended link before reloading last account");
+        ends(ask(1), "Home noticed the end");
+        is(Declared.UNDER_13, LaunchAge.now(CONTEXT), "Home noticed the end");
         is(true, LaunchAge.ended(CONTEXT), "Home noticed the end");
+
+        // An ended link with no remembered account or no saved age group opens nothing.
+        AccountProfile.last = null;
+        LaunchAge.forget();
+        ends(ask(1), "ended link without remembered account");
+        is(Declared.NONE, LaunchAge.now(CONTEXT), "ended link without remembered account");
+        is(true, LaunchAge.ended(CONTEXT), "ended link without remembered account");
+        AccountProfile.last = "key";
+        AccountProfile.stored = null;
+        LaunchAge.forget();
+        ends(ask(1), "ended link with unset age group");
+        is(Declared.NONE, LaunchAge.now(CONTEXT), "ended link with unset age group");
+
+        // Linked again: the saved age group counts again, and a proof that fails opens nothing.
         SetupPlatform.linked = true;
+        SetupPlatform.ended = false;
+        AccountProfile.stored = AccountProfile.Age.ADULT;
         HostAccountProvider.next = () -> "key";
         ends(ask(1), "linked again");
-        is(Declared.UNDER_13, LaunchAge.now(CONTEXT), "linked again");
+        is(Declared.ADULT, LaunchAge.now(CONTEXT), "linked again");
         is(false, LaunchAge.ended(CONTEXT), "linked again");
+        LaunchAge.forget();
+        HostAccountProvider.next = () -> { throw new java.util.concurrent.TimeoutException(); };
+        ends(ask(1), "a failed proof");
+        is(Declared.UNREADABLE, LaunchAge.now(CONTEXT), "a failed proof");
+        is(false, LaunchAge.ended(CONTEXT), "a failed proof");
+
+        // Account linking stays required: a never-linked device stays closed even if last-account exists.
+        SetupPlatform.linked = SetupPlatform.ended = false;
+        AccountProfile.stored = AccountProfile.Age.ADULT;
+        AccountProfile.last = "key";
+        LaunchAge.forget();
+        is(Declared.NONE, LaunchAge.now(CONTEXT), "never linked before read");
+        is(false, LaunchAge.unread(CONTEXT), "never linked before read");
+        ends(ask(1), "never linked");
+        is(Declared.NONE, LaunchAge.now(CONTEXT), "never linked even with last account");
+        is(false, LaunchAge.ended(CONTEXT), "never linked");
         System.out.println("OK");
     }
 }
