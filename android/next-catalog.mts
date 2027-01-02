@@ -3,7 +3,7 @@
  * The next Store catalog: carries the previous one forward and replaces the APKs of the named apps (AWAI-4687).
  *
  *   node android/next-catalog.mts --base store/distribution/<previous>/catalog-revN-raw.json --revision N+1 \
- *        --out store/distribution/<new directory> [--apk network.awai.yotei=FILE ...] [--checked results.json ...]
+ *        --out store/distribution/<new directory> [--apk network.awai.yotei=FILE ...] [--checked results.json ...] [--expires-at UNIX_SECONDS]
  *   node android/next-catalog.mts pins --dir store/distribution/<new directory> --commit SHA
  *   node android/next-catalog.mts key-list --out DIR
  *   node android/next-catalog.mts expiry
@@ -73,8 +73,11 @@ export function withAgeClass(e: Entry, classes: readonly AgeClass[]): Entry {
   return { ...rest, ...(row.approval ? { minimumAge: row.minimum } : {}) } as Entry;
 }
 
-export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, classes: readonly AgeClass[], now: number, checked: readonly Checked[] = []): Catalog {
+export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<string, ApkFacts>, classes: readonly AgeClass[], now: number, checked: readonly Checked[] = [], expiresAt?: number, maxExpiresAt?: number): Catalog {
   if (revision !== base.revision + 1) throw new Error(`revision must be ${base.revision + 1}`);
+  const end = expiresAt ?? now + LIFETIME_DAYS * 86_400;
+  if (!Number.isSafeInteger(end) || end <= now || (maxExpiresAt !== undefined && end > maxExpiresAt))
+    throw new Error(`expiresAt ${end} must be in the future${maxExpiresAt !== undefined ? ` and not after the key list (${maxExpiresAt})` : ""}`);
   for (const id of apks.keys()) if (!base.apps.some((e) => e.id === id)) throw new Error(`${id}: not in catalog ${base.revision}; installed Stores would refuse the whole catalog`);
   const replaced = base.apps.map((e): Entry => {
     const f = apks.get(e.id);
@@ -91,8 +94,8 @@ export function nextCatalog(base: Catalog, revision: number, apks: ReadonlyMap<s
     return { ...e, versionCode: f.versionCode, versionName: f.versionName, artifacts: e.artifacts.map((a) => (a === old ? { ...a, bytes: f.bytes, sha256: f.sha256 } : a)) };
   });
   const apps = replaced.map((e) => withAgeClass(e, classes));
-  if (apks.size === 0 && apps.every((e, i) => e.minimumAge === base.apps[i]!.minimumAge)) throw new Error("no APK to replace and no age class that changed");
-  return { ...base, revision, expiresAt: now + LIFETIME_DAYS * 86_400, apps };
+  if (apks.size === 0 && apps.every((e, i) => e.minimumAge === base.apps[i]!.minimumAge) && (expiresAt === undefined || end <= base.expiresAt)) throw new Error("no APK to replace and no age class that changed");
+  return { ...base, revision, expiresAt: end, apps };
 }
 
 /** The catalog with one publisher name for every app (AWAI-3882); entries carried forward kept the name they once had. */
@@ -147,7 +150,7 @@ export function apkFacts(file: string): ApkFacts {
 
 function main(): void {
   const { values: v, positionals } = parseArgs({ allowPositionals: true, options: {
-    base: { type: "string" }, revision: { type: "string" }, out: { type: "string" }, apk: { type: "string", multiple: true }, checked: { type: "string", multiple: true }, dir: { type: "string" }, commit: { type: "string" } } });
+    base: { type: "string" }, revision: { type: "string" }, out: { type: "string" }, apk: { type: "string", multiple: true }, checked: { type: "string", multiple: true }, "expires-at": { type: "string" }, dir: { type: "string" }, commit: { type: "string" } } });
   if (positionals[0] === "pins") {
     const dir = resolve(v.dir ?? ""), rel = relative(ROOT, dir), files = new Set(readdirSync(dir));
     const raw = [...files].filter((f) => /^catalog-rev\d+-raw\.json$/.test(f));
@@ -181,10 +184,20 @@ function main(): void {
     return;
   }
   if (!v.base || !v.out || !v.revision) throw new Error("--base, --revision and --out are required");
+  let chosenExpiresAt: number | undefined;
+  let keyListExpiresAt: number | undefined;
+  if (v["expires-at"] !== undefined) {
+    if (!/^[1-9][0-9]{9}$/.test(v["expires-at"])) throw new Error("--expires-at must be Unix seconds");
+    chosenExpiresAt = Number(v["expires-at"]);
+    const keysRaw = JSON.parse(readFileSync(join(ROOT, "store/latest/keys-envelope.json"), "utf8")).raw as string;
+    const keysMatch = KEYS_EXPIRE.exec(keysRaw);
+    if (!keysMatch) throw new Error("store/latest/keys-envelope.json has no expires line");
+    keyListExpiresAt = Number(keysMatch[1]);
+  }
   const files = new Map((v.apk ?? []).map((x) => { const i = x.indexOf("="); return [x.slice(0, i), resolve(x.slice(i + 1))] as const; }));
   const facts = new Map([...files].map(([id, f]) => [id, apkFacts(f)] as const));
   const checked = (v.checked ?? []).flatMap(readChecked);
-  const next = withPublisher(nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, ageClasses(), Math.floor(Date.now() / 1000), checked),
+  const next = withPublisher(nextCatalog(JSON.parse(readFileSync(v.base, "utf8")), Number(v.revision), facts, ageClasses(), Math.floor(Date.now() / 1000), checked, chosenExpiresAt, keyListExpiresAt),
     JSON.parse(readFileSync(join(ROOT, "store/catalog-source/series-apps.json"), "utf8")).publisher);
   const raw = join(v.out, `catalog-rev${next.revision}-raw.json`);
   if (existsSync(raw)) throw new Error(`${raw} exists; a distribution directory is never rewritten`);
