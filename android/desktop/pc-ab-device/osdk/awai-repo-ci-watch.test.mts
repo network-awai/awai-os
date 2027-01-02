@@ -2,13 +2,27 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { agentPaths, LABEL, renderPlist, START_INTERVAL_SEC, validateWatchList } from "./awai-repo-ci-watch.mts";
+import {
+  agentPaths,
+  BENCHMARK_LIST_UNITS,
+  checkBenchmarkContention,
+  GAD_BENCHMARK_HOST,
+  LABEL,
+  parseActiveBenchmarkUnits,
+  renderPlist,
+  START_INTERVAL_SEC,
+  validateWatchList,
+} from "./awai-repo-ci-watch.mts";
 
 describe("awai-repo-ci-watch", () => {
   it("the committed watch list is valid", () => {
     const raw = JSON.parse(readFileSync(new URL("./awai-repo-ci-watch.json", import.meta.url), "utf8"));
     const v = validateWatchList(raw);
     assert.equal(v.ok, true, v.ok ? "" : v.errors.join("; "));
+    if (v.ok) {
+      assert.ok(v.list.repos.includes("network-awai/awai-os"));
+      assert.ok(v.list.repos.includes("network-awai/app-itonami-yataverse"));
+    }
   });
 
   it("rejects repos outside the owned orgs, gftd/mithril, duplicates and a wrong schema", () => {
@@ -36,5 +50,62 @@ describe("awai-repo-ci-watch", () => {
     assert.equal(p.plist, `/Users/x/Library/LaunchAgents/${LABEL}.plist`);
     // ADR-0093 / port policy: nothing secret-looking and no port 8788 in the agent definition.
     assert.doesNotMatch(plist, /token|secret|password|8788/i);
+  });
+
+  it("parses active benchmark list units strictly and ignores idle disk/proxy units", () => {
+    assert.deepEqual(parseActiveBenchmarkUnits("active\ninactive\n"), ["k1124-list.service"]);
+    assert.deepEqual(parseActiveBenchmarkUnits("inactive\nactive\n"), ["k1139-list.service"]);
+    assert.deepEqual(parseActiveBenchmarkUnits("active\nactive\n"), ["k1124-list.service", "k1139-list.service"]);
+    assert.deepEqual(parseActiveBenchmarkUnits("inactive\ninactive\n"), []);
+    assert.deepEqual(parseActiveBenchmarkUnits("failed\nunknown\n"), []);
+    assert.deepEqual(parseActiveBenchmarkUnits("activating\ninactive\n"), []);
+    assert.deepEqual(parseActiveBenchmarkUnits(""), []);
+    // Extra lines representing active k1124-disk.service / k1124-proxy.service must never trigger deferral.
+    assert.deepEqual(parseActiveBenchmarkUnits("inactive\ninactive\nactive\nactive\n"), []);
+    assert.deepEqual(parseActiveBenchmarkUnits("active\ninactive\nactive\nactive\n"), ["k1124-list.service"]);
+    assert.deepEqual(parseActiveBenchmarkUnits("k1124-disk.service active\nk1124-proxy.service active\n"), []);
+  });
+
+  it("checks benchmark contention on gad@gad and fails safe on inactive, absent, or ssh error", () => {
+    const calls: Array<{ cmd: string; args: string[] }> = [];
+    const makeRunner = (res: { status: number | null; stdout: string; stderr?: string; error?: Error }) =>
+      (cmd: string, args: string[]) => {
+        calls.push({ cmd, args });
+        return res;
+      };
+
+    const bothActive = checkBenchmarkContention(makeRunner({ status: 0, stdout: "active\nactive\n" }));
+    assert.deepEqual(bothActive, {
+      defer: true,
+      activeUnits: ["k1124-list.service", "k1139-list.service"],
+      host: "gad@gad",
+    });
+    assert.equal(calls[0]!.cmd, "ssh");
+    assert.equal(calls[0]!.args[4], GAD_BENCHMARK_HOST);
+    assert.equal(GAD_BENCHMARK_HOST, "gad@gad");
+    assert.deepEqual(calls[0]!.args.slice(5), ["systemctl", "--user", "is-active", ...BENCHMARK_LIST_UNITS]);
+    // Never bare "gad" in ssh args.
+    assert.ok(!calls[0]!.args.includes("gad"));
+
+    const oneActive = checkBenchmarkContention(makeRunner({ status: 3, stdout: "active\ninactive\n" }));
+    assert.deepEqual(oneActive, { defer: true, activeUnits: ["k1124-list.service"], host: "gad@gad" });
+
+    // Inactive/absent (systemd exit 4) with idle disk+proxy trailing lines proceeds.
+    const idle = checkBenchmarkContention(makeRunner({ status: 4, stdout: "inactive\ninactive\nactive\nactive\n" }));
+    assert.deepEqual(idle, { defer: false, activeUnits: [], host: "gad@gad" });
+
+    const failedUnit = checkBenchmarkContention(makeRunner({ status: 3, stdout: "failed\ninactive\n" }));
+    assert.deepEqual(failedUnit, { defer: false, activeUnits: [], host: "gad@gad" });
+
+    // SSH failure / timeout fails safe (proceeds without deferral).
+    const sshErr = checkBenchmarkContention(makeRunner({ status: 255, stdout: "", stderr: "Connection timed out" }));
+    assert.equal(sshErr.defer, false);
+    assert.deepEqual(sshErr.activeUnits, []);
+    assert.match(sshErr.probeError ?? "", /timed out/);
+
+    const spawnErr = checkBenchmarkContention(makeRunner({ status: null, stdout: "", error: new Error("ETIMEDOUT") }));
+    assert.equal(spawnErr.defer, false);
+    assert.deepEqual(spawnErr.activeUnits, []);
+    assert.equal(spawnErr.probeError, "ETIMEDOUT");
   });
 });

@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 // Awai repo CI watch agent (AWAI-4466 / codex:awai-ci-execution-plane).
 //
-// `awai-repo-ci.mts watch` is the event source for repositories without hosted CI, but it only
-// ran when someone started it. This installs it as a LaunchAgent on 21mbp (the thin client that
-// holds GitHub auth): every 5 minutes launchd runs one `watch --once --execute` pass over the
-// repositories in awai-repo-ci-watch.json. Jobs execute on gad (`--network none`) and their result
-// is the commit status `awai-vm/<job>` on the PR head. The list is repository-agnostic: any owned
-// repository with `.awai/ci.json` joins by one line.
+// STATUS (AWAI-5085): The resident LaunchAgent `network.awai.repo-ci-watch` is retired / superseded
+// by `awai-pr-check-agent.mts` (AWAI-4952, precheck-driven, no resident LaunchAgent) and
+// `awai-unchecked-merges.mts` (AWAI-5054). Both read the shared `awai-repo-ci-watch.json` validated
+// here (`validateWatchList`). Do NOT install or load `network.awai.repo-ci-watch` alongside
+// `awai-pr-check-agent` on 21mbp. This module also hosts the `gad@gad` benchmark contention guard
+// (`checkBenchmarkContention`) used by `awai-repo-ci.mts watch`.
+//
+// `awai-repo-ci.mts watch` is the legacy event source for repositories without hosted CI:
+// every 5 minutes it runs one `watch --once --execute` pass over the repositories in
+// awai-repo-ci-watch.json. Jobs execute on gad (`--network none`) and their result is the commit
+// status `awai-vm/<job>` on the PR head. The list is repository-agnostic: any owned repository
+// with `.awai/ci.json` joins by one line.
 //
 //   node awai-repo-ci-watch.mts plan     [--commit <rev>]   # what install would do (read-only)
 //   node awai-repo-ci-watch.mts install  [--commit <rev>]   # release from a merged awai-os commit
@@ -30,7 +36,67 @@ export const LABEL = "network.awai.repo-ci-watch" as const;
 export const OSDK_PATH = "android/desktop/pc-ab-device/osdk" as const;
 export const START_INTERVAL_SEC = 300;
 export const OWNED_ORGS: ReadonlySet<string> = new Set(["cloud-itonami", "network-awai", "kotoba-lang", "com-junkawasaki"]);
+/** Always `gad@gad`, never bare `gad` (Rule 38). */
+export const GAD_BENCHMARK_HOST = "gad@gad" as const;
+/** Benchmark list units that contend with CI runs; idle `k1124-disk`/`k1124-proxy` must never match. */
+export const BENCHMARK_LIST_UNITS = ["k1124-list.service", "k1139-list.service"] as const;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+export interface BenchmarkContentionResult {
+  defer: boolean;
+  activeUnits: string[];
+  host: typeof GAD_BENCHMARK_HOST;
+  probeError?: string;
+}
+
+export type CommandRunner = (
+  cmd: string,
+  args: string[],
+) => { status: number | null; stdout: string | Buffer; stderr?: string | Buffer; error?: Error };
+
+/**
+ * Parses `systemctl --user is-active k1124-list.service k1139-list.service` stdout.
+ * Fail-safe: only defers when a queried `*-list` unit reports exact state `active`.
+ * Ignores `inactive`, `failed`, `unknown`/absent, empty output, and any extra units
+ * (such as idle `k1124-disk.service` or `k1124-proxy.service`).
+ */
+export function parseActiveBenchmarkUnits(
+  stdout: string,
+  units: readonly string[] = BENCHMARK_LIST_UNITS,
+): string[] {
+  const lines = stdout.split(/\r?\n/);
+  const active: string[] = [];
+  for (let i = 0; i < units.length; i++) {
+    if (lines[i]?.trim() === "active") active.push(units[i]!);
+  }
+  return active;
+}
+
+function defaultSshRunner(cmd: string, args: string[]) {
+  const r = spawnSync(cmd, args, { encoding: "utf8", timeout: 15_000, maxBuffer: 1024 * 1024 });
+  return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "", error: r.error };
+}
+
+/**
+ * Checks whether benchmark list runs are active on `gad@gad` (Rule 38: never bare `gad`).
+ * Fail-safe: only defers when `k1124-list.service` or `k1139-list.service` reports `active`.
+ * SSH errors, timeouts, `inactive`, `failed`, and absent units proceed without deferral.
+ */
+export function checkBenchmarkContention(runner: CommandRunner = defaultSshRunner): BenchmarkContentionResult {
+  const r = runner("ssh", [
+    "-o", "BatchMode=yes",
+    "-o", "ConnectTimeout=8",
+    GAD_BENCHMARK_HOST,
+    "systemctl", "--user", "is-active",
+    ...BENCHMARK_LIST_UNITS,
+  ]);
+  if (r.error || r.status === 255) {
+    const msg = r.error?.message ?? (r.stderr ? String(r.stderr).trim().slice(0, 200) : `ssh exit ${r.status}`);
+    return { defer: false, activeUnits: [], host: GAD_BENCHMARK_HOST, probeError: msg };
+  }
+  const activeUnits = parseActiveBenchmarkUnits(String(r.stdout ?? ""), BENCHMARK_LIST_UNITS);
+  return { defer: activeUnits.length > 0, activeUnits, host: GAD_BENCHMARK_HOST };
+}
 
 export interface WatchList {
   schema: typeof WATCH_SCHEMA;

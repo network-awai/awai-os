@@ -678,14 +678,17 @@ evaluators cannot be loaded, every caller stays in VALIDATE_ONLY.
     label it counts, so both kinds together never plan more than 7.
   - To go back at once: `echo 2 > ~/.local/state/itonami-vm/awai-repo-ci-queue-v1/max` on gad lowers the number for every
     client that uses tickets (`0` lets the running jobs end and admits none). Then revert the commit.
-- **Watch agent.** `awai-repo-ci-watch.json` lists the repositories the watch
-  serves. `node awai-repo-ci-watch.mts install` puts a merged awai-os commit's
-  `osdk/` under `~/.local/share/awai-repo-ci-watch/releases/` on 21mbp (sha256
-  checked against git) and loads the LaunchAgent `network.awai.repo-ci-watch`.
-  Every 5 minutes it runs one `awai-repo-ci.mts watch --once --execute` pass, so
-  each open PR head and default-branch head gets its `awai-vm/<job>` status
-  without anyone starting a run. `verify`, `rollback` (previous release) and
-  `uninstall` complete it. A new repository joins with one line in the list.
+- **Watch agent (retired in favor of `awai-pr-check-agent` / `awai-unchecked-merges`).**
+  `awai-repo-ci-watch.json` lists the repositories shared by the active
+  precheck-driven watchers (`awai-pr-check-agent.mts`, AWAI-4952;
+  `awai-unchecked-merges.mts`, AWAI-5054). The legacy resident LaunchAgent
+  `network.awai.repo-ci-watch` is retired (AWAI-5085): do not install or load
+  it alongside `awai-pr-check-agent` on 21mbp. `awai-repo-ci-watch.mts` still
+  provides `validateWatchList` and the `gad@gad` benchmark contention guard
+  (`checkBenchmarkContention`, checking `k1124-list.service` and
+  `k1139-list.service` only, never `k1124-disk`/`k1124-proxy`), used by
+  `awai-repo-ci.mts watch`. `kotoba-lang/kotoba` is deferred until a PR-only
+  or dedicated PQ lane avoids flooding `gad@gad` with 3600s PQ suites on `main`.
 - **Merges without checks (AWAI-5054).** `awai-unchecked-merges.mts` asks GitHub for the newest merges of the watched
   repositories, awai-os and app-itonami-yataverse, and lists each one whose commit had no green result for every check it names
   at the time of the merge: missing, running, red or late. It then runs all checks on the newest commit of the default branch,

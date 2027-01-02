@@ -54,6 +54,7 @@ import { compareArgs, notNeededText, parseChanged, pathsErrors, splitByPaths } f
 import { ALLOWED_IMAGE_RE, DEBUG_KEYSTORE, IMAGE_BUILD_CONTEXTS, debugKeyCommand, isAndroidImage, jobImage, runImages } from "./awai-repo-ci-images.mts";
 import { newerHead, parseUse, settledReceipt, useCommand, useTrap, type StepUse } from "./awai-repo-ci-settled.mts";
 import { fetchOnGad, GAD_SOURCES, gadSource, placesOf, sendCommit, sourceThenSlot, unpackCommand, type Transfer } from "./awai-repo-ci-source.mts";
+import { checkBenchmarkContention, GAD_BENCHMARK_HOST, type BenchmarkContentionResult } from "./awai-repo-ci-watch.mts";
 import { evaluateCiExecutionPlane } from "./pipeline-functions.mts";
 
 export const AWAI_REPO_CI_SCHEMA = "awai-repo-ci.v1" as const;
@@ -993,7 +994,23 @@ function commitStatuses(repo: string, sha: string, maxPages = 10): CommitStatus[
 }
 
 /** One watch pass over repos; returns per-target outcomes. */
-export async function watchOnce(repos: string[], opts: { execute: boolean; waitMs?: number }) {
+export async function watchOnce(
+  repos: string[],
+  opts: { execute: boolean; waitMs?: number; checkContention?: () => BenchmarkContentionResult },
+) {
+  if (opts.execute) {
+    const contention = (opts.checkContention ?? checkBenchmarkContention)();
+    if (contention.defer) {
+      console.log(JSON.stringify({
+        watchDeferred: true,
+        reason: "benchmark-contention",
+        host: GAD_BENCHMARK_HOST,
+        activeUnits: contention.activeUnits,
+        at: new Date().toISOString(),
+      }));
+      return [];
+    }
+  }
   const out: Array<Record<string, unknown>> = [];
   for (const repo of repos) {
     const meta = ghJson(`repos/${repo}`);
@@ -1078,8 +1095,20 @@ async function main(): Promise<void> {
     for (;;) {
       // Re-read each pass so repos ported later join the watch without a restart.
       const repos = (JSON.parse(readFileSync(flag(args, "--repos-file") ?? "", "utf8")) as { repos: string[] }).repos;
-      const r = await watchOnce(repos, { execute: args.includes("--execute") });
-      console.log(JSON.stringify({ watchPass: true, targets: r.length, at: new Date().toISOString() }));
+      const execute = args.includes("--execute");
+      const contention = checkBenchmarkContention();
+      if (execute && contention.defer) {
+        console.log(JSON.stringify({
+          watchDeferred: true,
+          reason: "benchmark-contention",
+          host: GAD_BENCHMARK_HOST,
+          activeUnits: contention.activeUnits,
+          at: new Date().toISOString(),
+        }));
+      } else {
+        const r = await watchOnce(repos, { execute, checkContention: () => contention });
+        console.log(JSON.stringify({ watchPass: true, targets: r.length, benchmarkContention: contention, at: new Date().toISOString() }));
+      }
       if (args.includes("--once")) return;
       spawnSync("sleep", [String(interval)]);
     }

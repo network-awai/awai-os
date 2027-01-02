@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { sharedConnection } from "./awai-pr-ci.mts";
-import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, togetherPeakOf, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicArchiveFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, tierJobIds, validateRepoCiSpec, waitMsOf } from "./awai-repo-ci.mts";
+import { buildRepoCiDockerArgs, buildRepoCiReceipt, folderPeakCommand, gadHelperCommand, groupCommand, joinWorkdir, keepArtifactCommand, lastLine, logTailCommand, memoryPeakOf, mergeJobOutcomes, parseFolderPeak, togetherPeakOf, parseGroup, parseKeptArtifact, pendingRepoCiJobs, phaseCommand, phaseGroups, publicArchiveFetch, publicTarballUrl, readSpec, REPO_CI_RETRY_POLICY, repoCiAdmission, repoCiRetryBackoffMs, repoCiRetryDecision, repoCiStatusDescription, repoCiStoreDir, STALE_PENDING_MS, tierJobIds, validateRepoCiSpec, waitMsOf, watchOnce } from "./awai-repo-ci.mts";
 import { DEBUG_KEYSTORE, debugKeyCommand } from "./awai-repo-ci-images.mts";
 
 const good = {
@@ -382,4 +382,17 @@ test("the peak of a run: its largest step, or the largest three of a group, and 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("watchOnce defers cleanly when gad@gad benchmark list unit is active (AWAI-5085)", async () => {
+  let checked = 0;
+  const out = await watchOnce(["network-awai/awai-os"], {
+    execute: true,
+    checkContention: () => {
+      checked++;
+      return { defer: true, activeUnits: ["k1124-list.service"], host: "gad@gad" };
+    },
+  });
+  assert.equal(checked, 1);
+  assert.deepEqual(out, []);
 });
