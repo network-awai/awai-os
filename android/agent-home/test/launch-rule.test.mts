@@ -75,7 +75,7 @@ test("a person without an account is led to the account step of the setup, and n
   assert.match(read(home + "AccountEligibilityProvider.java"), /AccountProfile\.load\(context, key\)/);
   assert.match(read(shared + "AccountGate.java"), /LaunchRule\.decide\(listed, inSystemImage\(context, id\), approvedMinimum\(context, id\), declaredAge\.now\(context\)\)/);
   for (const values of ["values", "values-ja"]) {
-    const xml = read(`../../home/res/${values}/strings.xml`);
+    const xml = read(["..", "..", "home", "res", values, "strings.xml"].join("/"));
     for (const name of ["home_closed_link", "home_closed_ended", "home_link_ended_title", "home_link_ended"])
       assert.match(xml, new RegExp(`<string name="${name}">[^<]+</string>`), `${values} ${name}`);
     assert.doesNotMatch(xml, /home_closed_age|home_closed_lock/, `${values} must not offer accountless age selection`);

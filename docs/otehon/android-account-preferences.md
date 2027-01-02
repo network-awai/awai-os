@@ -66,7 +66,7 @@ Recorded on `item:1910` (`event e34784`) and [AWAI-181](https://linear.app/kotob
   because account linking remains required and an accountless PC otherwise has
   no browser at all (AWAI-181 comment `474aab0d`).
 - **Age-gate app table approved as proposed.** All 29 rows in
-  `android/home/reviewed-age-classes.json` carry the Linear approval link above.
+  `reviewed-age-classes.json` carry the Linear approval link above.
   Note (`c89708bd`): the copy of `network.itonami.torihiki` inside the Store is
   signed with `424f814d…` while the table row names `2507930b…`.
 
