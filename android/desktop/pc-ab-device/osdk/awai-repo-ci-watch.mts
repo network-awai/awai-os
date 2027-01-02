@@ -98,6 +98,17 @@ export function checkBenchmarkContention(runner: CommandRunner = defaultSshRunne
   return { defer: activeUnits.length > 0, activeUnits, host: GAD_BENCHMARK_HOST };
 }
 
+/** Emits a structured deferral line when benchmark contention pauses a watch pass. */
+export function formatWatchDeferred(contention: BenchmarkContentionResult): string {
+  return JSON.stringify({
+    watchDeferred: true,
+    reason: "benchmark-contention",
+    host: contention.host,
+    activeUnits: contention.activeUnits,
+    at: new Date().toISOString(),
+  });
+}
+
 export interface WatchList {
   schema: typeof WATCH_SCHEMA;
   note?: string;
