@@ -86,7 +86,7 @@
           ],
           "approvedBy": "owner",
           "approvedOn": "2026-12-19",
-          "valueSource": "device-ops.mts TEST_CREDENTIAL_VALUES (owner-approved test PIN of a test unit; read only at send time)"
+          "valueSource": "keychain of the controller Mac, service awai-test-unit-credential, account = credentialRef (test-credential.mts; read only at send time)"
         }
       ]
     }
