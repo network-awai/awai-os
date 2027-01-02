@@ -1,6 +1,6 @@
 {
   "schema": "awai-repo-ci-watch.v1",
-  "note": "Repositories whose .awai/ci.json jobs the 21mbp watch agent runs on gad for every open same-repo PR head and the default-branch head. Adding a repository is one line here, a merge and `awai-repo-ci-watch.mts install`.",
+  "note": "Repositories whose .awai/ci.json jobs the 21mbp CI watchers (awai-pr-check-agent / awai-unchecked-merges; legacy network.awai.repo-ci-watch LaunchAgent retired) run on gad for open same-repo PR heads and default-branch heads. kotoba-lang/kotoba is deferred (AWAI-5085): main has no awai-vm statuses and pq-pr/pq-unity carry 3600s PQ steps that would flood gad@gad without a dedicated PR-only/PQ lane.",
   "repos": [
     "kotoba-lang/kusanagi",
     "network-awai/app-itonami-yamata",
@@ -8,6 +8,8 @@
     "kotoba-lang/amu",
     "network-awai/network-awai-apex",
     "cloud-itonami/itonami",
-    "cloud-itonami/app-itonami-torihiki"
+    "cloud-itonami/app-itonami-torihiki",
+    "network-awai/awai-os",
+    "network-awai/app-itonami-yataverse"
   ]
 }
