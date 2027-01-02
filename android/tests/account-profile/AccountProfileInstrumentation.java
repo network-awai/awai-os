@@ -43,7 +43,7 @@ public final class AccountProfileInstrumentation extends Instrumentation {
             String phase = options.getString("phase", "create");
             switch (phase) {
                 case "create": create(); break;
-                case "corrected": corrected(); break;
+                case "corrected": corrected(); remembered(); break;
                 case "reopened": reopened(); break;
                 case "isolated": isolated(); break;
                 case "locked": locked(); break;
@@ -112,6 +112,20 @@ public final class AccountProfileInstrumentation extends Instrumentation {
         check(AccountProfile.load(context, other).age == Age.ADULT && "FR".equals(AccountProfile.load(context, other).country), "other account untouched");
         check(AccountProfile.save(context, account, Age.TEEN, "JP"), "declared again");
         check(AccountProfile.remove(context, account, Age.TEEN) && AccountProfile.remove(context, other, Age.ADULT), "clean up");
+    }
+
+    /** Remembers only the last verified 64-hex account key; no device-only age record exists (AWAI-181). */
+    private void remembered() throws Exception {
+        String account = key("linked-last");
+        check(AccountProfile.last(context) == null, "no last account initially");
+        AccountProfile.remember(context, account);
+        check(account.equals(AccountProfile.last(context)), "last account remembered");
+        boolean rejected = false;
+        try { AccountProfile.remember(context, "not-a-digest"); } catch (Exception bad) { rejected = true; }
+        check(rejected, "invalid last account key rejected");
+        check(account.equals(AccountProfile.last(context)), "valid last account retained");
+        check(!new File(new File(context.getNoBackupFilesDir(), "account-preferences-v1"),
+                "0000000000000000000000000000000000000000000000000000000000000000").exists(), "no device-only age file");
     }
 
     private void profiles() throws Exception {

@@ -41,12 +41,34 @@ States added on 2027-01-01, for a PC that is slow or was just restarted:
 | The check did not end in time | nothing was saved, keep the device unlocked and press Save again; the choice stays | Save, Cancel |
 | An app is tapped and the record is not read yet | Home is still reading; the app opens when it is done | Close |
 | The record could not be read | the age group is unchanged, keep the device unlocked | Try again, Close |
-| The account link has ended | the link has ended, link again | Link account, Close |
+| The account link has ended, with no saved age group | the link has ended, link again | Link account, Close |
+| The account link has ended, once (saved age group kept) | apps open as before, link again for the Store | Link account, Close |
 | Linking on a PC whose own browser is still closed | the QR code at once, no "approve in this device's browser" | Set up later |
 
 On a PC the account settings open right after the account is linked, before the
-rest of the setup. An account link lasts 30 days. The record of the age group
-stays when the link ends, and counts again after the same account is linked.
+rest of the setup. An account link lasts 30 days.
+
+### Owner decisions (2027-01-02, AWAI-181)
+
+Recorded on `item:1910` (`event e34784`) and [AWAI-181](https://linear.app/kotobalabs/issue/AWAI-181#comment-3521a9cb-dbac-479b-84cb-f741862bc460):
+
+- **Account linking stays required.** There is no accountless device-only age
+  group on PCs; a device that has never linked an account keeps restricted Awai
+  apps closed and directs the person to link an account.
+- **When a previously linked account's 30-day link ends by time**, Home keeps
+  reading that last verified account's saved age group (`last-account`) so apps
+  already allowed continue to open. Adding apps from the Store and other
+  account operations still require a live linked account, and a non-time proof
+  failure keeps every app under the rule closed. Home tells the person once,
+  when it comes to the front, and offers to link again. Home has no button to
+  remove an account yet; the one that adds it must also delete `last-account`.
+- **The browser of the Android base (`org.lineageos.jelly`) stays open**,
+  because account linking remains required and an accountless PC otherwise has
+  no browser at all (AWAI-181 comment `474aab0d`).
+- **Age-gate app table approved as proposed.** All 29 rows in
+  `android/home/reviewed-age-classes.json` carry the Linear approval link above.
+  Note (`c89708bd`): the copy of `network.itonami.torihiki` inside the Store is
+  signed with `424f814d…` while the table row names `2507930b…`.
 
 The states since 2026-12-25 are not in Figma yet: the account used for this work
 can only view the file, and cannot make a new one.
@@ -106,9 +128,8 @@ changes, and reads it again before it refuses anybody. An unknown value opens
 nothing. Android keeps the record closed until the first unlock after a start, so
 Home reads it at that unlock. An app that was tapped before the answer was there
 opens when the answer allows it, at most 45 seconds later and only while the
-device is unlocked. The classes are the rows of `android/home/reviewed-age-classes.json`. Each
-row is a proposal (`approval: null`) and changes nothing until the owner approves
-it in AWAI-181.
+device is unlocked. The classes are the rows of `android/home/reviewed-age-classes.json`,
+approved in AWAI-181 (`item:1910`, `event e34784`).
 
 Yotei's built-in offline calendar is the all-ages, region-neutral baseline.
 Home checks the installed package ID and lack of requested permissions, then

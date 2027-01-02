@@ -16,9 +16,9 @@ final class ClosedApp {
     /** The age group belongs to an account, so a person without one starts by linking it. */
     static String sentence(Context context, Outcome why) {
         switch (why) {
-            case DECLARE_AGE: return LaunchAge.ended(context) ? "home_closed_ended"
-                    : !LaunchAge.linked(context) ? "home_closed_link"
-                    : LaunchAge.unread(context) ? "home_closed_unread" : "home_closed_declare";
+            case DECLARE_AGE: return LaunchAge.unread(context) ? "home_closed_unread"
+                    : LaunchAge.ended(context) ? "home_closed_ended"
+                    : !LaunchAge.linked(context) ? "home_closed_link" : "home_closed_declare";
             case NOT_REVIEWED: return "home_closed_not_reviewed";
             case TOO_YOUNG: return "home_closed_too_young";
             default: return "home_closed_store";
@@ -26,7 +26,7 @@ final class ClosedApp {
     }
 
     static void show(Activity activity, String id, Outcome why, Runnable retry, Runnable step) {
-        boolean ended = LaunchAge.ended(activity), linked = LaunchAge.linked(activity) && !ended, unread = linked && LaunchAge.unread(activity);
+        boolean linked = LaunchAge.settled(activity), unread = LaunchAge.unread(activity);
         String label = id;
         try {
             PackageManager pm = activity.getPackageManager();

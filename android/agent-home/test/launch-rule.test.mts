@@ -65,9 +65,21 @@ test("the system's bar asks the same rule, and only the platform and the recents
   assert.deepEqual([...provider.matchAll(/answer\.put\w+\("(\w+)"/g)].map((m) => m[1]), ["open", "message"]);
 });
 
-test("a person without an account is led to the account step of the setup", () => {
+test("a person without an account is led to the account step of the setup, and no accountless age path exists", () => {
   assert.match(read("../../client/client.js"), /window\.awaiLinkAccount=\(\)=>\{if\(mode!=='home'\|\|!setup\.canLinkAccount\(\)\)return false;setup\.openAccountLink\(\);return true;\};/);
+  assert.match(read(home + "HomeActivity.java"), /if \(LaunchAge\.settled\(this\)\) \{ showAccountPreferences\(null\); return; \}/);
   assert.match(read(home + "HomeActivity.java"), /evaluateJavascript\("window\.awaiRefresh\?\.\(\);window\.awaiLinkAccount\?\.\(\)"/);
+  assert.match(read(home + "ClosedApp.java"), /!LaunchAge\.linked\(context\) \? "home_closed_link"/);
+  assert.doesNotMatch(read(home + "AccountProfile.java"), /\bDEVICE\b|counted\(|state\(/);
+  assert.doesNotMatch(read(home + "AccountPreferences.java"), /openDevice|DEVICE_ONLY|DEVICE_REMOVE/);
+  assert.match(read(home + "AccountEligibilityProvider.java"), /AccountProfile\.load\(context, key\)/);
+  assert.match(read(shared + "AccountGate.java"), /LaunchRule\.decide\(listed, inSystemImage\(context, id\), approvedMinimum\(context, id\), declaredAge\.now\(context\)\)/);
+  for (const values of ["values", "values-ja"]) {
+    const xml = read(`../../home/res/${values}/strings.xml`);
+    for (const name of ["home_closed_link", "home_closed_ended", "home_link_ended_title", "home_link_ended"])
+      assert.match(xml, new RegExp(`<string name="${name}">[^<]+</string>`), `${values} ${name}`);
+    assert.doesNotMatch(xml, /home_closed_age|home_closed_lock/, `${values} must not offer accountless age selection`);
+  }
 });
 
 test("each closed app is explained in one sentence, in Japanese and English", () => {

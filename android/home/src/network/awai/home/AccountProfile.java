@@ -57,13 +57,17 @@ final class AccountProfile {
     }
 
     private static AtomicFile record(Context context, String key) throws IOException {
-        if (context.isDeviceProtectedStorage() || !HostAccountProvider.unlocked(context) ||
-                !key.matches("[a-f0-9]{64}"))
+        if (!key.matches("[a-f0-9]{64}")) throw new IOException("profile-unavailable");
+        return stored(context, key);
+    }
+
+    private static AtomicFile stored(Context context, String name) throws IOException {
+        if (context.isDeviceProtectedStorage() || !HostAccountProvider.unlocked(context))
             throw new IOException("profile-unavailable");
         File root = new File(context.getNoBackupFilesDir(), "account-preferences-v1");
         if (!root.isDirectory() && !root.mkdir() && !root.isDirectory())
             throw new IOException("profile-unavailable");
-        return new AtomicFile(new File(root, key));
+        return new AtomicFile(new File(root, name));
     }
 
     private static AccountProfile read(AtomicFile file) throws Exception {
@@ -83,6 +87,33 @@ final class AccountProfile {
             Object rawCountry = json.opt("country");
             String country = rawCountry instanceof String ? (String) rawCountry : null;
             return new AccountProfile(age, selectedCountry(country) ? country : null);
+        }
+    }
+
+    /** Remembers whose link was verified last, so that account's age group still counts when that link ends by time. */
+    static synchronized void remember(Context context, String key) throws Exception {
+        if (!key.matches("[a-f0-9]{64}")) throw new IOException("profile-unavailable");
+        if (key.equals(last(context))) return;
+        AtomicFile file = stored(context, "last-account");
+        FileOutputStream output = file.startWrite();
+        try {
+            output.write(key.getBytes(StandardCharsets.UTF_8));
+            output.getFD().sync();
+            file.finishWrite(output);
+        } catch (Exception writeFailed) {
+            file.failWrite(output);
+            throw writeFailed;
+        }
+    }
+
+    /** The key of the account that was linked last, or null. A removal of the account must also delete this file. */
+    static synchronized String last(Context context) throws Exception {
+        AtomicFile file = stored(context, "last-account");
+        if (!file.getBaseFile().exists() && !new File(file.getBaseFile().getPath() + ".bak").exists()) return null;
+        try (FileInputStream bytes = file.openRead()) {
+            String key = new String(Integrity.read(bytes, 64), StandardCharsets.UTF_8);
+            if (!key.matches("[a-f0-9]{64}")) throw new IOException("profile-unavailable");
+            return key;
         }
     }
 
