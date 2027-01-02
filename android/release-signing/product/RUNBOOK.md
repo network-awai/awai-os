@@ -115,13 +115,13 @@ Only the last one takes long, and no key is loaded any more by then. Everything 
 - **The arm64 image is on the Mac.** `zstd --patch-from` against the image that is there already needs about 50 MB for other apps, a whole image 3.5 GB.
 - On the Mac: the APKs of the list. **Every new version starts in a VM first**, under the test key.
 - On gad: the signing disk is mounted with enough room (above), no other image build is planned, and the clock is right.
-- On the Mac: one terminal tab is open for the sitting; the power adapter is connected and the battery has at least 50% and rises; 1Password is unlocked and its lock time is longer than the
+- On the Mac: one terminal tab is open for the sitting; the power adapter is connected (no battery percentage floor; removed by owner directive on 2027-01-02); 1Password is unlocked and its lock time is longer than the
   first part; `osslsigncode` is installed; `ssh gad@gad` works without a prompt.
 - The firmware variables tool (`pip install --target` of `virt-firmware`) and an empty `AAVMF_VARS.fd` for step 12.
 
 ### The order of that day
 
-1. **The charger of 67 W** is connected, best on the evening before. The arm64 VM starts at 50% and only while the level rises: from 7% that is 1 to 1½ hours, an estimate.
+1. **The charger of 67 W** is connected when convenient. Battery percentage and charge direction do not block starting the arm64 VM or running `colours.jsonl` checks (battery constraint removed by owner directive on 2027-01-02).
 2. **The arm64 image starts on the Mac**: every app, Home, the bar of the launcher after an unlock, Itonami, one restart. About 45 minutes, an estimate; the start itself takes half a minute. It has the final apps, but
    those of this sitting still under test keys, because their signatures are made in step 5.
    **Its colours are compared by number** with `["colours", name]` of `vm.py` ([AWAI-4861](https://linear.app/kotobalabs/issue/AWAI-4861)): the test picture that `["picture", path]` makes, Home with the red bar of agent
